@@ -2,22 +2,17 @@
   "expo": {
     "name": "PickAndSync Host",
     "slug": "pickandsync-host",
-    "version": "1.1.1",
+    "version": "1.1.9",
     "orientation": "default",
     "scheme": "pickandsynchost",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#f4f7fb"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
     "android": {
       "package": "com.pickandsync.host",
-      "versionCode": 3,
+      "versionCode": 11,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#007bff"
@@ -44,7 +39,16 @@
           "cameraPermission": "PickAndSync Host uses the camera to photograph your vehicle and registration certificate.",
           "microphonePermission": false
         }
-      ]
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 200,
+          "backgroundColor": "#f4f7fb"
+        }
+      ],
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {

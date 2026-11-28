@@ -3,30 +3,21 @@
     "name": "PickAndSync",
     "slug": "packandsync",
     "owner": "kartikgauttam",
-    "version": "1.0.6",
-    "sdkVersion": "51.0.0",
+    "version": "1.0.9",
     "orientation": "default",
     "scheme": "packandsync",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0052ad"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
     "android": {
       "package": "com.packandsync.app",
-      "versionCode": 7,
+      "versionCode": 11,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#007bff"
-      },
-      "compileSdkVersion": 34,
-      "targetSdkVersion": 34,
-      "buildToolsVersion": "34.0.0"
+      }
     },
     "web": {
       "bundler": "metro",
@@ -52,7 +43,16 @@
         {
           "color": "#007bff"
         }
-      ]
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 200,
+          "backgroundColor": "#0052ad"
+        }
+      ],
+      "expo-status-bar"
     ]
   }
 }

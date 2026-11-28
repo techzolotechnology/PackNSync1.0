@@ -6,8 +6,7 @@
   "build": {
     "preview": {
       "android": {
-        "buildType": "apk",
-        "image": "latest"
+        "buildType": "apk"
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.pickandsync.com/api"
@@ -15,11 +14,18 @@
     },
     "production": {
       "android": {
-        "buildType": "app-bundle",
-        "image": "latest"
+        "buildType": "app-bundle"
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.pickandsync.com/api"
+      }
+    }
+  },
+  "submit": {
+    "closed-testing": {
+      "android": {
+        "track": "alpha",
+        "releaseStatus": "completed"
       }
     }
   }
