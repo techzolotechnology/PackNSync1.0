@@ -85,8 +85,9 @@ export const registerSocketHandlers = (io) => {
     io.use(async (socket, next) => {
         // Identity comes only from a verified access token, never from a
         // client-supplied user id.
+        const opaqueOrigin = socket.handshake.headers?.origin === 'null';
         const token = socket.handshake.auth?.token
-            || readCookie(socket.handshake.headers?.cookie, 'access_token');
+            || (!opaqueOrigin && readCookie(socket.handshake.headers?.cookie, 'access_token'));
         if (!token) return next(new Error('Unauthenticated'));
         try {
             const decoded = jwt.verify(token, process.env.JWT_SECRET);

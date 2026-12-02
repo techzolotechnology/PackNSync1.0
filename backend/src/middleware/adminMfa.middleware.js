@@ -23,3 +23,9 @@ export const requireAdminMfa = (req, _res, next) => {
     }
     next();
 };
+
+/** Enforce recent MFA only when these shared routes are used by an admin. */
+export const requireAdminMfaForAdmin = (req, res, next) => {
+    if (req.user?.role !== 'ADMIN') return next();
+    return requireAdminMfa(req, res, next);
+};

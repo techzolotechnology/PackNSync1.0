@@ -5,9 +5,8 @@ import { adminApi } from '../../api/index.js';
 import { useAuthStore } from '../../store/authStore.js';
 
 /** Store the upgraded (2FA-verified) tokens the same way login does. */
-function storeTokens({ accessToken, refreshToken }) {
+function storeTokens({ accessToken }) {
     if (accessToken) localStorage.setItem('access_token', accessToken);
-    if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
     const { user, setUser } = useAuthStore.getState();
     if (user && accessToken) setUser(user, accessToken);
 }
