@@ -45,6 +45,7 @@ import { errorHandler } from './middleware/error.middleware.js';
 import { notFound } from './middleware/notFound.middleware.js';
 import { registerSocketHandlers } from './socket/index.js';
 import { describeEmailConfig } from './utils/mailer.js';
+import { allowsCredentialedCors, assertProductionSecrets, getPublicApiOrigin, isAllowedOrigin } from './utils/securityConfig.js';
 
 dotenv.config();
 
@@ -83,7 +84,7 @@ const allowedOrigins = [...new Set([
 ])];
 
 function allowClientOrigin(origin, callback) {
-  if (!origin || origin === 'null' || allowedOrigins.includes(origin)) {
+  if (isAllowedOrigin(origin, allowedOrigins)) {
     return callback(null, true);
   }
   console.warn(`[CORS] blocked origin: ${origin}`);
@@ -91,12 +92,20 @@ function allowClientOrigin(origin, callback) {
   return callback(null, false);
 }
 
-const corsOptions = {
-  origin: allowClientOrigin,
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  optionsSuccessStatus: 204,
+const corsOptions = (req, callback) => {
+  const origin = req.get('Origin');
+  if (!isAllowedOrigin(origin, allowedOrigins)) {
+    console.warn(`[CORS] blocked origin: ${origin}`);
+    callback(null, { origin: false });
+    return;
+  }
+  callback(null, {
+    origin: origin || true,
+    credentials: allowsCredentialedCors(origin),
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    optionsSuccessStatus: 204,
+  });
 };
 
 // Socket.IO
@@ -104,7 +113,11 @@ const io = new Server(httpServer, {
   cors: {
     origin: allowClientOrigin,
     methods: ['GET', 'POST'],
-    credentials: true,
+    credentials: false,
+  },
+  allowRequest: (req, callback) => {
+    const origin = req.headers.origin;
+    callback(null, isAllowedOrigin(origin, allowedOrigins));
   },
 });
 
@@ -149,26 +162,19 @@ if (process.env.NODE_ENV !== 'test') {
 
 // Health check
 app.get('/health', (_req, res) => {
-  const email = describeEmailConfig();
   res.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
-    hostSessionMigration,
-    hostSessionMigrationError,
-    email: {
-      provider: email.provider,
-      region: email.region,
-      zeptoMailApi: email.zeptoMailApi,
-      smtp: email.smtp,
-      from: email.from,
-    },
   });
 });
 
 app.get('/api/config', (req, res) => {
-  const publicOrigin = String(
-    process.env.API_PUBLIC_URL || `${req.protocol}://${req.get('host')}`
-  ).replace(/\/$/, '');
+  const publicOrigin = getPublicApiOrigin({
+    apiPublicUrl: process.env.API_PUBLIC_URL,
+    isProduction: process.env.NODE_ENV === 'production',
+    protocol: req.protocol,
+    host: req.get('host'),
+  });
   res.json({
     success: true,
     apiBaseUrl: `${publicOrigin}/api`,
@@ -256,6 +262,7 @@ if (process.env.NODE_ENV !== 'test' && process.env.DISABLE_SWEEPS !== 'true') {
 }
 
 if (process.env.NODE_ENV === 'production') {
+  assertProductionSecrets();
   reconcileHostRefreshMigration({ liveClient: prisma, databaseUrl: process.env.DATABASE_URL })
     .then(() => { hostSessionMigration = 'clear'; })
     .catch((error) => {
