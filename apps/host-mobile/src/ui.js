@@ -28,6 +28,30 @@ export function Badge({ children, tone = 'blue' }) {
   const [backgroundColor, color] = themes[tone] || themes.gray;
   return <View style={[s.badge, { backgroundColor }]}><Text style={{ color, fontSize: 11, fontWeight: '700' }}>{children}</Text></View>;
 }
+export function IconBadge({ name, tone = 'blue', size = 44 }) {
+  const tones = {
+    blue: [c.pale, c.blue],
+    amber: [c.amberBg, c.amber],
+    green: [c.greenBg, c.green],
+    navy: [c.navy, c.white],
+  };
+  const [backgroundColor, color] = tones[tone] || tones.blue;
+  return <View style={[s.iconBadge, { width: size, height: size, borderRadius: size * 0.34, backgroundColor, shadowColor: tone === 'navy' ? '#000' : color }]}><View pointerEvents="none" style={s.iconHighlight} /><Icon name={name} size={size * 0.48} color={color} /></View>;
+}
+export function PageIntro({ eyebrow = 'PICKANDSYNC HOST', title, description, layout, icon, action, onAction }) {
+  const headingSize = layout?.headingSize || 30;
+  return <View style={s.pageIntro}>
+    <Row style={{ alignItems: 'flex-start' }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={s.eyebrow}>{eyebrow}</Text>
+        <Title style={{ fontSize: headingSize, lineHeight: Math.round(headingSize * 1.16), marginTop: 5 }}>{title}</Title>
+        {!!description && <Body style={{ marginTop: 7 }}>{description}</Body>}
+      </View>
+      {!!icon && <IconBadge name={icon} size={layout?.compact ? 42 : 48} />}
+    </Row>
+    {!!action && <Pressable accessibilityRole="button" onPress={onAction} style={s.pageAction}><Icon name="add-circle" size={18} color={c.blue} /><Text style={s.link}>{action}</Text></Pressable>}
+  </View>;
+}
 export function Notice({ children, error, action, onAction }) {
   return <View accessibilityRole="alert" style={[s.notice, error && { backgroundColor: c.redBg }]}><Icon name={error ? 'alert-circle-outline' : 'information-circle-outline'} size={20} color={error ? c.red : c.blue} /><View style={{ flex: 1 }}><Body style={error && { color: c.red }}>{children}</Body>{action && <Pressable onPress={onAction} accessibilityRole="button" style={{ paddingVertical: 9 }}><Text style={s.link}>{action}</Text></Pressable>}</View></View>;
 }
@@ -67,11 +91,11 @@ export const s = StyleSheet.create({
   body: { color: c.muted, fontSize: 14, lineHeight: 22 },
   label: { color: c.text, fontSize: 13, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  card: { backgroundColor: c.white, borderRadius: 20, padding: 18, borderWidth: 1, borderColor: c.line, marginBottom: 12 },
-  button: { minHeight: 48, paddingVertical: 13, paddingHorizontal: 17, borderRadius: 13, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
+  card: { backgroundColor: c.white, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: '#e6edf5', marginBottom: 12, shadowColor: c.navy, shadowOpacity: 0.07, shadowRadius: 13, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
+  button: { minHeight: 50, paddingVertical: 13, paddingHorizontal: 18, borderRadius: 16, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, shadowColor: c.blue, shadowOpacity: 0.2, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   secondary: { backgroundColor: c.bg, borderWidth: 1, borderColor: c.line },
   buttonText: { color: c.white, fontWeight: '700', fontSize: 14, textAlign: 'center' },
-  iconButton: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: c.white, borderWidth: 1, borderColor: '#edf3fa', shadowColor: c.blue, shadowOpacity: 0.12, shadowRadius: 7, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  iconButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: c.white, borderWidth: 1, borderColor: '#edf3fa', shadowColor: c.blue, shadowOpacity: 0.12, shadowRadius: 7, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
   dot: { position: 'absolute', right: 4, top: 3, minWidth: 17, height: 17, borderRadius: 10, backgroundColor: c.red, justifyContent: 'center', alignItems: 'center' },
   badge: { paddingHorizontal: 9, paddingVertical: 6, borderRadius: 7, alignSelf: 'flex-start' },
   notice: { backgroundColor: c.pale, padding: 14, borderRadius: 13, flexDirection: 'row', gap: 9, marginBottom: 12 },
@@ -79,6 +103,11 @@ export const s = StyleSheet.create({
   chip: { borderRadius: 20, paddingHorizontal: 16, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.line, backgroundColor: c.white },
   link: { color: c.blue, fontWeight: '700', fontSize: 13 },
   iconWell: { width: 62, height: 62, borderRadius: 20, backgroundColor: c.pale, borderWidth: 1, borderColor: c.white, alignItems: 'center', justifyContent: 'center', shadowColor: c.blue, shadowOpacity: 0.16, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  iconBadge: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.92)', shadowOpacity: 0.2, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  iconHighlight: { position: 'absolute', top: 1, left: 1, right: 1, height: '45%', borderTopLeftRadius: 14, borderTopRightRadius: 14, backgroundColor: 'rgba(255,255,255,0.28)' },
+  pageIntro: { marginBottom: 18, paddingVertical: 3 },
+  pageAction: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 3, marginTop: 5 },
+  eyebrow: { color: c.blue, fontSize: 11, letterSpacing: 1.4, fontWeight: '800' },
   overlay: { flex: 1, backgroundColor: '#07192a88', justifyContent: 'flex-end' },
   sheet: { backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '94%', width: '100%', maxWidth: 680, alignSelf: 'center', flexShrink: 1 },
 });

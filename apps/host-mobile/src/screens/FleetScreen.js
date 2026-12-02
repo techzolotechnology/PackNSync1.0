@@ -7,9 +7,9 @@ import { useHost } from '../data';
 import { aircraftVisibility, dateKey, money, shortDate, validRange, vehicleName, vehiclePayload } from '../model';
 import { HOSTING_CATEGORIES, categoryFor } from '../categories';
 import AircraftSetup from './AircraftSetup';
-import { Badge, Body, Button, c, Card, Chips, Empty, Field, Icon, Label, Notice, Row, Section, Sheet, Title, WebsiteButton } from '../ui';
+import { Badge, Body, Button, c, Card, Chips, Empty, Field, Icon, IconBadge, Label, Notice, PageIntro, Row, Section, Sheet, Title, WebsiteButton } from '../ui';
 
-export default function FleetScreen({ navigate }) {
+export default function FleetScreen({ navigate, layout }) {
   const { resources, refresh } = useHost();
   const vehicles = resources.vehicles?.data || [];
   const listings = resources.listings?.data || [];
@@ -24,8 +24,7 @@ export default function FleetScreen({ navigate }) {
   const isVerified = resources.verification?.data?.isFullyVerified;
   const visible = vehicles.filter((v) => (category === 'all' || category === v.type) && `${vehicleName(v)} ${v.licensePlate}`.toLowerCase().includes(search.toLowerCase()) && (filter === 'all' || (filter === 'review' ? v.type === 'HELICOPTER' ? !aircraftVisibility(v.aircraftHosting).ready : !v.isVerified : v.type === 'HELICOPTER' ? aircraftVisibility(v.aircraftHosting).visible : listings.some((l) => l.vehicleId === v.id && l.isActive))));
   return <View>
-    <Section title="Your fleet" action="Add vehicle" onAction={() => setEditor({})} />
-    <Body style={{ marginBottom: 18 }}>Host cars, bikes, scooters and operator-led helicopter charters.</Body>
+    <PageIntro icon="car-sport" title="Your fleet" description="Manage cars, bikes, scooters and operator-led helicopter charters." action="Add vehicle" onAction={() => setEditor({})} layout={layout} />
     {!isVerified && <Notice action="View verification" onAction={() => navigate('Account')}>Complete your identity verification before adding a vehicle or publishing a listing.</Notice>}
     {notice ? <Notice>{notice}</Notice> : null}
     {resources.listings?.error && <Notice error>Listing controls could not load: {resources.listings.error}</Notice>}
@@ -33,7 +32,7 @@ export default function FleetScreen({ navigate }) {
     <Chips selected={category} onChange={setCategory} options={[{ key: 'all', label: `All (${vehicles.length})` }, ...HOSTING_CATEGORIES.map((item) => ({ key: item.key, label: `${item.plural} (${vehicles.filter((v) => v.type === item.key).length})` }))]} />
     <Chips selected={filter} onChange={setFilter} options={[{ key: 'all', label: 'All statuses' }, { key: 'live', label: 'Live listings' }, { key: 'review', label: 'Needs verification' }]} />
     {visible.map((v) => <Card key={v.id} style={{ padding: 0, overflow: 'hidden' }}>
-      {imageUrl(v.images?.[0]) ? <Image source={{ uri: imageUrl(v.images[0]) }} style={{ width: '100%', height: 184, backgroundColor: c.bg }} resizeMode="cover" accessibilityLabel={vehicleName(v)} /> : <View style={{ height: 120, backgroundColor: c.pale, alignItems: 'center', justifyContent: 'center' }}><Icon name={categoryFor(v.type).icon} size={60} color={c.blue} /></View>}
+      {imageUrl(v.images?.[0]) ? <Image source={{ uri: imageUrl(v.images[0]) }} style={{ width: '100%', height: 184, backgroundColor: c.bg }} resizeMode="cover" accessibilityLabel={vehicleName(v)} /> : <View style={{ height: 120, backgroundColor: c.pale, alignItems: 'center', justifyContent: 'center' }}><IconBadge name={categoryFor(v.type).icon} size={76} /></View>}
       <View style={{ padding: 18, gap: 12 }}>
         <Row style={{ justifyContent: 'space-between' }}><View style={{ flex: 1 }}><Title style={{ fontSize: 22 }}>{vehicleName(v)}</Title><Body>{categoryFor(v.type).label} · {v.licensePlate} · {v.year}</Body></View><Badge tone={(v.type === 'HELICOPTER' ? aircraftVisibility(v.aircraftHosting).ready : v.isVerified) ? 'green' : 'amber'}>{v.type === 'HELICOPTER' ? aircraftVisibility(v.aircraftHosting).label : v.isVerified ? 'RC verified' : v.rcUrl ? 'RC in review' : 'RC needed'}</Badge></Row>
         <Body>{v.type === 'HELICOPTER' ? `${v.seats} passenger seats · Operator flown` : `${v.transmission} · ${v.fuelType} · ${v.seats} seats`}</Body>

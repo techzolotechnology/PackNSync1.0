@@ -70,6 +70,7 @@ export function AppButton({ children, onPress, variant = 'primary', disabled, co
 
 export function IconButton({ icon, onPress, label, disabled, tone = 'blue', size = 40, style }) {
   const t = TONES[tone] || TONES.blue;
+  const targetSize = Math.max(size, 44);
   return (
     <PressableScale
       onPress={onPress}
@@ -77,8 +78,9 @@ export function IconButton({ icon, onPress, label, disabled, tone = 'blue', size
       accessibilityLabel={label}
       scaleTo={0.88}
       hitSlop={6}
-      style={[styles.iconButton, { width: size, height: size, borderRadius: size / 2, backgroundColor: t.bg }, disabled && styles.disabled, style]}
+      style={[styles.iconButton, { width: targetSize, height: targetSize, borderRadius: targetSize / 2, backgroundColor: t.bg, shadowColor: t.fg }, disabled && styles.disabled, style]}
     >
+      <View pointerEvents="none" style={styles.iconHighlight} />
       <Icon name={icon} size={Math.round(size * 0.5)} color={t.fg} />
     </PressableScale>
   );
@@ -88,6 +90,7 @@ export function IconCircle({ name, tone = 'blue', size = 42 }) {
   const t = TONES[tone] || TONES.blue;
   return (
     <View style={[styles.iconCircle, { width: size, height: size, borderRadius: size / 2, backgroundColor: t.bg, borderColor: 'rgba(255,255,255,0.9)', shadowColor: t.fg }]}>
+      <View pointerEvents="none" style={styles.iconHighlight} />
       <Icon name={name} size={Math.round(size * 0.5)} color={t.fg} />
     </View>
   );
@@ -410,8 +413,9 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   buttonText: { fontWeight: '800', fontSize: 15 },
   buttonTextCompact: { fontSize: 14 },
-  iconButton: { alignItems: 'center', justifyContent: 'center' },
-  iconCircle: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  iconButton: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3, overflow: 'hidden' },
+  iconCircle: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3, overflow: 'hidden' },
+  iconHighlight: { position: 'absolute', top: 1, left: 2, right: 2, height: '44%', borderTopLeftRadius: 40, borderTopRightRadius: 40, backgroundColor: 'rgba(255,255,255,0.38)' },
   pill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

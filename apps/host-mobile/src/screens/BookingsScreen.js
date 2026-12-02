@@ -3,10 +3,10 @@ import { View } from 'react-native';
 import { api } from '../api';
 import { useHost } from '../data';
 import { hostAmount, money, shortDate, vehicleName } from '../model';
-import { Badge, Body, Button, c, Card, Chips, Empty, Field, Label, Notice, Row, Section, Sheet, Title } from '../ui';
+import { Badge, Body, Button, c, Card, Chips, Empty, Field, Label, Notice, PageIntro, Row, Sheet, Title } from '../ui';
 import CharterInquiries from './CharterInquiries';
 
-export default function BookingsScreen({ initialMode = 'rentals' }) {
+export default function BookingsScreen({ initialMode = 'rentals', layout }) {
   const [mode, setMode] = useState(initialMode);
   const { resources, refresh } = useHost();
   const [filter, setFilter] = useState('PENDING');
@@ -27,7 +27,7 @@ export default function BookingsScreen({ initialMode = 'rentals' }) {
     } catch (err) { setError(err.message); await refresh(); } finally { setBusy(false); }
   };
   return <View>
-    <Section title="Bookings & requests" /><Body style={{ marginBottom: 20 }}>Review every journey before handing over your keys.</Body>
+    <PageIntro icon="file-tray-full" title="Bookings & requests" description="Review each journey before handing over your keys." layout={layout} />
     <Chips selected={mode} onChange={setMode} options={[{ key: 'rentals', label: 'Road rentals' }, { key: 'charters', label: 'Helicopter enquiries' }]} />
     {mode === 'charters' ? <CharterInquiries /> : <>
     {message ? <Notice>{message}</Notice> : null}

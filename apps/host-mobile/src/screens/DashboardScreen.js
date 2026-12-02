@@ -1,9 +1,9 @@
 import { Image, ImageBackground, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useHost } from '../data';
 import { money, schedule, shortDate, vehicleName } from '../model';
-import { Badge, Body, Button, c, Card, Empty, Icon, Label, Notice, Row, Section, Title } from '../ui';
+import { Badge, Body, Button, c, Card, Empty, Icon, IconBadge, Label, Notice, Row, Section, Title } from '../ui';
 
-export default function DashboardScreen({ user, navigate }) {
+export default function DashboardScreen({ user, navigate, layout }) {
   const { width, fontScale } = useWindowDimensions();
   const heroPadding = width < 360 ? 14 : 20;
   const heroWidth = Math.max(180, Math.min(width, 760) - 40 - heroPadding * 2);
@@ -15,24 +15,24 @@ export default function DashboardScreen({ user, navigate }) {
   const charterPending = (r.charters?.data || []).filter((i) => i.status === 'NEW');
   const next = schedule(bookings).slice(0, 3);
   return <View>
-    <Row style={{ justifyContent: 'space-between', marginTop: 5, marginBottom: 24 }}><View style={{ flex: 1 }}><Body>Hello, {user.name?.split(' ')[0] || 'host'}</Body><Title style={{ fontSize: 32, marginTop: 5 }}>Ready for the next journey.</Title></View><View style={{ backgroundColor: c.amberBg, borderRadius: 16, padding: 13 }}><Icon name="sunny-outline" size={27} color={c.amber} /></View></Row>
+    <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 5, marginBottom: 24 }}><View style={{ flex: 1, minWidth: 0 }}><Body>Hello, {user.name?.split(' ')[0] || 'host'}</Body><Title style={{ fontSize: layout?.compact ? 27 : layout?.tablet ? 36 : 32, lineHeight: layout?.compact ? 33 : 39, marginTop: 5 }}>Ready for the next journey.</Title></View><IconBadge name="sunny" tone="amber" size={layout?.compact ? 44 : 50} /></Row>
     <ImageBackground source={require('../../assets/travel-city-diorama.png')} resizeMode="cover" imageStyle={styles.heroImage} style={[styles.hero, { paddingHorizontal: heroPadding, paddingVertical: 22 }]}>
       <View pointerEvents="none" style={styles.heroScrim} />
-      <View style={styles.heroContent}>
-        <View style={{ width: copyWidth, minWidth: 0 }}>
+      <View style={[styles.heroContent, layout?.largeText && { flexDirection: 'column', alignItems: 'flex-start' }]}>
+        <View style={{ width: layout?.largeText ? '100%' : copyWidth, minWidth: 0 }}>
           <Row style={{ justifyContent: 'space-between' }}><Text style={{ color: '#d7eaff', fontSize: 12, fontWeight: '700', letterSpacing: 1.4 }}>YOUR HOSTING, IN SYNC</Text><Icon name="key-outline" color={c.yellow} size={24} /></Row>
-          <Title style={{ color: c.white, fontSize: 28, lineHeight: 34, marginTop: 20 }}>Good journeys start with a great host.</Title>
+          <Title style={{ color: c.white, fontSize: layout?.compact ? 24 : layout?.tablet ? 31 : 28, lineHeight: layout?.compact ? 30 : 35, marginTop: 20 }}>Good journeys start with a great host.</Title>
           <Body style={{ color: '#e0edfa', marginTop: 10, marginBottom: 18 }}>Keep your fleet ready. We’ll keep the details together.</Body>
           <Button icon="car-sport-outline" onPress={() => navigate('Fleet')} style={{ alignSelf: 'flex-start' }}>Manage my fleet</Button>
         </View>
-        <Image source={require('../../assets/bike-3d.png')} resizeMode="contain" accessibilityLabel="3D illustration of a bicycle" style={[styles.bikeArt, { width: bikeSize, height: bikeSize }]} />
+        <Image source={require('../../assets/bike-3d.png')} resizeMode="contain" accessibilityLabel="3D illustration of a bicycle" style={[styles.bikeArt, { width: layout?.largeText ? Math.min(112, bikeSize) : bikeSize, height: layout?.largeText ? Math.min(112, bikeSize) : bikeSize, alignSelf: layout?.largeText ? 'center' : 'auto' }]} />
       </View>
     </ImageBackground>
-    <Row style={{ alignItems: 'stretch' }}>
+    <Row style={{ alignItems: 'stretch', flexDirection: layout?.largeText ? 'column' : 'row' }}>
       <Metric label="Vehicles in your fleet" value={r.vehicles?.loaded ? String(r.vehicles.data.length) : '—'} icon="car-sport-outline" />
       <Metric label="Awaiting your reply" value={r.bookings?.loaded && r.charters?.loaded ? String(pending.length + charterPending.length) : '—'} icon="chatbox-ellipses-outline" yellow />
     </Row>
-    <Row style={{ alignItems: 'stretch' }}>
+    <Row style={{ alignItems: 'stretch', flexDirection: layout?.largeText ? 'column' : 'row' }}>
       <Metric label="Upcoming earnings" value={money(r.earnings?.data?.upcoming)} icon="time-outline" />
       <Metric label="Cash in wallet" value={money(r.wallet?.data?.balance, r.wallet?.data?.currency)} icon="wallet-outline" />
     </Row>
@@ -52,5 +52,5 @@ const styles = {
   bikeArt: { flexShrink: 0 },
 };
 function Metric({ label, value, icon, yellow }) {
-  return <Card style={{ flex: 1, minWidth: 0, gap: 11 }}><View style={{ alignSelf: 'flex-start', backgroundColor: yellow ? c.amberBg : c.pale, borderWidth: 1, borderColor: c.white, borderRadius: 10, padding: 8, shadowColor: yellow ? c.amber : c.blue, shadowOpacity: 0.18, shadowRadius: 7, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}><Icon name={icon} size={20} color={yellow ? c.amber : c.blue} /></View><Title style={{ fontSize: 23 }}>{value}</Title><Body style={{ fontSize: 12, lineHeight: 17 }}>{label}</Body></Card>;
+  return <Card style={{ flex: 1, minWidth: 0, gap: 11 }}><IconBadge name={icon} tone={yellow ? 'amber' : 'blue'} size={42} /><Title style={{ fontSize: 23 }}>{value}</Title><Body style={{ fontSize: 12, lineHeight: 17 }}>{label}</Body></Card>;
 }

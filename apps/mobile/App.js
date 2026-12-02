@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, AppState, BackHandler, KeyboardAvoidingView, Linking, Platform, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
@@ -30,8 +30,8 @@ function readAppLink(url) {
 }
 
 export default function App() {
-  const { width, height } = useWindowDimensions();
-  const layout = useMemo(() => createLayout(width, height), [width, height]);
+  const { width, height, fontScale } = useWindowDimensions();
+  const layout = useMemo(() => createLayout(width, height, fontScale), [width, height, fontScale]);
   const [tab, setTabState] = useState('Home');
   const [user, setUser] = useState(null);
   const [restoring, setRestoring] = useState(true);
@@ -157,6 +157,11 @@ export default function App() {
 
   return (
     <View style={styles.root}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <View style={styles.skyGlow} />
+        <View style={styles.roadLoop} />
+        <View style={styles.routeMarker} />
+      </View>
       <SafeAreaView style={styles.safeArea}>
         <StatusBar style="dark" />
         <AppHeader activeTab={tab} setTab={setTab} layout={layout} user={user} />
@@ -201,8 +206,11 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bluePale },
-  safeArea: { flex: 1, backgroundColor: colors.bluePale },
+  root: { flex: 1, backgroundColor: colors.bluePale, overflow: 'hidden' },
+  safeArea: { flex: 1, backgroundColor: 'transparent' },
+  skyGlow: { position: 'absolute', top: -170, right: -120, width: 360, height: 360, borderRadius: 180, backgroundColor: 'rgba(255,255,255,0.72)' },
+  roadLoop: { position: 'absolute', left: -180, bottom: 70, width: 430, height: 230, borderRadius: 180, borderWidth: 22, borderColor: 'rgba(0,123,255,0.035)', transform: [{ rotate: '-18deg' }] },
+  routeMarker: { position: 'absolute', left: 48, bottom: 156, width: 18, height: 18, borderRadius: 9, backgroundColor: 'rgba(255,200,75,0.5)', borderWidth: 4, borderColor: 'rgba(255,255,255,0.82)' },
   flex: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   content: { width: '100%', alignSelf: 'center' },
