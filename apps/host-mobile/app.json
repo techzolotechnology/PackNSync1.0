@@ -2,7 +2,7 @@
   "expo": {
     "name": "PickAndSync Host",
     "slug": "pickandsync-host",
-    "version": "1.1.10",
+    "version": "1.1.11",
     "orientation": "default",
     "scheme": "pickandsynchost",
     "icon": "./assets/icon.png",
@@ -12,7 +12,7 @@
     ],
     "android": {
       "package": "com.pickandsync.host",
-      "versionCode": 12,
+      "versionCode": 13,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#007bff"
