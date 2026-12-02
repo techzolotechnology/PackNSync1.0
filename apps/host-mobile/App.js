@@ -88,6 +88,6 @@ const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 38, width: '100%', maxWidth: 760, alignSelf: 'center', flexGrow: 1 },
   nav: { flexDirection: 'row', backgroundColor: c.white, paddingTop: 6, paddingBottom: 8, borderTopWidth: 1, borderTopColor: c.line, justifyContent: 'space-around' },
   navItem: { flex: 1, alignItems: 'center', paddingVertical: 4, gap: 4, minHeight: 58 },
-  navIcon: { minWidth: 49, height: 31, justifyContent: 'center', alignItems: 'center', borderRadius: 12 },
+  navIcon: { minWidth: 49, height: 31, justifyContent: 'center', alignItems: 'center', borderRadius: 12, shadowColor: c.blue, shadowOpacity: 0.14, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   navDot: { position: 'absolute', width: 7, height: 7, borderRadius: 4, right: 9, top: 1, backgroundColor: c.red },
 });

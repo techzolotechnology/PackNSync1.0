@@ -87,7 +87,7 @@ export function IconButton({ icon, onPress, label, disabled, tone = 'blue', size
 export function IconCircle({ name, tone = 'blue', size = 42 }) {
   const t = TONES[tone] || TONES.blue;
   return (
-    <View style={[styles.iconCircle, { width: size, height: size, borderRadius: size / 2, backgroundColor: t.bg }]}>
+    <View style={[styles.iconCircle, { width: size, height: size, borderRadius: size / 2, backgroundColor: t.bg, borderColor: 'rgba(255,255,255,0.9)', shadowColor: t.fg }]}>
       <Icon name={name} size={Math.round(size * 0.5)} color={t.fg} />
     </View>
   );
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
   buttonText: { fontWeight: '800', fontSize: 15 },
   buttonTextCompact: { fontSize: 14 },
   iconButton: { alignItems: 'center', justifyContent: 'center' },
-  iconCircle: { alignItems: 'center', justifyContent: 'center' },
+  iconCircle: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   pill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
