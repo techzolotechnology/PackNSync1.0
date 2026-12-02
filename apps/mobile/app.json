@@ -3,7 +3,7 @@
     "name": "PickAndSync",
     "slug": "packandsync",
     "owner": "kartikgauttam",
-    "version": "1.0.11",
+    "version": "1.0.12",
     "orientation": "default",
     "scheme": "packandsync",
     "icon": "./assets/icon.png",
@@ -13,7 +13,7 @@
     ],
     "android": {
       "package": "com.packandsync.app",
-      "versionCode": 13,
+      "versionCode": 14,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#007bff"
