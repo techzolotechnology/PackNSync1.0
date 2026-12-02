@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageBackground, Linking, StyleSheet, Text, View } from 'react-native';
 
 import { api, rupees } from '../api';
 import { colors } from '../theme';
@@ -56,7 +56,13 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
 
   return (
     <View style={{ gap: layout.sectionGap }}>
-      <View style={[styles.hero, { paddingHorizontal: layout.tablet ? 42 : layout.compact ? 16 : 22, paddingVertical: layout.tablet ? 42 : 26 }]}>
+      <ImageBackground
+        source={require('../../assets/travel-city-diorama.png')}
+        resizeMode="cover"
+        imageStyle={styles.heroImage}
+        style={[styles.hero, { paddingHorizontal: layout.tablet ? 42 : layout.compact ? 16 : 22, paddingVertical: layout.tablet ? 42 : 26 }]}
+      >
+        <View pointerEvents="none" style={styles.heroScrim} />
         <View style={styles.bubbleLarge} />
         <View style={styles.bubbleSmall} />
         <View style={styles.pinHalo}>
@@ -69,7 +75,7 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
         <Text style={[styles.subtitle, layout.tablet && styles.subtitleTablet]}>
           Join group trips, rent community cars or bikes, and keep every cost clear — built for crews on the move.
         </Text>
-      </View>
+      </ImageBackground>
 
       <ResponsiveGrid columns={layout.tablet ? 4 : 2} gap={12}>
         {quickActions.map((action) => (
@@ -138,14 +144,16 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  hero: { alignItems: 'center', backgroundColor: colors.blueSoft, borderColor: colors.blueBorder, borderRadius: 28, borderWidth: 1, overflow: 'hidden' },
-  bubbleLarge: { position: 'absolute', width: 220, height: 220, borderRadius: 110, backgroundColor: 'rgba(255,255,255,0.45)', top: -90, right: -70 },
-  bubbleSmall: { position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(0,123,255,0.08)', bottom: -40, left: -30 },
-  pinHalo: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.78)', marginBottom: 12 },
+  hero: { alignItems: 'center', backgroundColor: colors.navy, borderColor: colors.blueBorder, borderRadius: 28, borderWidth: 1, minHeight: 260, justifyContent: 'center', overflow: 'hidden' },
+  heroImage: { borderRadius: 28 },
+  heroScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5, 23, 43, 0.48)' },
+  bubbleLarge: { position: 'absolute', width: 220, height: 220, borderRadius: 110, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', backgroundColor: 'rgba(255,255,255,0.08)', top: -90, right: -70 },
+  bubbleSmall: { position: 'absolute', width: 120, height: 120, borderRadius: 60, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(0,123,255,0.12)', bottom: -40, left: -30 },
+  pinHalo: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.62)', marginBottom: 12, elevation: 8, shadowColor: '#001b3d', shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } },
   pin: { width: 54, height: 54 },
-  eyebrow: { color: colors.blueDark, fontSize: 13, fontWeight: '900', letterSpacing: 1.3, marginBottom: 10, textAlign: 'center' },
-  title: { color: colors.navy, fontWeight: '900', letterSpacing: -1.4, maxWidth: 850, textAlign: 'center' },
-  subtitle: { color: colors.navySoft, fontSize: 16, lineHeight: 23, maxWidth: 700, marginTop: 12, textAlign: 'center' },
+  eyebrow: { color: '#ffe08b', fontSize: 13, fontWeight: '900', letterSpacing: 1.3, marginBottom: 10, textAlign: 'center' },
+  title: { color: colors.white, fontWeight: '900', letterSpacing: -1.4, maxWidth: 850, textAlign: 'center' },
+  subtitle: { color: '#f0f7ff', fontSize: 16, lineHeight: 23, maxWidth: 700, marginTop: 12, textAlign: 'center' },
   subtitleTablet: { fontSize: 18, lineHeight: 27 },
   tile: { minHeight: 148, padding: 16 },
   tileTitle: { color: colors.navy, fontSize: 16, fontWeight: '900', marginTop: 12 },

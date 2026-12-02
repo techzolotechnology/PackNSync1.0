@@ -4,6 +4,9 @@
   "private": true,
   "license": "UNLICENSED",
   "author": "Techzolo",
+  "engines": {
+    "node": "^22.13.0 || >=24.3.0"
+  },
   "workspaces": [
     "frontend",
     "backend",
@@ -35,15 +38,13 @@
   },
   "dependencies": {
     "@prisma/client": "5.22.0",
-    "prisma": "5.22.0"
+    "prisma": "5.22.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1"
   },
   "devDependencies": {
-    "@expo/config-plugins": "8.0.11",
+    "@types/react": "^19.3.3",
     "concurrently": "^8.2.2"
-  },
-  "overrides": {
-    "react": "18.2.0",
-    "react-dom": "18.2.0",
-    "react-native": "0.74.5"
   }
 }

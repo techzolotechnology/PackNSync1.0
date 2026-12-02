@@ -10,5 +10,13 @@
       "android": { "buildType": "app-bundle" },
       "env": { "EXPO_PUBLIC_API_URL": "https://api.pickandsync.com/api" }
     }
+  },
+  "submit": {
+    "closed-testing": {
+      "android": {
+        "track": "alpha",
+        "releaseStatus": "completed"
+      }
+    }
   }
 }

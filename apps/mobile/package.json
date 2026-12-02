@@ -1,6 +1,6 @@
 {
   "name": "packandsync-mobile",
-  "version": "1.0.6",
+  "version": "1.0.9",
   "private": true,
   "license": "UNLICENSED",
   "author": "Techzolo",
@@ -14,25 +14,27 @@
     "ios": "expo run:ios"
   },
   "dependencies": {
-    "@expo/config-plugins": "~8.0.11",
-    "@expo/metro-runtime": "~3.2.3",
-    "@expo/vector-icons": "^14.0.3",
-    "expo": "~51.0.39",
-    "expo-constants": "~16.0.2",
-    "expo-device": "~6.0.2",
-    "expo-haptics": "~13.0.1",
-    "expo-image-manipulator": "~12.0.2",
-    "expo-image-picker": "~15.0.7",
-    "expo-notifications": "~0.28.19",
-    "expo-secure-store": "~13.0.2",
-    "expo-status-bar": "~1.12.1",
-    "react": "18.2.0",
-    "react-dom": "18.2.0",
-    "react-native": "0.74.5",
-    "react-native-web": "~0.19.12",
-    "react-native-webview": "13.8.6"
+    "@expo/metro-runtime": "~58.0.17",
+    "@expo/vector-icons": "^15.0.2",
+    "expo": "~58.1.0",
+    "expo-constants": "~58.0.16",
+    "expo-device": "~58.0.5",
+    "expo-font": "~58.0.12",
+    "expo-haptics": "~58.0.8",
+    "expo-image-manipulator": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
+    "expo-notifications": "~58.1.10",
+    "expo-secure-store": "~58.0.3",
+    "expo-splash-screen": "~58.0.15",
+    "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-web": "~0.21.0",
+    "react-native-webview": "14.0.1"
   },
   "devDependencies": {
-    "@babel/core": "^7.24.0"
+    "@babel/core": "^7.29.7"
   }
 }

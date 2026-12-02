@@ -1,9 +1,14 @@
-import { Text, View } from 'react-native';
+import { Image, ImageBackground, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useHost } from '../data';
 import { money, schedule, shortDate, vehicleName } from '../model';
 import { Badge, Body, Button, c, Card, Empty, Icon, Label, Notice, Row, Section, Title } from '../ui';
 
 export default function DashboardScreen({ user, navigate }) {
+  const { width, fontScale } = useWindowDimensions();
+  const heroPadding = width < 360 ? 14 : 20;
+  const heroWidth = Math.max(180, Math.min(width, 760) - 40 - heroPadding * 2);
+  const bikeSize = Math.min(136, Math.max(64, heroWidth * (fontScale > 1.3 ? 0.2 : 0.25)));
+  const copyWidth = heroWidth - bikeSize - 8;
   const { resources: r } = useHost();
   const bookings = r.bookings?.data || [];
   const pending = bookings.filter((b) => b.status === 'PENDING');
@@ -11,12 +16,18 @@ export default function DashboardScreen({ user, navigate }) {
   const next = schedule(bookings).slice(0, 3);
   return <View>
     <Row style={{ justifyContent: 'space-between', marginTop: 5, marginBottom: 24 }}><View style={{ flex: 1 }}><Body>Hello, {user.name?.split(' ')[0] || 'host'}</Body><Title style={{ fontSize: 32, marginTop: 5 }}>Ready for the next journey.</Title></View><View style={{ backgroundColor: c.amberBg, borderRadius: 16, padding: 13 }}><Icon name="sunny-outline" size={27} color={c.amber} /></View></Row>
-    <Card style={{ backgroundColor: c.navy, borderColor: c.navy, padding: 23, overflow: 'hidden' }}>
-      <Row style={{ justifyContent: 'space-between' }}><Text style={{ color: '#b9cfdf', fontSize: 12, fontWeight: '700', letterSpacing: 1.4 }}>YOUR HOSTING, IN SYNC</Text><Icon name="key-outline" color={c.yellow} size={24} /></Row>
-      <Title style={{ color: c.white, fontSize: 28, lineHeight: 34, marginTop: 23 }}>Good journeys start{'\n'}with a great host.</Title>
-      <Body style={{ color: '#b9cfdf', marginTop: 10, marginBottom: 23 }}>Keep your fleet ready. We’ll keep the details together.</Body>
-      <Button icon="car-sport-outline" onPress={() => navigate('Fleet')} style={{ alignSelf: 'flex-start' }}>Manage my fleet</Button>
-    </Card>
+    <ImageBackground source={require('../../assets/travel-city-diorama.png')} resizeMode="cover" imageStyle={styles.heroImage} style={[styles.hero, { paddingHorizontal: heroPadding, paddingVertical: 22 }]}>
+      <View pointerEvents="none" style={styles.heroScrim} />
+      <View style={styles.heroContent}>
+        <View style={{ width: copyWidth, minWidth: 0 }}>
+          <Row style={{ justifyContent: 'space-between' }}><Text style={{ color: '#d7eaff', fontSize: 12, fontWeight: '700', letterSpacing: 1.4 }}>YOUR HOSTING, IN SYNC</Text><Icon name="key-outline" color={c.yellow} size={24} /></Row>
+          <Title style={{ color: c.white, fontSize: 28, lineHeight: 34, marginTop: 20 }}>Good journeys start with a great host.</Title>
+          <Body style={{ color: '#e0edfa', marginTop: 10, marginBottom: 18 }}>Keep your fleet ready. We’ll keep the details together.</Body>
+          <Button icon="car-sport-outline" onPress={() => navigate('Fleet')} style={{ alignSelf: 'flex-start' }}>Manage my fleet</Button>
+        </View>
+        <Image source={require('../../assets/bike-3d.png')} resizeMode="contain" accessibilityLabel="3D illustration of a bicycle" style={[styles.bikeArt, { width: bikeSize, height: bikeSize }]} />
+      </View>
+    </ImageBackground>
     <Row style={{ alignItems: 'stretch' }}>
       <Metric label="Vehicles in your fleet" value={r.vehicles?.loaded ? String(r.vehicles.data.length) : '—'} icon="car-sport-outline" />
       <Metric label="Awaiting your reply" value={r.bookings?.loaded && r.charters?.loaded ? String(pending.length + charterPending.length) : '—'} icon="chatbox-ellipses-outline" yellow />
@@ -33,6 +44,13 @@ export default function DashboardScreen({ user, navigate }) {
     <Body style={{ marginTop: 8 }}>Schedule dates are reservation dates. They do not confirm a physical handover or return.</Body>
   </View>;
 }
+const styles = {
+  hero: { backgroundColor: c.navy, borderRadius: 20, borderWidth: 1, borderColor: c.navy, minHeight: 250, justifyContent: 'center', overflow: 'hidden', marginBottom: 12 },
+  heroImage: { borderRadius: 20 },
+  heroScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5, 23, 43, 0.56)' },
+  heroContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  bikeArt: { flexShrink: 0 },
+};
 function Metric({ label, value, icon, yellow }) {
-  return <Card style={{ flex: 1, minWidth: 0, gap: 11 }}><View style={{ alignSelf: 'flex-start', backgroundColor: yellow ? c.amberBg : c.pale, borderRadius: 10, padding: 8 }}><Icon name={icon} size={20} color={yellow ? c.amber : c.blue} /></View><Title style={{ fontSize: 23 }}>{value}</Title><Body style={{ fontSize: 12, lineHeight: 17 }}>{label}</Body></Card>;
+  return <Card style={{ flex: 1, minWidth: 0, gap: 11 }}><View style={{ alignSelf: 'flex-start', backgroundColor: yellow ? c.amberBg : c.pale, borderWidth: 1, borderColor: c.white, borderRadius: 10, padding: 8, shadowColor: yellow ? c.amber : c.blue, shadowOpacity: 0.18, shadowRadius: 7, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}><Icon name={icon} size={20} color={yellow ? c.amber : c.blue} /></View><Title style={{ fontSize: 23 }}>{value}</Title><Body style={{ fontSize: 12, lineHeight: 17 }}>{label}</Body></Card>;
 }
