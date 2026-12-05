@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, shadows } from '../theme';
 import { addDays, weekdayDate } from '../utils/dates';
 import { tapFeedback } from '../utils/haptics';
+import { hasIconArt, IconArt } from './iconArt';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -17,6 +18,7 @@ export const TONES = {
 };
 
 export function Icon({ name, size = 20, color = colors.navy, style }) {
+  if (hasIconArt(name)) return <IconArt name={name} size={size} style={style} />;
   return <Ionicons name={name} size={size} color={color} style={style} />;
 }
 
@@ -91,7 +93,7 @@ export function IconCircle({ name, tone = 'blue', size = 42 }) {
   return (
     <View style={[styles.iconCircle, { width: size, height: size, borderRadius: size / 2, backgroundColor: t.bg, borderColor: 'rgba(255,255,255,0.9)', shadowColor: t.fg }]}>
       <View pointerEvents="none" style={styles.iconHighlight} />
-      <Icon name={name} size={Math.round(size * 0.5)} color={t.fg} />
+      <Icon name={name} size={Math.round(size * (hasIconArt(name) ? 0.74 : 0.5))} color={t.fg} />
     </View>
   );
 }
@@ -218,6 +220,7 @@ export function OtpInput({ value, onChange, length = 6, autoFocus }) {
 
 export function SegmentedControl({ options, value, onChange }) {
   const [width, setWidth] = useState(0);
+  const illustrated = options.some((option) => hasIconArt(option.icon));
   const index = Math.max(0, options.findIndex((o) => o.key === value));
   const slide = useRef(new Animated.Value(index)).current;
   useEffect(() => {
@@ -240,10 +243,10 @@ export function SegmentedControl({ options, value, onChange }) {
             scaleTo={0.96}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            style={styles.segment}
+            style={[styles.segment, illustrated && styles.illustratedSegment]}
           >
-            {!!option.icon && <Icon name={option.icon} size={16} color={active ? colors.blue : colors.subtle} />}
-            <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{option.label}</Text>
+            {!!option.icon && <Icon name={option.icon} size={illustrated ? 27 : 16} color={active ? colors.blue : colors.subtle} />}
+            <Text style={[styles.segmentText, illustrated && styles.illustratedSegmentText, active && styles.segmentTextActive]}>{option.label}</Text>
           </PressableScale>
         );
       })}
@@ -357,7 +360,7 @@ export function PageIntro({ eyebrow, title, description, layout, icon }) {
     <View style={styles.pageIntro}>
       {!!eyebrow && (
         <View style={styles.eyebrowRow}>
-          {!!icon && <Icon name={icon} size={15} color={colors.blue} />}
+          {!!icon && <Icon name={icon} size={hasIconArt(icon) ? 36 : 15} color={colors.blue} />}
           <Text style={styles.eyebrow}>{eyebrow}</Text>
         </View>
       )}
@@ -490,7 +493,9 @@ const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', backgroundColor: '#e3f1fc', borderRadius: 16, padding: 4, marginBottom: 16 },
   segmentIndicator: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 12, backgroundColor: colors.white, ...shadows.card },
   segment: { flex: 1, minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  illustratedSegment: { minHeight: 62, minWidth: 0, flexDirection: 'column', gap: 2, paddingHorizontal: 2, paddingVertical: 4 },
   segmentText: { color: colors.subtle, fontWeight: '800', fontSize: 14 },
+  illustratedSegmentText: { fontSize: 12, textAlign: 'center', flexShrink: 1 },
   segmentTextActive: { color: colors.blue },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, marginBottom: 8 },
   surface: {

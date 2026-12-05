@@ -128,7 +128,7 @@ export default function WalletScreen({ user, setTab, layout, deepLinkOrderId, cl
   if (!user) {
     return (
       <View style={styles.page}>
-        <PageIntro eyebrow="WALLET" icon="wallet" title="Pay for rentals in one tap." description="Add money with UPI, cards or netbanking, see your promo credit and the offers sent to you." layout={layout} />
+        <PageIntro eyebrow="WALLET" icon="3d-wallet" title="Pay for rentals in one tap." description="Add money with UPI, cards or netbanking, see your promo credit and the offers sent to you." layout={layout} />
         <Surface>
           <EmptyState icon="lock-closed" title="Sign in to see your wallet" text="Your balance, promo credit and offers live in your PickAndSync account." actionLabel="Sync In" actionIcon="log-in-outline" onAction={() => setTab('Account')} />
         </Surface>
@@ -139,7 +139,7 @@ export default function WalletScreen({ user, setTab, layout, deepLinkOrderId, cl
   const credits = wallet?.promoCredits || [];
   return (
     <View style={styles.page}>
-      <PageIntro eyebrow="WALLET" icon="wallet" title="Your wallet." description="Promo credit is used first on car and bike rentals and can't be withdrawn." layout={layout} />
+      <PageIntro eyebrow="WALLET" icon="3d-wallet" title="Your wallet." description="Promo credit is used first on car and bike rentals and can't be withdrawn." layout={layout} />
 
       <PaymentSheet payment={payment} onFinish={finishPayment} />
 
@@ -167,7 +167,7 @@ export default function WalletScreen({ user, setTab, layout, deepLinkOrderId, cl
             return (
               <ListRow
                 key={c.id}
-                icon="gift"
+                icon="3d-gift"
                 tone="gold"
                 title={rupees(c.remaining)}
                 subtitle={c.note || (c.source === 'REFERRAL' ? 'Referral reward' : 'Promo credit')}

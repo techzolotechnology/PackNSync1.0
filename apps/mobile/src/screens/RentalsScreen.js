@@ -8,6 +8,7 @@ import { AppButton, Chip, DateStepper, EmptyState, Field, Icon, Notice, PageIntr
 import { addDays, rentalDays, today, tomorrow } from '../utils/dates';
 import { errorFeedback, successFeedback } from '../utils/haptics';
 import { openHostApp } from '../utils/hostApp';
+import { vehicleArt } from '../components/iconArt';
 
 const API_ORIGIN = API_BASE_URL.replace(/\/api$/, '');
 const imageUrl = (src) => {
@@ -20,9 +21,10 @@ const isTwoWheeler = (vehicle) => ['BIKE', 'SCOOTER'].includes(String(vehicle?.t
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Goa', 'Pune', 'Jaipur', 'Haryana'];
 const KINDS = [
-  { key: 'all', label: 'All', icon: 'apps-outline' },
-  { key: 'car', label: 'Cars', icon: 'car-sport-outline' },
-  { key: 'bike', label: 'Bikes', icon: 'bicycle-outline' },
+  { key: 'all', label: 'All', icon: '3d-trips' },
+  { key: 'CAR', label: 'Cars', icon: '3d-car' },
+  { key: 'BIKE', label: 'Bikes', icon: '3d-bike' },
+  { key: 'SCOOTER', label: 'Scooters', icon: '3d-scooter' },
 ];
 
 function ListingSkeleton() {
@@ -72,7 +74,7 @@ export default function RentalsScreen({ user, setTab, layout, registerRefresh })
     try {
       const response = await api.get('/rentals/listings', {
         location: query.location,
-        kind: query.kind === 'all' ? undefined : query.kind,
+        type: query.kind === 'all' ? undefined : query.kind,
         startDate: query.startDate,
         endDate: query.endDate,
       });
@@ -143,7 +145,7 @@ export default function RentalsScreen({ user, setTab, layout, registerRefresh })
 
   return (
     <View>
-      <PageIntro eyebrow="CARS & BIKES" icon="car-sport" title="Pick your next ride." description={`Self-drive cars and bikes from verified local hosts. Prices include a ${feePercent}% service fee.`} layout={layout} />
+      <PageIntro eyebrow="RENTALS" icon="3d-car" title="Pick your next ride." description={`Self-drive cars, bikes and scooters from verified local hosts. Prices include a ${feePercent}% service fee.`} layout={layout} />
       <Surface style={styles.searchPanel}>
         <SegmentedControl options={KINDS} value={kind} onChange={pickKind} />
         <Field label="PICKUP CITY" icon="location-outline" value={location} onChangeText={setLocation} placeholder="Bengaluru" autoCapitalize="words" returnKeyType="search" onSubmitEditing={() => load()} />
@@ -156,6 +158,17 @@ export default function RentalsScreen({ user, setTab, layout, registerRefresh })
         </ResponsiveGrid>
         <AppButton icon="search" onPress={() => load()} loading={loading}>{loading ? 'Searching…' : `Search · ${days} ${days === 1 ? 'day' : 'days'}`}</AppButton>
         <Notice tone={tone}>{message}</Notice>
+      </Surface>
+
+      <Surface style={styles.charterCard}>
+        <View style={styles.charterIntro}>
+          <Icon name="3d-helicopter" size={46} />
+          <View style={styles.charterCopy}>
+            <Text style={styles.charterTitle}>Helicopter charters</Text>
+            <Text style={styles.charterText}>Browse aircraft and request an operator quote.</Text>
+          </View>
+        </View>
+        <AppButton compact variant="ghost" iconRight="open-outline" onPress={() => Linking.openURL(`${WEBSITE_URL}/helicopter-charters`).catch(() => say('Could not open the charter directory. Please try again.', 'error'))}>View charter directory</AppButton>
       </Surface>
 
       {!loading && listings.length > 0 && (
@@ -184,8 +197,9 @@ export default function RentalsScreen({ user, setTab, layout, registerRefresh })
                   {photo ? (
                     <Image source={{ uri: photo }} style={styles.photo} resizeMode="cover" accessibilityLabel={`${vehicle.make || ''} ${vehicle.model || ''}`} />
                   ) : (
-                    <View style={styles.vehicleVisual}><Icon name={twoWheeler ? 'bicycle' : 'car-sport'} size={54} color={colors.blue} /></View>
+                    <View style={styles.vehicleVisual}><Icon name={vehicleArt(vehicle.type)} size={78} /></View>
                   )}
+                  {!!photo && <View style={styles.vehicleTypeIcon}><Icon name={vehicleArt(vehicle.type)} size={29} /></View>}
                   <View style={styles.priceBadge}>
                     <Text style={styles.priceBadgeText}>{rupees(listing.pricePerDay)}</Text>
                     <Text style={styles.priceBadgeUnit}>/day</Text>
@@ -232,9 +246,9 @@ export default function RentalsScreen({ user, setTab, layout, registerRefresh })
       ) : (
         <Surface>
           <EmptyState
-            icon={searched ? 'search-outline' : 'compass-outline'}
+            icon={searched ? 'search-outline' : '3d-car'}
             title={searched ? 'No vehicles match yet' : 'Where are you picking up?'}
-            text={searched ? 'Try another city, shift your dates, or switch between cars and bikes.' : 'Pick a city above to see cars and bikes you can book for your dates.'}
+            text={searched ? 'Try another city, shift your dates, or switch vehicle type.' : 'Pick a city to see which vehicles are available for your dates.'}
             actionLabel="Host a vehicle"
             actionIcon="open-outline"
             onAction={openHostApp}
@@ -247,6 +261,11 @@ export default function RentalsScreen({ user, setTab, layout, registerRefresh })
 
 const styles = StyleSheet.create({
   searchPanel: { marginBottom: 22 },
+  charterCard: { marginBottom: 20 },
+  charterIntro: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 9 },
+  charterCopy: { flex: 1, minWidth: 0 },
+  charterTitle: { color: colors.navy, fontSize: 17, fontWeight: '900' },
+  charterText: { color: colors.muted, marginTop: 2 },
   cityRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: -2, marginBottom: 14 },
   resultsHeader: { marginBottom: 12 },
   resultsEyebrow: { color: colors.blue, fontSize: 11, fontWeight: '900', letterSpacing: 1.2 },
@@ -256,6 +275,7 @@ const styles = StyleSheet.create({
   media: { marginBottom: 14 },
   photo: { height: 170, borderRadius: 16, backgroundColor: colors.blueSoft },
   vehicleVisual: { height: 130, borderRadius: 16, backgroundColor: colors.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  vehicleTypeIcon: { position: 'absolute', top: 8, left: 8, padding: 5, backgroundColor: colors.white, borderRadius: 12 },
   priceBadge: { position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', alignItems: 'baseline', backgroundColor: colors.white, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: colors.border },
   priceBadgeText: { color: colors.navy, fontWeight: '900', fontSize: 15 },
   priceBadgeUnit: { color: colors.subtle, fontWeight: '700', fontSize: 12, marginLeft: 2 },

@@ -139,7 +139,7 @@ function BookingInspection({ booking, layout, onClose }) {
   });
   return <View style={styles.page}>
     <AppButton variant="ghost" icon="arrow-back" disabled={busy} onPress={onClose}>Back to bookings</AppButton>
-    <PageIntro eyebrow="VEHICLE INSPECTION" icon="camera" title="Pickup and return evidence" description="Capture the same six views in similar light and positions. Photos and condition notes are user reported and pending human review." layout={layout} />
+    <PageIntro eyebrow="VEHICLE INSPECTION" icon="3d-inspection" title="Pickup and return evidence" description="Capture the same six views in similar light and positions. Photos and condition notes are user reported and pending human review." layout={layout} />
     <Notice tone={tone}>{message}</Notice>
     <Text style={styles.help}>Inspection confirmations and recorded events document evidence and responses. They do not clear liability or decide charges, deposits, refunds or insurance.</Text>
     <AppButton compact variant="ghost" disabled={busy} onPress={() => run(load)}>Refresh report</AppButton>

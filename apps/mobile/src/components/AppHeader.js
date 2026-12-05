@@ -8,11 +8,11 @@ import { AppButton, Icon, PressableScale } from './ui';
 const statusBarHeight = Platform.OS === 'android' ? StatusBar.currentHeight || 0 : 0;
 
 const desktopNav = [
-  ['Home', 'Home', 'home'],
-  ['Trips', 'Group Trips', 'people'],
-  ['Rentals', 'Cars & Bikes', 'car-sport'],
-  ['Bookings', 'My Bookings', 'calendar'],
-  ['Wallet', 'Wallet', 'wallet'],
+  ['Home', 'Home', '3d-home'],
+  ['Trips', 'Trips', '3d-trips'],
+  ['Rentals', 'Rent', '3d-car'],
+  ['Bookings', 'Bookings', '3d-bookings'],
+  ['Wallet', 'Wallet', '3d-wallet'],
 ];
 
 // Signed in: your initial opens the account page. Signed out: the Sync In button.
@@ -26,7 +26,7 @@ function AccountButton({ user, setTab, activeTab, compactStyle }) {
       style={[styles.avatar, activeTab === 'Account' && styles.avatarActive]}
     >
       <Text style={styles.avatarText}>{String(user.name || 'P').slice(0, 1).toUpperCase()}</Text>
-      {user.isPremium && <View style={styles.premiumBadge}><Text style={styles.premiumBadgeText}>★</Text></View>}
+      {user.isPremium && <View style={styles.premiumBadge}><Icon name="3d-premium" size={15} /></View>}
     </PressableScale>
   );
 }
@@ -48,7 +48,7 @@ export default function AppHeader({ activeTab, setTab, layout, user }) {
             <View style={styles.desktopNav}>
               {desktopNav.map(([key, label, icon]) => (
                 <PressableScale key={key} onPress={() => setTab(key)} scaleTo={0.95} accessibilityRole="tab" accessibilityState={{ selected: activeTab === key }} style={styles.navItem}>
-                  <Icon name={activeTab === key ? icon : `${icon}-outline`} size={17} color={activeTab === key ? colors.blue : colors.subtle} />
+                  <Icon name={icon} size={23} />
                   <Text style={[styles.navText, activeTab === key && styles.navTextActive]}>{label}</Text>
                   {activeTab === key && <View style={styles.navUnderline} />}
                 </PressableScale>
@@ -82,17 +82,16 @@ const styles = StyleSheet.create({
   logo: { color: colors.navy, fontWeight: '900', fontSize: 22, letterSpacing: -0.5 },
   logoCompact: { fontSize: 19 },
   tagline: { color: colors.subtle, fontWeight: '700', fontSize: 10, marginTop: 1 },
-  desktopActions: { flexDirection: 'row', alignItems: 'center', gap: 24 },
-  desktopNav: { flexDirection: 'row', alignItems: 'stretch', gap: 14 },
-  navItem: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 5 },
-  navText: { color: colors.subtle, fontWeight: '700', fontSize: 14 },
+  desktopActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  desktopNav: { flexDirection: 'row', alignItems: 'stretch', gap: 4 },
+  navItem: { minWidth: 44, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 4 },
+  navText: { color: colors.subtle, fontWeight: '700', fontSize: 12 },
   navTextActive: { color: colors.blue },
-  navUnderline: { position: 'absolute', height: 2, backgroundColor: colors.blue, left: 4, right: 4, bottom: 4, borderRadius: 2 },
+  navUnderline: { position: 'absolute', height: 2, backgroundColor: colors.blue, left: 4, right: 4, bottom: 1, borderRadius: 2 },
   compactButton: { minWidth: 76, paddingHorizontal: 13 },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.blueSoft, borderWidth: 2, borderColor: 'transparent' },
   avatarActive: { borderColor: colors.blue },
   avatarText: { color: colors.blue, fontSize: 18, fontWeight: '900' },
   premiumBadge: { position: 'absolute', right: -3, bottom: -3, width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.white, backgroundColor: '#f4b942', alignItems: 'center', justifyContent: 'center' },
-  premiumBadgeText: { color: '#362400', fontSize: 11, fontWeight: '900', lineHeight: 13 },
 });
 

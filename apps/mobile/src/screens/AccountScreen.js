@@ -131,7 +131,7 @@ export default function AccountScreen({ user, setUser, setTab, layout, registerR
         <Surface style={styles.profileCard}>
           <View style={[styles.profileRing, user.isPremium && styles.premiumProfileRing]}>
             <View style={styles.avatar}><Text style={styles.avatarText}>{initial}</Text></View>
-            {user.isPremium && <View style={styles.premiumBadge}><Text style={styles.premiumBadgeText}>★ Premium</Text></View>}
+            {user.isPremium && <View style={styles.premiumBadge}><Icon name="3d-premium" size={19} /><Text style={styles.premiumBadgeText}>Premium</Text></View>}
           </View>
           <Text style={styles.userName}>{user.name || 'PickAndSync member'}</Text>
           <View style={styles.emailRow}>
@@ -141,17 +141,17 @@ export default function AccountScreen({ user, setUser, setTab, layout, registerR
         </Surface>
 
         <Surface style={styles.menu}>
-          <ListRow icon="calendar" title="My bookings" subtitle="Requests, payments and hosting" onPress={() => setTab('Bookings')} />
-          <ListRow icon="wallet" tone="gold" title="Wallet" subtitle="Balance, promo credit and offers" onPress={() => setTab('Wallet')} />
+          <ListRow icon="3d-bookings" title="My bookings" subtitle="Requests, payments and hosting" onPress={() => setTab('Bookings')} />
+          <ListRow icon="3d-wallet" tone="gold" title="Wallet" subtitle="Balance, promo credit and offers" onPress={() => setTab('Wallet')} />
           <ListRow icon="key" tone="green" title="Host a vehicle" subtitle="Open PickAndSync Host on Google Play" onPress={openHostApp} />
-          <ListRow icon="shield-checkmark" title="Verify your ID" subtitle="Needed to book, host or join trips" onPress={() => Linking.openURL(`${WEBSITE_URL}/verify`)} />
+          <ListRow icon="3d-identity" title="Verify your ID" subtitle="Needed to book, host or join trips" onPress={() => Linking.openURL(`${WEBSITE_URL}/verify`)} />
           <ListRow icon="document-text" tone="gray" title="Terms & privacy" onPress={() => Linking.openURL(`${WEBSITE_URL}/terms`)} last />
         </Surface>
 
         {referral?.link && (
           <Surface style={styles.inviteCard}>
             <View style={styles.inviteHead}>
-              <IconCircle name="gift" tone="gold" size={46} />
+              <IconCircle name="3d-gift" tone="gold" size={46} />
               <View style={styles.flex}>
                 <Text style={styles.cardTitle}>Invite friends, earn {rupees(referral.rewardAmount)}</Text>
                 <Text style={styles.cardSubtitle}>You both get {rupees(referral.rewardAmount)} rental credit after their first booking.</Text>
@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
   profileCard: { alignItems: 'center', paddingVertical: 24, marginBottom: 14 },
   profileRing: { padding: 4, borderRadius: 48, borderWidth: 2, borderColor: '#9dcef2', marginBottom: 12 },
   premiumProfileRing: { position: 'relative', borderColor: '#f4b942' },
-  premiumBadge: { position: 'absolute', right: -68, top: 6, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 12, backgroundColor: '#f4b942' },
+  premiumBadge: { position: 'absolute', right: -68, top: 6, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 12, backgroundColor: '#f4b942', flexDirection: 'row', alignItems: 'center', gap: 3 },
   premiumBadgeText: { color: '#362400', fontSize: 10, fontWeight: '900' },
   avatar: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.blue },
   avatarText: { color: colors.white, fontSize: 32, fontWeight: '900' },

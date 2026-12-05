@@ -7,6 +7,7 @@ import { AppButton, EmptyState, Icon, IconCircle, Notice, PageIntro, Pill, Secti
 import { shortDate } from '../utils/dates';
 import { errorFeedback, successFeedback } from '../utils/haptics';
 import InspectionScreen from './InspectionScreen';
+import { vehicleArt } from '../components/iconArt';
 
 const STATUS = {
   PENDING: { text: 'Waiting for the host', icon: 'hourglass-outline', tone: 'gold' },
@@ -18,7 +19,7 @@ const STATUS = {
 };
 
 const vehicleName = (b) => `${b.listing?.vehicle?.make || ''} ${b.listing?.vehicle?.model || ''}`.trim() || 'Vehicle';
-const vehicleIcon = (b) => (['BIKE', 'SCOOTER'].includes(String(b.listing?.vehicle?.type || '').toUpperCase()) ? 'bicycle' : 'car-sport');
+const vehicleIcon = (b) => vehicleArt(b.listing?.vehicle?.type);
 
 export default function BookingsScreen({ user, setTab, layout, registerRefresh }) {
   const [mine, setMine] = useState([]);
@@ -104,7 +105,7 @@ export default function BookingsScreen({ user, setTab, layout, registerRefresh }
   if (!user) {
     return (
       <View style={styles.page}>
-        <PageIntro eyebrow="MY BOOKINGS" icon="calendar" title="Your rentals in one place." description="Track requests, pay for confirmed bookings and answer requests for your vehicles." layout={layout} />
+        <PageIntro eyebrow="MY BOOKINGS" icon="3d-bookings" title="Your rentals in one place." description="Track requests, pay for confirmed bookings and answer requests for your vehicles." layout={layout} />
         <Surface>
           <EmptyState icon="lock-closed" title="Sign in to see your bookings" text="Requests, payments and trips you host all show up here." actionLabel="Sync In" actionIcon="log-in-outline" onAction={() => setTab('Account')} />
         </Surface>
@@ -116,7 +117,7 @@ export default function BookingsScreen({ user, setTab, layout, registerRefresh }
 
   return (
     <View style={styles.page}>
-      <PageIntro eyebrow="MY BOOKINGS" icon="calendar" title="Your rentals." description="Pay for confirmed bookings from your wallet. Offers are applied automatically." layout={layout} />
+      <PageIntro eyebrow="MY BOOKINGS" icon="3d-bookings" title="Your rentals." description="Pay for confirmed bookings from your wallet. Offers are applied automatically." layout={layout} />
       <Notice tone={tone}>{message}</Notice>
       {message.toLowerCase().includes('insufficient') && <AppButton icon="wallet-outline" onPress={() => setTab('Wallet')}>Add money to your wallet</AppButton>}
 
@@ -157,7 +158,7 @@ export default function BookingsScreen({ user, setTab, layout, registerRefresh }
                 </View>
               </View>
               <Pill tone="blue" style={styles.status}>{b.status === 'PAID' ? 'Paid rental' : 'Completed rental'}</Pill>
-              <AppButton compact icon="camera-outline" onPress={() => setInspectionBooking(b)} style={styles.status}>Inspect vehicle</AppButton>
+              <AppButton compact icon="3d-inspection" onPress={() => setInspectionBooking(b)} style={styles.status}>Inspect vehicle</AppButton>
             </View>
           ))}
         </Surface>
@@ -168,7 +169,7 @@ export default function BookingsScreen({ user, setTab, layout, registerRefresh }
         {!loaded ? (
           <SkeletonList rows={3} />
         ) : mine.length === 0 ? (
-          <EmptyState icon="car-sport-outline" title="No rentals yet" text="Book a car or bike and it shows up here, from request to return." actionLabel="Find a car or bike" actionIcon="search" onAction={() => setTab('Rentals')} />
+          <EmptyState icon="3d-car" title="No rentals yet" text="Your rental appears here after you request a booking." actionLabel="Find a ride" actionIcon="search" onAction={() => setTab('Rentals')} />
         ) : mine.map((b, index) => {
           const quote = quotes[b.id];
           const canPay = b.status === 'CONFIRMED';
@@ -188,7 +189,7 @@ export default function BookingsScreen({ user, setTab, layout, registerRefresh }
                 </View>
               </View>
               <Pill tone={status.tone} icon={status.icon} style={styles.status}>{status.text}</Pill>
-              {['PAID', 'COMPLETED'].includes(b.status) && <AppButton compact icon="camera-outline" onPress={() => setInspectionBooking(b)} style={styles.status}>Vehicle inspection</AppButton>}
+              {['PAID', 'COMPLETED'].includes(b.status) && <AppButton compact icon="3d-inspection" onPress={() => setInspectionBooking(b)} style={styles.status}>Vehicle inspection</AppButton>}
               {canPay && quote?.discount > 0 && (
                 <View style={styles.offerRow}>
                   <Icon name="pricetag" size={14} color={colors.success} />

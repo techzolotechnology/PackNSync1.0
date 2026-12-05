@@ -165,7 +165,7 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
     <View>
       <PageIntro
         eyebrow="GROUP TRIPS"
-        icon="people"
+        icon="3d-trips"
         title="Travel together, plan together."
         description="Join an open trip or start your own and invite friends with one link."
         layout={layout}
