@@ -2,12 +2,11 @@ import multer from 'multer';
 import path from 'node:path';
 import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
 import sharp from 'sharp';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const VERIFICATION_UPLOAD_DIR = path.join(__dirname, '../../uploads/verification');
-fs.mkdirSync(VERIFICATION_UPLOAD_DIR, { recursive: true });
+export const VERIFICATION_UPLOAD_DIR = path.join(tmpdir(), 'pickandsync-verification');
+fs.mkdirSync(VERIFICATION_UPLOAD_DIR, { recursive: true, mode: 0o700 });
 
 const MIME_EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 

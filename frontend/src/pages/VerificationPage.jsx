@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import './VerificationPage.css';
@@ -60,39 +60,14 @@ export default function VerificationPage() {
     const [manualFile, setManualFile] = useState(null);
     const [emergencyToken, setEmergencyToken] = useState('');
 
-    const openEmergencyReview = (err, documentType) => {
+    const openEmergencyReview = useCallback((err, documentType) => {
         if (err.response?.status !== 503 || !err.response.data?.emergencyToken) return;
         setManualDocType(documentType);
         setEmergencyToken(err.response.data.emergencyToken);
         setManualFallbackOpen(true);
-    };
-
-    useEffect(() => {
-        fetchStatus();
     }, []);
 
-    useEffect(() => {
-        const verificationId = searchParams.get('cashfreeVerificationId');
-        if (!verificationId) return;
-        setActionLoading(true);
-        verificationsApi.syncCashfreeDigiLockerStatus(verificationId)
-            .then((res) => {
-                toast.success(res.data.message || 'Cashfree verification status updated.');
-                return fetchStatus();
-            })
-            .catch((err) => {
-                openEmergencyReview(err, 'AADHAAR');
-                toast.error(err.response?.data?.message || 'Unable to check Cashfree verification yet.');
-            })
-            .finally(() => {
-                setActionLoading(false);
-                const next = new URLSearchParams(searchParams);
-                next.delete('cashfreeVerificationId');
-                setSearchParams(next, { replace: true });
-            });
-    }, [searchParams, setSearchParams]);
-
-    const fetchStatus = async () => {
+    const fetchStatus = useCallback(async () => {
         setLoading(true);
         setLoadError('');
         try {
@@ -105,12 +80,46 @@ export default function VerificationPage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
+
+    const checkAadhaarStatus = useCallback(async (verificationId) => {
+        setActionLoading(true);
+        try {
+            const { data } = await verificationsApi.syncCashfreeDigiLockerStatus(verificationId);
+            if (data.data?.status === 'VERIFIED') toast.success(data.message);
+            else if (data.data?.status === 'REJECTED') toast.error(data.message);
+            else toast(data.message || 'Cashfree is still processing your verification.');
+            await fetchStatus();
+        } catch (err) {
+            openEmergencyReview(err, 'AADHAAR');
+            toast.error(err.response?.data?.message || 'Unable to check Cashfree verification yet.');
+        } finally {
+            setActionLoading(false);
+        }
+    }, [fetchStatus, openEmergencyReview]);
+
+    useEffect(() => {
+        const verificationId = searchParams.get('cashfreeVerificationId') || searchParams.get('verification_id');
+        if (!verificationId) {
+            fetchStatus();
+            return;
+        }
+        checkAadhaarStatus(verificationId).finally(() => {
+            const next = new URLSearchParams(searchParams);
+            next.delete('cashfreeVerificationId');
+            next.delete('verification_id');
+            setSearchParams(next, { replace: true });
+        });
+    }, [checkAadhaarStatus, fetchStatus, searchParams, setSearchParams]);
 
     const handleDigiLocker = async () => {
         setActionLoading(true);
         try {
             const res = await verificationsApi.connectDigiLocker();
+            if (res.data.data?.status === 'VERIFIED') {
+                await fetchStatus();
+                return;
+            }
             const redirectUrl = res.data.data?.redirectUrl;
             if (!redirectUrl) throw new Error('Cashfree did not return a verification link.');
             window.location.assign(redirectUrl);
@@ -127,7 +136,8 @@ export default function VerificationPage() {
         setActionLoading(true);
         try {
             const res = await verificationsApi.verifyDrivingLicenseWithCashfree(licenseNumber, licenseDob);
-            toast.success(res.data.message || 'Driving licence checked by Cashfree.');
+            if (res.data.data?.status === 'VERIFIED') toast.success(res.data.message);
+            else toast.error(res.data.message || 'Driving licence verification was unsuccessful.');
             setLicenseNumber('');
             setLicenseDob('');
             await fetchStatus();
@@ -211,6 +221,7 @@ export default function VerificationPage() {
 
     const verifications = status.verifications || [];
     const overall = overallMeta(status);
+    const aadhaar = status.latestByType?.AADHAAR;
     const doneCount = STEPS.filter((s) => s.required && docStatus(verifications, s.type) === 'verified').length;
     const requiredTotal = STEPS.filter((s) => s.required).length;
 
@@ -261,18 +272,28 @@ export default function VerificationPage() {
                         })}
                     </ul>
 
-                    {docStatus(verifications, 'AADHAAR') !== 'verified' ? (
+                    {aadhaar?.status === 'PROCESSING' && aadhaar.digiLockerId && (
+                        <button
+                            type="button"
+                            className="btn btn-ghost verify-primary-btn"
+                            onClick={() => checkAadhaarStatus(aadhaar.digiLockerId)}
+                            disabled={actionLoading}
+                        >
+                            Check Aadhaar status
+                        </button>
+                    )}
+                    {aadhaar?.status !== 'VERIFIED' ? (
                         <button
                             type="button"
                             className="btn btn-primary verify-primary-btn"
                             onClick={handleDigiLocker}
                             disabled={actionLoading}
                         >
-                            {actionLoading ? 'Connecting Cashfree…' : docStatus(verifications, 'AADHAAR') === 'processing' ? 'Continue with Cashfree' : 'Verify Aadhaar with Cashfree'}
+                            {actionLoading ? 'Checking with Cashfree…' : aadhaar?.status === 'PROCESSING' ? 'Start a new Cashfree session' : 'Verify Aadhaar with Cashfree'}
                         </button>
                     ) : (
                         <div className="verify-success-banner">
-                            Aadhaar has been verified by Cashfree.
+                            Aadhaar is verified.
                         </div>
                     )}
                 </section>

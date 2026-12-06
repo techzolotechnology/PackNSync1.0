@@ -77,7 +77,7 @@ services:
       - key: CASHFREE_VERIFICATION_CLIENT_SECRET
         sync: false
       - key: CASHFREE_VERIFICATION_ENV
-        value: sandbox
+        value: production
       - key: CASHFREE_VERIFICATION_API_VERSION
         value: 2023-12-18
       - key: CASHFREE_VERIFICATION_RETURN_URL

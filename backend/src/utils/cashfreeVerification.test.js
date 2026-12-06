@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     createCashfreeDigiLockerUrl,
+    checkCashfreeAadhaar,
     fetchCashfreeDigiLockerStatus,
     isCashfreeRedirectUrl,
     verifyCashfreeDrivingLicense,
@@ -10,6 +11,7 @@ const savedEnv = { ...process.env };
 
 afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     for (const key of Object.keys(process.env)) {
         if (!(key in savedEnv)) delete process.env[key];
     }
@@ -51,9 +53,77 @@ describe('Cashfree Secure ID client', () => {
         const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: 'VALID' }) });
         vi.stubGlobal('fetch', fetchMock);
 
-        await verifyCashfreeDrivingLicense({ verificationId: 'verify-456', licenseNumber: 'DL12345678', dateOfBirth: '1990-01-02' });
+        await expect(verifyCashfreeDrivingLicense({ verificationId: 'verify-456', licenseNumber: 'DL12345678', dateOfBirth: '1990-01-02' })).resolves.toBe(true);
 
         expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ verification_id: 'verify-456', dl_number: 'DL12345678', dob: '1990-01-02' });
+    });
+
+    it('checks the driving licence number and uses the document decision', async () => {
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_ID', 'client');
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_SECRET', 'secret');
+        const details = { verificationId: 'verify-456', licenseNumber: 'DL12345678', dateOfBirth: '1990-01-02' };
+        vi.stubGlobal('fetch', vi.fn()
+            .mockResolvedValueOnce({ ok: true, json: async () => ({ dl_status: 'Driving License number is Valid', dl_number: 'DL-12345678' }) })
+            .mockResolvedValueOnce({ ok: true, json: async () => ({ dl_status: 'Driving License number is Invalid', status: 'SUCCESS' }) })
+            .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'VALID', dl_number: 'DL98765432' }) })
+            .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'SUCCESS' }) }));
+        await expect(verifyCashfreeDrivingLicense(details)).resolves.toBe(true);
+        await expect(verifyCashfreeDrivingLicense(details)).resolves.toBe(false);
+        await expect(verifyCashfreeDrivingLicense(details)).resolves.toBe(false);
+        await expect(verifyCashfreeDrivingLicense(details)).rejects.toMatchObject({ status: 422 });
+    });
+
+    it('verifies Aadhaar after consent and a successful document fetch for that session', async () => {
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_ID', 'client');
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_SECRET', 'secret');
+        const fetchMock = vi.fn()
+            .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'AUTHENTICATED', document_consent: ['AADHAAR'] }) })
+            .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'SUCCESS', verification_id: 'demo-verified' }) });
+        vi.stubGlobal('fetch', fetchMock);
+        expect(await checkCashfreeAadhaar('demo-verified')).toBe('VERIFIED');
+        expect(fetchMock.mock.calls[1][0].pathname).toBe('/verification/digilocker/document/AADHAAR');
+        expect(fetchMock.mock.calls[1][0].searchParams.get('verification_id')).toBe('demo-verified');
+    });
+
+    it.each([
+        [{ status: 'CONSENT_DENIED' }, 'REJECTED'],
+        [{ status: 'AUTHENTICATED', document_consent: null }, 'REJECTED'],
+        [{ status: 'PENDING' }, 'PROCESSING'],
+    ])('does not fetch an Aadhaar document before consent', async (payload, expected) => {
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_ID', 'client');
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_SECRET', 'secret');
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => payload });
+        vi.stubGlobal('fetch', fetchMock);
+        expect(await checkCashfreeAadhaar('demo-check')).toBe(expected);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        [{ code: 'validation_pending' }, 'PROCESSING'],
+        [{ status: 'AADHAAR_NOT_LINKED' }, 'REJECTED'],
+        [{ status: 'SUCCESS', verification_id: 'other-session' }, 'REJECTED'],
+    ])('does not approve a pending or unsuccessful document retrieval', async (payload, expected) => {
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_ID', 'client');
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_SECRET', 'secret');
+        vi.stubGlobal('fetch', vi.fn()
+            .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'AUTHENTICATED', document_consent: ['AADHAAR'] }) })
+            .mockResolvedValueOnce({ ok: true, json: async () => payload }));
+        expect(await checkCashfreeAadhaar('demo-check')).toBe(expected);
+    });
+
+    it('uses live Secure ID in production independently of the Payments environment', async () => {
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_ID', 'client');
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_SECRET', 'secret');
+        vi.stubEnv('CASHFREE_VERIFICATION_ENV', '');
+        vi.stubEnv('CASHFREE_ENV', 'sandbox');
+        vi.stubEnv('NODE_ENV', 'production');
+        const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ message: 'provider detail' }) });
+        vi.stubGlobal('fetch', fetchMock);
+        await expect(fetchCashfreeDigiLockerStatus('demo-production')).rejects.toMatchObject({
+            status: 401, message: 'Cashfree Secure ID request failed.',
+        });
+        expect(fetchMock.mock.calls[0][0].origin).toBe('https://api.cashfree.com');
+        expect(fetchMock.mock.calls[0][1].redirect).toBe('error');
     });
 
     it('only accepts HTTPS provider links hosted by Cashfree', () => {

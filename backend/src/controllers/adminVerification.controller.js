@@ -5,6 +5,8 @@ import { logAdminAction } from '../utils/audit.js';
 import { assertRoadVehicle, ROAD_TYPES } from '../utils/vehicleCategories.js';
 import { removeVerificationUpload } from '../middleware/verificationUpload.middleware.js';
 
+const identityKyc = (record) => ['AADHAAR', 'DL'].includes(record.documentType);
+
 // GET /api/admin/verifications
 export const listVerifications = async (req, res) => {
     const { status = 'PENDING', page = 1, limit = 20 } = req.query;
@@ -35,9 +37,12 @@ export const approveVerification = async (req, res) => {
         include: { user: true },
     });
     if (!verification) throw new AppError('Verification not found.', 404);
+    if (identityKyc(verification) && verification.status !== 'PENDING') {
+        throw new AppError('Only documents submitted for emergency review can be approved here.', 409);
+    }
 
     const updated = await prisma.verification.update({
-        where: { id: verification.id },
+        where: { id: verification.id, ...(identityKyc(verification) ? { status: 'PENDING' } : {}) },
         data: { status: 'VERIFIED', verifiedAt: new Date(), rejectionReason: null },
     });
     removeVerificationUpload(verification.documentUrl);
@@ -74,9 +79,12 @@ export const rejectVerification = async (req, res) => {
     const { reason } = req.body;
     const verification = await prisma.verification.findUnique({ where: { id: req.params.id } });
     if (!verification) throw new AppError('Verification not found.', 404);
+    if (identityKyc(verification) && verification.status !== 'PENDING') {
+        throw new AppError('Only documents submitted for emergency review can be rejected here.', 409);
+    }
 
     const updated = await prisma.verification.update({
-        where: { id: verification.id },
+        where: { id: verification.id, ...(identityKyc(verification) ? { status: 'PENDING' } : {}) },
         data: {
             status: 'REJECTED',
             verifiedAt: null,

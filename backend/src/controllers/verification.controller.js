@@ -7,7 +7,7 @@ import { assertRoadVehicle, ROAD_TYPES } from '../utils/vehicleCategories.js';
 import {
     createCashfreeDigiLockerUrl,
     cashfreeVerificationConfigured,
-    fetchCashfreeDigiLockerStatus,
+    checkCashfreeAadhaar,
     isCashfreeRedirectUrl,
     verifyCashfreeDrivingLicense,
 } from '../utils/cashfreeVerification.js';
@@ -45,6 +45,7 @@ const cashfreeUnavailable = (res, userId, documentType, message) => res.status(5
 });
 
 const handleCashfreeFailure = (res, userId, documentType, error) => {
+    console.error('[Cashfree Secure ID] request failed', documentType, error.status || error.name);
     if (!cashfreeVerificationConfigured()) {
         throw new AppError('Cashfree Secure ID is not configured. Contact PickAndSync support.', 503);
     }
@@ -194,7 +195,6 @@ export const connectDigiLocker = async (req, res) => {
             redirectUrl: redirectUrl.toString(),
         });
     } catch (error) {
-        console.error('[Cashfree Secure ID] DigiLocker URL creation failed:', error.message);
         return handleCashfreeFailure(res, req.user.id, 'AADHAAR', error);
     }
     if (!isCashfreeRedirectUrl(providerResult.url)) throw new AppError('Cashfree did not return a valid secure verification link. Please try again.', 502);
@@ -227,31 +227,34 @@ export const syncCashfreeDigiLockerStatus = async (req, res) => {
         return res.json({ success: true, data: { status: 'VERIFIED' }, message: 'Aadhaar has already been verified by Cashfree.' });
     }
 
-    let provider;
+    if (record.status !== 'PROCESSING') {
+        return res.json({ success: true, data: { status: record.status }, message: 'Start a new Cashfree verification session.' });
+    }
+
+    let nextStatus;
     try {
-        provider = await fetchCashfreeDigiLockerStatus(verificationId);
+        nextStatus = await checkCashfreeAadhaar(verificationId);
     } catch (error) {
-        console.error('[Cashfree Secure ID] DigiLocker status lookup failed:', error.message);
         return handleCashfreeFailure(res, req.user.id, 'AADHAAR', error);
     }
-    const providerStatus = String(provider.status || '').toUpperCase();
-    const nextStatus = providerStatus === 'AUTHENTICATED'
-        ? 'VERIFIED'
-        : ['FAILED', 'FAILURE', 'EXPIRED', 'REJECTED'].includes(providerStatus) ? 'REJECTED' : 'PROCESSING';
-    const updated = await prisma.verification.update({
-        where: { id: record.id },
+    const updated = await prisma.verification.updateMany({
+        where: { id: record.id, digiLockerId: verificationId, status: 'PROCESSING' },
         data: {
             status: nextStatus,
             verifiedAt: nextStatus === 'VERIFIED' ? new Date() : null,
             rejectionReason: nextStatus === 'REJECTED' ? 'Cashfree DigiLocker verification was not completed.' : null,
         },
     });
+    const status = updated.count ? nextStatus : (await prisma.verification.findUnique({
+        where: { id: record.id },
+        select: { status: true },
+    }))?.status;
     res.json({
         success: true,
-        data: { status: updated.status },
-        message: updated.status === 'VERIFIED'
+        data: { status },
+        message: status === 'VERIFIED'
             ? 'Aadhaar verified by Cashfree.'
-            : updated.status === 'REJECTED' ? 'Cashfree verification was not completed. Please try again.' : 'Cashfree is still processing your verification.',
+            : status === 'REJECTED' ? 'Cashfree verification was not completed. Please try again.' : 'Cashfree is still processing your verification.',
     });
 };
 
@@ -272,16 +275,13 @@ export const verifyDrivingLicenseWithCashfree = async (req, res) => {
     }
 
     const verificationId = randomUUID();
-    let result;
+    let verified;
     try {
-        result = await verifyCashfreeDrivingLicense({ verificationId, licenseNumber, dateOfBirth });
+        verified = await verifyCashfreeDrivingLicense({ verificationId, licenseNumber, dateOfBirth });
     } catch (error) {
-        console.error('[Cashfree Secure ID] Driving licence verification failed:', error.message);
         return handleCashfreeFailure(res, req.user.id, 'DL', error);
     }
-    const providerStatus = String(result.status || '').toUpperCase();
-    const verified = providerStatus === 'VALID';
-    await upsertVerification({
+    const result = await upsertVerification({
         userId: req.user.id,
         documentType: 'DL',
         // Do not retain the license number or date of birth in our database.
@@ -292,8 +292,8 @@ export const verifyDrivingLicenseWithCashfree = async (req, res) => {
 
     res.json({
         success: true,
-        data: { status: verified ? 'VERIFIED' : 'REJECTED' },
-        message: verified ? 'Driving licence verified by Cashfree.' : 'Cashfree could not validate this driving licence. Check the details and try again.',
+        data: { status: result.status },
+        message: result.status === 'VERIFIED' ? 'Driving licence is verified.' : 'Cashfree could not validate this driving licence. Check the details and try again.',
     });
 };
 
