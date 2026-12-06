@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Image, ImageBackground, Linking, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Image, ImageBackground, Linking, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { api, rupees } from '../api';
 import { colors } from '../theme';
@@ -9,6 +9,7 @@ import { openHostApp } from '../utils/hostApp';
 const quickActions = [
   { tab: 'Rentals', icon: 'car-sport', tone: 'blue', title: 'Find a ride', caption: 'Cars & bikes near you' },
   { tab: 'Trips', icon: 'people', tone: 'green', title: 'Group trips', caption: 'Join or start one' },
+  { tab: 'Split', icon: 'git-compare-outline', tone: 'green', title: 'Split expenses', caption: 'No sign-in needed' },
   { tab: 'Wallet', icon: 'wallet', tone: 'gold', title: 'Wallet', caption: 'Pay & add money' },
   { onPress: openHostApp, icon: 'key', tone: 'blue', title: 'Host a vehicle', caption: 'Open Host app' },
 ];
@@ -33,8 +34,12 @@ function greeting() {
 }
 
 export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
+  const { fontScale } = useWindowDimensions();
   const [wallet, setWallet] = useState(null);
   const [premiumBannerPrice, setPremiumBannerPrice] = useState(null);
+  let shortcutColumns = 2;
+  if (layout.tablet) shortcutColumns = layout.width >= 1000 ? 5 : 3;
+  if (fontScale > 1.25) shortcutColumns = 1;
 
   const loadWallet = useCallback(async () => {
     if (!user) return setWallet(null);
@@ -77,16 +82,7 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
         </Text>
       </ImageBackground>
 
-      <Surface onPress={() => setTab('Split')} style={styles.splitTile}>
-        <IconCircle name="git-compare-outline" tone="green" size={44} />
-        <View style={styles.splitCopy}>
-          <Text style={styles.splitTitle}>Split expenses</Text>
-          <Text style={styles.splitCaption}>Share a bill or trip costs. No sign-in needed.</Text>
-        </View>
-        <Icon name="chevron-forward" size={19} color={colors.blueDark} />
-      </Surface>
-
-      <ResponsiveGrid columns={layout.tablet ? 4 : 2} gap={12}>
+      <ResponsiveGrid columns={shortcutColumns} gap={12}>
         {quickActions.map((action) => (
           <Surface key={action.title} onPress={action.onPress ?? (() => setTab(action.tab))} style={styles.tile}>
             <IconCircle name={action.icon} tone={action.tone} size={46} />
@@ -164,11 +160,7 @@ const styles = StyleSheet.create({
   title: { color: colors.white, fontWeight: '900', letterSpacing: -1.4, maxWidth: 850, textAlign: 'center' },
   subtitle: { color: '#f0f7ff', fontSize: 16, lineHeight: 23, maxWidth: 700, marginTop: 12, textAlign: 'center' },
   subtitleTablet: { fontSize: 18, lineHeight: 27 },
-  tile: { minHeight: 148, padding: 16 },
-  splitTile: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bluePale, gap: 12 },
-  splitCopy: { flex: 1, minWidth: 0 },
-  splitTitle: { color: colors.navy, fontSize: 16, fontWeight: '900' },
-  splitCaption: { color: colors.muted, fontSize: 13, marginTop: 3 },
+  tile: { minHeight: 148, flexGrow: 1, padding: 16 },
   tileTitle: { color: colors.navy, fontSize: 16, fontWeight: '900', marginTop: 12 },
   tileCaption: { color: colors.muted, fontSize: 13, marginTop: 3, lineHeight: 18 },
   walletStrip: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.blueDark, borderColor: colors.blueDark },
