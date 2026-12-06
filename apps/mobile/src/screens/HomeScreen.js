@@ -77,6 +77,15 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
         </Text>
       </ImageBackground>
 
+      <Surface onPress={() => setTab('Split')} style={styles.splitTile}>
+        <IconCircle name="git-compare-outline" tone="green" size={44} />
+        <View style={styles.splitCopy}>
+          <Text style={styles.splitTitle}>Split expenses</Text>
+          <Text style={styles.splitCaption}>Share a bill or trip costs. No sign-in needed.</Text>
+        </View>
+        <Icon name="chevron-forward" size={19} color={colors.blueDark} />
+      </Surface>
+
       <ResponsiveGrid columns={layout.tablet ? 4 : 2} gap={12}>
         {quickActions.map((action) => (
           <Surface key={action.title} onPress={action.onPress ?? (() => setTab(action.tab))} style={styles.tile}>
@@ -156,6 +165,10 @@ const styles = StyleSheet.create({
   subtitle: { color: '#f0f7ff', fontSize: 16, lineHeight: 23, maxWidth: 700, marginTop: 12, textAlign: 'center' },
   subtitleTablet: { fontSize: 18, lineHeight: 27 },
   tile: { minHeight: 148, padding: 16 },
+  splitTile: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bluePale, gap: 12 },
+  splitCopy: { flex: 1, minWidth: 0 },
+  splitTitle: { color: colors.navy, fontSize: 16, fontWeight: '900' },
+  splitCaption: { color: colors.muted, fontSize: 13, marginTop: 3 },
   tileTitle: { color: colors.navy, fontSize: 16, fontWeight: '900', marginTop: 12 },
   tileCaption: { color: colors.muted, fontSize: 13, marginTop: 3, lineHeight: 18 },
   walletStrip: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.blueDark, borderColor: colors.blueDark },

@@ -8,7 +8,7 @@ import BottomNav from './src/components/BottomNav';
 import { api } from './src/api';
 import { loadRefreshToken, saveRefreshToken } from './src/session';
 import { addNotificationResponseListener, registerForPush } from './src/push';
-import { AccountScreen, BookingsScreen, HomeScreen, RentalsScreen, TripsScreen, WalletScreen } from './src/screens';
+import { AccountScreen, BookingsScreen, GuestSplitterScreen, HomeScreen, RentalsScreen, TripsScreen, WalletScreen } from './src/screens';
 import { colors, createLayout } from './src/theme';
 
 const screens = {
@@ -18,6 +18,7 @@ const screens = {
   Bookings: BookingsScreen,
   Wallet: WalletScreen,
   Account: AccountScreen,
+  Split: GuestSplitterScreen,
 };
 const signedInScreens = ['Bookings', 'Wallet', 'Account'];
 
@@ -38,6 +39,7 @@ export default function App() {
   const [booted, setBooted] = useState(false);
   const finishBoot = useCallback(() => setBooted(true), []);
   const [deepLinkOrderId, setDeepLinkOrderId] = useState(null);
+  const [splitDraft, setSplitDraft] = useState(null);
   const tabRef = useRef('Home');
   const history = useRef([]);
   const scrollRef = useRef(null);
@@ -57,17 +59,20 @@ export default function App() {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, []);
 
-  // Android back goes to the previous tab, then leaves the app.
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      const previous = history.current.pop();
-      if (!previous) return false;
-      tabRef.current = previous;
-      setTabState(previous);
-      return true;
-    });
-    return () => sub.remove();
+  const goBack = useCallback(() => {
+    const previous = history.current.pop();
+    if (!previous) return false;
+    tabRef.current = previous;
+    setTabState(previous);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    return true;
   }, []);
+
+  // Android back goes to the previous screen, then leaves the app.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', goBack);
+    return () => sub.remove();
+  }, [goBack]);
 
   // Stay signed in: the refresh token lives in secure storage and is swapped on every refresh.
   // One attempt at a time: two refreshes with the same token would end the session.
@@ -189,6 +194,7 @@ export default function App() {
                   deepLinkOrderId={deepLinkOrderId}
                   clearDeepLink={clearDeepLink}
                   registerRefresh={registerRefresh}
+                  {...(tab === 'Split' && { splitDraft, setSplitDraft, goBack })}
                 />
               )}
             </Animated.View>
