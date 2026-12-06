@@ -41,6 +41,7 @@ import { releaseDueEarnings } from './utils/hostEarnings.js';
 import { expireDuePromoGrants, remindExpiringPromoGrants } from './utils/promoGrants.js';
 import { reconcileStuckTopups } from './controllers/wallet.controller.js';
 import { remindPremiumSubscriptions } from './utils/premiumSubscriptions.js';
+import { reconcileReferralRewards } from './utils/referrals.js';
 import { errorHandler } from './middleware/error.middleware.js';
 import { notFound } from './middleware/notFound.middleware.js';
 import { registerSocketHandlers } from './socket/index.js';
@@ -225,7 +226,7 @@ app.use(errorHandler);
 /**
  * Background sweeps (every 15 min): pay out host earnings whose hold period
  * has passed, expire promo credit past its date (and remind people first),
- * and settle top-ups stuck in PENDING. All are idempotent, so running them on
+ * settle pending top-ups and repair missed referral credits. All are idempotent, so running them on
  * several instances at once is safe.
  */
 const SWEEP_MS = 15 * 60 * 1000;
@@ -249,6 +250,12 @@ async function runSweeps() {
         if (topups.checked) console.log('[sweep] top-ups', topups);
     } catch (err) {
         console.error('[sweep] top-ups failed:', err.message || err);
+    }
+    try {
+        const credited = await reconcileReferralRewards();
+        if (credited) console.log(`[sweep] issued ${credited} missed referral credit(s)`);
+    } catch (err) {
+        console.error('[sweep] referral rewards failed:', err?.code || err?.name);
     }
     try {
         const premium = await remindPremiumSubscriptions();

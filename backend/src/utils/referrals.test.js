@@ -1,20 +1,34 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
+const tx = {
+    $queryRaw: vi.fn(),
+    rentalBooking: { findFirst: vi.fn() },
+    walletTransaction: { findMany: vi.fn() },
+};
 const prismaMock = {
     user: { findUnique: vi.fn() },
-    rentalBooking: { count: vi.fn() },
+    $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
 };
 vi.mock('./prisma.js', () => ({ prisma: prismaMock }));
-vi.mock('./notify.js', () => ({ notifyUser: vi.fn() }));
-const creditPromo = vi.fn(async () => ({ duplicate: false }));
+const notifyUser = vi.fn();
+vi.mock('./notify.js', () => ({ notifyUser }));
+const creditPromo = vi.fn();
 vi.mock('./wallet.js', () => ({ creditPromo }));
 
-const { generateCode, grantReferralRewards, referralRewardAmount, findReferrerId } = await import('./referrals.js');
+const { generateCode, grantReferralRewards, reconcileReferralRewards, referralRewardAmount, findReferrerId } = await import('./referrals.js');
+const referee = { id: 'friend', name: 'Asha', referredById: 'host' };
 
 describe('referrals', () => {
     beforeEach(() => {
-        vi.clearAllMocks();
+        vi.resetAllMocks();
         delete process.env.REFERRAL_REWARD_INR;
+        prismaMock.$transaction.mockImplementation((callback) => callback(tx));
+        tx.$queryRaw.mockResolvedValue([referee]);
+        tx.rentalBooking.findFirst.mockResolvedValue({ id: 'paid-booking' });
+        tx.walletTransaction.findMany.mockResolvedValue([]);
+        creditPromo.mockResolvedValue({ duplicate: false });
+        notifyUser.mockResolvedValue(null);
     });
 
     it('generates unambiguous codes of the requested length', () => {
@@ -28,27 +42,46 @@ describe('referrals', () => {
         expect(referralRewardAmount()).toBe(0);
     });
 
-    it('rewards both people on the referee\'s first paid booking', async () => {
-        prismaMock.user.findUnique.mockResolvedValue({ id: 'friend', name: 'Asha', referredById: 'host' });
-        prismaMock.rentalBooking.count.mockResolvedValue(1);
-
-        await grantReferralRewards('friend');
-
-        expect(creditPromo).toHaveBeenCalledTimes(2);
-        expect(creditPromo).toHaveBeenCalledWith(expect.objectContaining({ userId: 'friend', amount: 100, referenceId: 'referral_friend_referee' }));
-        expect(creditPromo).toHaveBeenCalledWith(expect.objectContaining({ userId: 'host', amount: 100, referenceId: 'referral_friend_referrer' }));
+    it('credits both wallets in the same transaction for a paid rental', async () => {
+        expect(await grantReferralRewards('friend')).toBe(2);
+        expect(tx.rentalBooking.findFirst).toHaveBeenCalledWith({
+            where: { renterId: 'friend', status: 'PAID' }, select: { id: true },
+        });
+        expect(creditPromo).toHaveBeenNthCalledWith(1, expect.objectContaining({ userId: 'friend', amount: 100, referenceId: 'referral_friend_referee', tx }));
+        expect(creditPromo).toHaveBeenNthCalledWith(2, expect.objectContaining({ userId: 'host', amount: 100, referenceId: 'referral_friend_referrer', tx }));
+        expect(notifyUser).toHaveBeenCalledTimes(2);
     });
 
-    it('does not reward on later bookings or without a referrer', async () => {
-        prismaMock.user.findUnique.mockResolvedValue({ id: 'friend', name: 'Asha', referredById: 'host' });
-        prismaMock.rentalBooking.count.mockResolvedValue(2);
-        await grantReferralRewards('friend');
-
-        prismaMock.user.findUnique.mockResolvedValue({ id: 'solo', name: 'Ravi', referredById: null });
-        prismaMock.rentalBooking.count.mockResolvedValue(1);
-        await grantReferralRewards('solo');
-
+    it('skips users without a paid booking or a valid referral', async () => {
+        tx.rentalBooking.findFirst.mockResolvedValue(null);
+        expect(await grantReferralRewards('friend')).toBe(0);
+        tx.$queryRaw.mockResolvedValue([]);
+        expect(await grantReferralRewards('solo')).toBe(0);
         expect(creditPromo).not.toHaveBeenCalled();
+    });
+
+    it('repairs only the missing credit and skips later duplicates', async () => {
+        prismaMock.$queryRaw.mockResolvedValueOnce([{ id: 'friend' }]).mockResolvedValueOnce([]);
+        tx.walletTransaction.findMany.mockResolvedValueOnce([{ amount: 80, referenceId: 'referral_friend_referee' }]);
+        expect(await reconcileReferralRewards()).toBe(1);
+        expect(creditPromo).toHaveBeenCalledTimes(1);
+        expect(creditPromo).toHaveBeenCalledWith(expect.objectContaining({ userId: 'host', amount: 80 }));
+        expect(notifyUser).toHaveBeenCalledWith(expect.objectContaining({ userId: 'host' }));
+        expect(await reconcileReferralRewards()).toBe(0);
+
+        tx.walletTransaction.findMany.mockResolvedValue([
+            { amount: 80, referenceId: 'referral_friend_referee' },
+            { amount: 80, referenceId: 'referral_friend_referrer' },
+        ]);
+        expect(await grantReferralRewards('friend')).toBe(0);
+        expect(creditPromo).toHaveBeenCalledTimes(1);
+        expect(notifyUser).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends no notifications when the second credit fails and the transaction rolls back', async () => {
+        creditPromo.mockResolvedValueOnce({ duplicate: false }).mockRejectedValueOnce(new Error('Wallet is busy'));
+        await expect(grantReferralRewards('friend')).rejects.toThrow('Wallet is busy');
+        expect(notifyUser).not.toHaveBeenCalled();
     });
 
     it('ignores malformed or banned referral codes', async () => {
