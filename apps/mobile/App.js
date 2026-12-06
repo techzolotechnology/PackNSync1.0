@@ -8,13 +8,14 @@ import BottomNav from './src/components/BottomNav';
 import { api } from './src/api';
 import { loadRefreshToken, saveRefreshToken } from './src/session';
 import { addNotificationResponseListener, registerForPush } from './src/push';
-import { AccountScreen, BookingsScreen, HomeScreen, RentalsScreen, TripsScreen, WalletScreen } from './src/screens';
+import { AccountScreen, BookingsScreen, HomeScreen, MapScreen, RentalsScreen, TripsScreen, WalletScreen } from './src/screens';
 import { colors, createLayout } from './src/theme';
 
 const screens = {
   Home: HomeScreen,
   Trips: TripsScreen,
   Rentals: RentalsScreen,
+  Map: MapScreen,
   Bookings: BookingsScreen,
   Wallet: WalletScreen,
   Account: AccountScreen,
@@ -33,6 +34,7 @@ export default function App() {
   const { width, height, fontScale } = useWindowDimensions();
   const layout = useMemo(() => createLayout(width, height, fontScale), [width, height, fontScale]);
   const [tab, setTabState] = useState('Home');
+  const [pickupCity, setPickupCity] = useState('');
   const [user, setUser] = useState(null);
   const [restoring, setRestoring] = useState(true);
   const [booted, setBooted] = useState(false);
@@ -44,13 +46,14 @@ export default function App() {
   const userRef = useRef(null);
   userRef.current = user;
 
-  const setTab = useCallback((next) => {
+  const setTab = useCallback((next, rentalPickup = '') => {
     if (!screens[next]) return;
     // Tapping the tab you are on scrolls back to the top.
     if (next === tabRef.current) {
       scrollRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
+    if (next === 'Rentals') setPickupCity(rentalPickup);
     history.current = [...history.current.slice(-19), tabRef.current];
     tabRef.current = next;
     setTabState(next);
@@ -191,6 +194,8 @@ export default function App() {
                   setUser={setUser}
                   setTab={setTab}
                   layout={layout}
+                  initialPickupCity={pickupCity}
+                  onChoosePickup={(city) => setTab('Rentals', city)}
                   deepLinkOrderId={deepLinkOrderId}
                   clearDeepLink={clearDeepLink}
                   registerRefresh={registerRefresh}

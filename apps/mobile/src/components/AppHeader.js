@@ -11,6 +11,7 @@ const desktopNav = [
   ['Home', 'Home', '3d-home'],
   ['Trips', 'Trips', '3d-trips'],
   ['Rentals', 'Rent', '3d-car'],
+  ['Map', 'Map', '3d-map'],
   ['Bookings', 'Bookings', '3d-bookings'],
   ['Wallet', 'Wallet', '3d-wallet'],
 ];

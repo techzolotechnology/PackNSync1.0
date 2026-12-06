@@ -38,8 +38,8 @@ function ListingSkeleton() {
   );
 }
 
-export default function RentalsScreen({ user, setTab, layout, registerRefresh }) {
-  const [location, setLocation] = useState('');
+export default function RentalsScreen({ user, setTab, layout, registerRefresh, initialPickupCity = '' }) {
+  const [location, setLocation] = useState(initialPickupCity);
   const [kind, setKind] = useState('all');
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(tomorrow);

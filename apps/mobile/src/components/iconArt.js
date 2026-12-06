@@ -14,6 +14,7 @@ const images = {
   '3d-gift': require('../../assets/icons-3d/gift.png'),
   '3d-premium': require('../../assets/icons-3d/premium.png'),
   '3d-inspection': require('../../assets/icons-3d/inspection.png'),
+  '3d-map': require('../../assets/icons-3d/map.png'),
 };
 
 export const hasIconArt = (name) => Object.hasOwn(images, name);

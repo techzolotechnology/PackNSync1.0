@@ -10,6 +10,7 @@ const tabs = [
   { key: 'Home', label: 'Home', icon: '3d-home' },
   { key: 'Trips', label: 'Trips', icon: '3d-trips' },
   { key: 'Rentals', label: 'Rent', icon: '3d-car' },
+  { key: 'Map', label: 'Map', icon: '3d-map' },
   { key: 'Bookings', label: 'Bookings', icon: '3d-bookings' },
   { key: 'Wallet', label: 'Wallet', icon: '3d-wallet' },
 ];
