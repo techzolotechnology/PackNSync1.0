@@ -11,6 +11,10 @@ const api = axios.create({
     timeout: 45000,
 });
 
+// Refresh credentials are kept in the API's HttpOnly cookie, never browser storage.
+// Clear the legacy localStorage copy left by older releases.
+try { localStorage.removeItem('refresh_token'); } catch { /* storage can be unavailable in privacy-restricted contexts */ }
+
 // Request interceptor: attach access token; let the browser set multipart boundaries
 api.interceptors.request.use((config) => {
     const token = localStorage.getItem('access_token');
@@ -70,23 +74,16 @@ api.interceptors.response.use(
             isRefreshing = true;
 
             try {
-                // Send the stored copy too: the refresh cookie is cross-site and
-                // may be blocked, in which case the cookie alone would 401.
-                const storedRefresh = localStorage.getItem('refresh_token');
-                const res = await api.post(
-                    '/auth/refresh',
-                    storedRefresh ? { refreshToken: storedRefresh } : {},
-                );
-                const { accessToken, refreshToken } = res.data;
+                // The refresh credential is HttpOnly; JavaScript must not read it.
+                const res = await api.post('/auth/refresh', {});
+                const { accessToken } = res.data;
                 localStorage.setItem('access_token', accessToken);
-                if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
                 processQueue(null, accessToken);
                 originalRequest.headers.Authorization = `Bearer ${accessToken}`;
                 return api(originalRequest);
             } catch (refreshError) {
                 processQueue(refreshError, null);
                 localStorage.removeItem('access_token');
-                localStorage.removeItem('refresh_token');
                 try {
                     localStorage.removeItem('auth-storage');
                 } catch { /* ignore */ }
