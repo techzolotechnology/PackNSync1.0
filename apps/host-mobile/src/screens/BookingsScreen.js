@@ -27,8 +27,8 @@ export default function BookingsScreen({ initialMode = 'rentals', layout }) {
     } catch (err) { setError(err.message); await refresh(); } finally { setBusy(false); }
   };
   return <View>
-    <PageIntro icon="3d-trips" title="Bookings & requests" description="Review each journey before handing over your keys." layout={layout} />
-    <Chips selected={mode} onChange={setMode} options={[{ key: 'rentals', label: 'Road rentals' }, { key: 'charters', label: 'Helicopter enquiries' }]} />
+    <PageIntro icon="3d-trips" title="Bookings & requests" description="Review requests, payment status and upcoming rentals." layout={layout} />
+    <Chips selected={mode} onChange={setMode} options={[{ key: 'rentals', label: 'Road rentals', icon: '3d-car' }, { key: 'charters', label: 'Helicopter enquiries', icon: '3d-helicopter' }]} />
     {mode === 'charters' ? <CharterInquiries /> : <>
     {message ? <Notice>{message}</Notice> : null}
     <Field label="Find a booking" placeholder="Guest, car or booking ID" value={search} onChangeText={setSearch} />
@@ -36,9 +36,9 @@ export default function BookingsScreen({ initialMode = 'rentals', layout }) {
     {visible.map((booking) => <Card key={booking.id}>
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}><View style={{ flex: 1 }}><Title style={{ fontSize: 21 }}>{vehicleName(booking.listing.vehicle)}</Title><Body>{booking.listing.vehicle.licensePlate}</Body></View><Badge tone={booking.status === 'PAID' ? 'green' : booking.status === 'PENDING' ? 'amber' : 'gray'}>{statusLabel(booking.status)}</Badge></Row>
       <View style={{ backgroundColor: c.bg, borderRadius: 13, padding: 14, gap: 6, marginVertical: 16 }}><Label>{booking.renter?.name || 'Guest'}</Label><Body>{shortDate(booking.startDate)} – {shortDate(booking.endDate)} · {booking.listing.location}</Body></View>
-      <Row style={{ justifyContent: 'space-between' }}><Body>Your booking amount</Body><Title style={{ fontSize: 21 }}>{money(hostAmount(booking), booking.listing.currency)}</Title></Row>
+      <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}><Body>Your booking amount</Body><Title style={{ fontSize: 21 }}>{money(hostAmount(booking), booking.listing.currency)}</Title></Row>
       <Body style={{ marginTop: 5, fontSize: 12 }}>Booking #{booking.id.slice(0, 8)} · Guest total {money(booking.totalPrice, booking.listing.currency)}</Body>
-      {booking.status === 'PENDING' && <Row style={{ marginTop: 17 }}><Button secondary style={{ flex: 1 }} onPress={() => { setDecision({ booking, status: 'REJECTED' }); setError(''); }}>Decline</Button><Button style={{ flex: 1 }} icon="checkmark" onPress={() => { setDecision({ booking, status: 'CONFIRMED' }); setError(''); }}>Accept</Button></Row>}
+      {booking.status === 'PENDING' && <Row style={{ marginTop: 17, flexDirection: layout.stackCards ? 'column' : 'row', alignItems: 'stretch' }}><Button secondary style={{ flex: layout.stackCards ? 0 : 1 }} onPress={() => { setDecision({ booking, status: 'REJECTED' }); setError(''); }}>Decline</Button><Button style={{ flex: layout.stackCards ? 0 : 1 }} icon="checkmark" onPress={() => { setDecision({ booking, status: 'CONFIRMED' }); setError(''); }}>Accept</Button></Row>}
       {booking.status === 'CONFIRMED' && <Body style={{ marginTop: 12, color: c.amber }}>Accepted · Waiting for guest payment before pickup.</Body>}
       {booking.status === 'PAID' && <Body style={{ marginTop: 12, color: c.green }}>Paid · Check your earnings for release status.</Body>}
     </Card>)}

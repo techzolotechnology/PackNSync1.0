@@ -50,7 +50,7 @@ function HostShell({ user, updateUser, onSignOut }) {
     const compact = width < 360;
     const tablet = width >= 700 && !largeText;
     return {
-      width, height, fontScale, compact, tablet, largeText,
+      width, height, fontScale, compact, tablet, largeText, stackCards: compact || largeText,
       gutter: compact ? 12 : tablet ? 28 : 18,
       contentMaxWidth: 920,
       headingSize: compact ? 26 : tablet ? 36 : 30,
@@ -84,7 +84,15 @@ function HostShell({ user, updateUser, onSignOut }) {
   const failures = (dependencies[tab] || []).filter((key) => resources[key]?.error);
   const initial = loading && (dependencies[tab] || []).every((key) => !resources[key]?.loaded);
   return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <View style={[styles.header, { paddingHorizontal: layout.gutter, maxWidth: layout.contentMaxWidth, width: '100%', alignSelf: 'center' }]}><Row><Logo size={35} /><View><Label>PickAndSync</Label><Text style={{ color: c.muted, fontSize: 10, letterSpacing: 2, marginTop: 2 }}>HOST</Text></View></Row><Row><IconButton name="notifications-outline" label="Open updates" badge={unread} onPress={() => navigate('Inbox')} /><Pressable accessibilityRole="button" accessibilityLabel="Open host account" onPress={() => navigate('Account')} style={styles.avatar}><Text style={{ color: c.navy, fontSize: 16, fontWeight: '800' }}>{user.name?.slice(0, 1).toUpperCase() || 'H'}</Text></Pressable></Row></View>
+    <View style={styles.headerBar}>
+      <View style={[styles.header, { paddingHorizontal: layout.gutter, maxWidth: layout.contentMaxWidth }]}>
+        <Row style={styles.headerIdentity}><Logo size={38} /><Label style={styles.headerName}>PickAndSync Host</Label></Row>
+        <Row>
+          <IconButton name="notifications-outline" label="Open updates" badge={unread} onPress={() => navigate('Inbox')} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Open host account" onPress={() => navigate('Account')} style={styles.avatar}><Text style={styles.avatarLabel}>{user.name?.slice(0, 1).toUpperCase() || 'H'}</Text></Pressable>
+        </Row>
+      </View>
+    </View>
     <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[styles.content, { padding: layout.gutter, maxWidth: layout.contentMaxWidth }]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={loading && !initial} onRefresh={refresh} tintColor={c.blue} />} onScroll={(event) => { positions.current[tab] = event.nativeEvent.contentOffset.y; }} scrollEventThrottle={100}>
       {['Account', 'Inbox'].includes(tab) && <Pressable accessibilityRole="button" onPress={() => navigate('Home')} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, marginBottom: 8 }}><Icon name="arrow-back" size={18} color={c.blue} /><Text style={{ color: c.blue, fontWeight: '700' }}>Host dashboard</Text></Pressable>}
       {failures.length > 0 && <Notice error action="Try again" onAction={refresh}>{failures.length === 1 ? resources[failures[0]].error : 'Some account information could not load.'} {failures.some((key) => resources[key]?.loaded) ? 'Previously loaded information may be out of date.' : ''}</Notice>}
@@ -112,9 +120,13 @@ function HostShell({ user, updateUser, onSignOut }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  header: { paddingHorizontal: 20, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: c.white, borderBottomWidth: 1, borderBottomColor: c.line },
-  avatar: { width: 42, height: 42, borderRadius: 15, backgroundColor: c.amberBg, alignItems: 'center', justifyContent: 'center' },
-  content: { padding: 20, paddingBottom: 38, width: '100%', alignSelf: 'center', flexGrow: 1 },
+  headerBar: { backgroundColor: c.white, borderBottomWidth: 1, borderBottomColor: c.line },
+  header: { paddingVertical: 10, width: '100%', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  headerIdentity: { flex: 1, minWidth: 0 },
+  headerName: { flexShrink: 1, fontSize: 14 },
+  avatar: { minWidth: 44, minHeight: 44, paddingHorizontal: 8, borderRadius: 14, backgroundColor: c.amberBg, alignItems: 'center', justifyContent: 'center' },
+  avatarLabel: { color: c.navy, fontSize: 16, fontWeight: '800' },
+  content: { width: '100%', alignSelf: 'center', flexGrow: 1 },
   nav: { flexDirection: 'row', backgroundColor: c.white, paddingTop: 6, paddingBottom: 8, borderTopWidth: 1, borderTopColor: c.line, justifyContent: 'space-around' },
   navItem: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 4, gap: 4, minHeight: 58 },
   navIcon: { width: 49, maxWidth: '100%', height: 31, justifyContent: 'center', alignItems: 'center', borderRadius: 12 },

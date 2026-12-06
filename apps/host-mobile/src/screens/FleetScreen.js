@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Platform, Pressable, Text, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { choosePhoto, upload } from '../photos';
 import { api } from '../api';
 import { imageUrl } from '../config';
@@ -24,17 +24,20 @@ export default function FleetScreen({ navigate, layout }) {
   const isVerified = resources.verification?.data?.isFullyVerified;
   const visible = vehicles.filter((v) => (category === 'all' || category === v.type) && `${vehicleName(v)} ${v.licensePlate}`.toLowerCase().includes(search.toLowerCase()) && (filter === 'all' || (filter === 'review' ? v.type === 'HELICOPTER' ? !aircraftVisibility(v.aircraftHosting).ready : !v.isVerified : v.type === 'HELICOPTER' ? aircraftVisibility(v.aircraftHosting).visible : listings.some((l) => l.vehicleId === v.id && l.isActive))));
   return <View>
-    <PageIntro icon="3d-car" title="Your fleet" description="Manage cars, bikes, scooters and operator-led helicopter charters." action="Add vehicle" onAction={() => setEditor({})} layout={layout} />
+    <PageIntro icon="3d-car" title="Your fleet" description="Manage vehicles, verification and rental listings." action="Add vehicle" onAction={() => setEditor({})} layout={layout} />
     {!isVerified && <Notice action="View verification" onAction={() => navigate('Account')}>Complete your identity verification before adding a vehicle or publishing a listing.</Notice>}
     {notice ? <Notice>{notice}</Notice> : null}
     {resources.listings?.error && <Notice error>Listing controls could not load: {resources.listings.error}</Notice>}
-    <Field label="Search fleet" placeholder="Make, model or registration" value={search} onChangeText={setSearch} />
-    <Chips selected={category} onChange={setCategory} options={[{ key: 'all', label: `All (${vehicles.length})` }, ...HOSTING_CATEGORIES.map((item) => ({ key: item.key, icon: item.icon, label: `${item.plural} (${vehicles.filter((v) => v.type === item.key).length})` }))]} />
-    <Chips selected={filter} onChange={setFilter} options={[{ key: 'all', label: 'All statuses' }, { key: 'live', label: 'Live listings' }, { key: 'review', label: 'Needs verification' }]} />
-    {visible.map((v) => <Card key={v.id} style={{ padding: 0, overflow: 'hidden' }}>
+    <Card style={styles.filters}>
+      <Field label="Search fleet" placeholder="Make, model or registration" value={search} onChangeText={setSearch} />
+      <Chips selected={category} onChange={setCategory} options={[{ key: 'all', label: `All (${vehicles.length})` }, ...HOSTING_CATEGORIES.map((item) => ({ key: item.key, icon: item.icon, label: `${item.plural} (${vehicles.filter((v) => v.type === item.key).length})` }))]} />
+      <Chips selected={filter} onChange={setFilter} options={[{ key: 'all', label: 'All statuses' }, { key: 'live', label: 'Live listings' }, { key: 'review', label: 'Needs verification' }]} />
+    </Card>
+    <View style={layout.tablet && styles.resultsWide}>
+    {visible.map((v) => <Card key={v.id} style={[styles.vehicle, layout.tablet && styles.vehicleWide]}>
       {imageUrl(v.images?.[0]) ? <Image source={{ uri: imageUrl(v.images[0]) }} style={{ width: '100%', height: 184, backgroundColor: c.bg }} resizeMode="cover" accessibilityLabel={vehicleName(v)} /> : <View style={{ height: 120, backgroundColor: c.pale, alignItems: 'center', justifyContent: 'center' }}><IconBadge name={categoryFor(v.type).icon} size={76} /></View>}
       <View style={{ padding: 18, gap: 12 }}>
-        <Row style={{ justifyContent: 'space-between' }}><View style={{ flex: 1 }}><Title style={{ fontSize: 22 }}>{vehicleName(v)}</Title><Body>{categoryFor(v.type).label} · {v.licensePlate} · {v.year}</Body></View><Badge tone={(v.type === 'HELICOPTER' ? aircraftVisibility(v.aircraftHosting).ready : v.isVerified) ? 'green' : 'amber'}>{v.type === 'HELICOPTER' ? aircraftVisibility(v.aircraftHosting).label : v.isVerified ? 'RC verified' : v.rcUrl ? 'RC in review' : 'RC needed'}</Badge></Row>
+        <Row style={styles.vehicleHeading}><View style={styles.vehicleName}><Title style={{ fontSize: 22 }}>{vehicleName(v)}</Title><Body>{categoryFor(v.type).label} · {v.licensePlate} · {v.year}</Body></View><Badge tone={(v.type === 'HELICOPTER' ? aircraftVisibility(v.aircraftHosting).ready : v.isVerified) ? 'green' : 'amber'}>{v.type === 'HELICOPTER' ? aircraftVisibility(v.aircraftHosting).label : v.isVerified ? 'RC verified' : v.rcUrl ? 'RC in review' : 'RC needed'}</Badge></Row>
         <Body>{v.type === 'HELICOPTER' ? `${v.seats} passenger seats · Operator flown` : `${v.transmission} · ${v.fuelType} · ${v.seats} seats`}</Body>
         {v.type === 'HELICOPTER' && <Notice>{money(v.aircraftHosting?.pricePerHour, v.aircraftHosting?.currency)} / hour indicative · {aircraftVisibility(v.aircraftHosting).visible ? 'Published for enquiries' : 'Not published'}. Final prices come from operator quotes.</Notice>}
         {listings.filter((l) => l.vehicleId === v.id).map((l) => <Pressable key={l.id} onPress={() => setListing({ vehicle: v, listing: l })} accessibilityRole="button" accessibilityLabel={`Manage ${vehicleName(v)} listing`} style={{ backgroundColor: c.bg, borderRadius: 12, padding: 13, gap: 8 }}>
@@ -44,13 +47,29 @@ export default function FleetScreen({ navigate, layout }) {
         {v.type === 'HELICOPTER' ? <Button icon="airplane-outline" onPress={() => setAircraft(v)}>Charter setup</Button> : <Row style={{ flexWrap: 'wrap' }}><Button secondary icon="create-outline" onPress={() => setEditor(v)}>Edit vehicle</Button>{!v.isVerified && <Button secondary icon="document-text-outline" onPress={() => setRcVehicle(v)}>Upload RC</Button>}{v.isVerified && resources.listings?.loaded && !listings.some((l) => l.vehicleId === v.id) && <Button icon="add" onPress={() => setListing({ vehicle: v })}>New listing</Button>}</Row>}
       </View>
     </Card>)}
+    </View>
     {!visible.length && !resources.vehicles?.error && <Empty title={search || filter !== 'all' || category !== 'all' ? 'No matching vehicles' : 'Your fleet starts here'} text="Choose a category, add vehicle details and complete its verification before publishing." action="Add a vehicle" onAction={() => setEditor({})} />}
-    {editor && <VehicleEditor key={editor.id || 'new'} vehicle={editor} onClose={() => setEditor(null)} onDone={async () => { setEditor(null); setNotice('Vehicle saved. Check its RC status before publishing.'); await refresh(); }} />}
+    {editor && <VehicleEditor key={editor.id || 'new'} vehicle={editor} layout={layout} onClose={() => setEditor(null)} onDone={async () => { setEditor(null); setNotice('Vehicle saved. Check its RC status before publishing.'); await refresh(); }} />}
     {listing && <ListingEditor {...listing} onClose={() => setListing(null)} onDone={async () => { setListing(null); setNotice('Listing saved. Existing reservations retain their agreed price and dates.'); await refresh(); }} />}
     {rcVehicle && <RcEditor vehicle={rcVehicle} onClose={() => setRcVehicle(null)} onDone={async (message) => { setRcVehicle(null); setNotice(message); await refresh(); }} />}
     {aircraft && <AircraftSetup vehicle={vehicles.find((v) => v.id === aircraft.id) || aircraft} onClose={() => setAircraft(null)} onChanged={refresh} />}
   </View>;
 }
+
+const styles = StyleSheet.create({
+  filters: { paddingBottom: 4 },
+  resultsWide: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, alignItems: 'flex-start' },
+  vehicle: { padding: 0, overflow: 'hidden' },
+  vehicleWide: { flexBasis: '47%', flexGrow: 1, minWidth: 0 },
+  vehicleHeading: { justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap' },
+  vehicleName: { flexGrow: 1, flexBasis: 115, minWidth: 0 },
+  categories: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 10 },
+  category: { width: '47%', minHeight: 54, padding: 12, backgroundColor: c.white, borderWidth: 1, borderColor: c.line, borderRadius: 13, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  categoryStacked: { width: '100%' },
+  categorySelected: { backgroundColor: c.pale, borderColor: c.blue },
+  fieldStack: { flexDirection: 'column', alignItems: 'stretch', gap: 0 },
+  fieldHalf: { flex: 1, minWidth: 0 },
+});
 
 function Compliance({ checked, setChecked }) {
   return <View style={{ gap: 12 }}><Body>Review the listing terms before continuing. Vehicle approval is still required before your listing can go live.</Body><WebsiteButton path="/terms/listing">Read listing terms</WebsiteButton><Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => setChecked(!checked)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}><Icon name={checked ? 'checkbox' : 'square-outline'} color={checked ? c.blue : c.muted} /><Body style={{ flex: 1 }}>I have read and accept the listing terms.</Body></Pressable></View>;
@@ -58,7 +77,7 @@ function Compliance({ checked, setChecked }) {
 async function acceptTerms() {
   await api.post('/verifications/policies/accept', { policyType: 'LISTING_TERMS' });
 }
-function VehicleEditor({ vehicle, onClose, onDone }) {
+function VehicleEditor({ vehicle, layout, onClose, onDone }) {
   const { resources } = useHost();
   const [form, setForm] = useState({ make: '', model: '', licensePlate: '', type: 'CAR', fuelType: 'Petrol', transmission: 'Manual', images: [], operatorName: '', operatorPermitNumber: '', baseAirport: '', pricePerHour: '', ...vehicle, year: String(vehicle.year || ''), seats: String(vehicle.seats || 5) });
   const isAircraft = form.type === 'HELICOPTER';
@@ -89,11 +108,11 @@ function VehicleEditor({ vehicle, onClose, onDone }) {
   };
   return <Sheet visible title={vehicle.id ? `Edit ${category.label.toLowerCase()}` : 'Add a vehicle'} onClose={() => { if (!busy) onClose(); }}>
     {error ? <Notice error>{error}</Notice> : null}
-    {!vehicle.id && <><Label>Hosting category</Label><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>{HOSTING_CATEGORIES.map((item) => <Pressable key={item.key} accessibilityRole="button" accessibilityLabel={`Host a ${item.label.toLowerCase()}`} accessibilityState={{ selected: item.key === form.type }} disabled={busy} onPress={() => setForm({ ...form, type: item.key, seats: item.seats, fuelType: item.fuel, transmission: item.transmission })} style={{ width: '47%', padding: 16, backgroundColor: item.key === form.type ? c.pale : c.white, borderWidth: 1, borderColor: item.key === form.type ? c.blue : c.line, borderRadius: 14, gap: 9 }}><Icon name={item.icon} size={28} color={c.blue} /><Label>{item.label}</Label></Pressable>)}</View></>}
+    {!vehicle.id && <><Label>Hosting category</Label><View style={styles.categories}>{HOSTING_CATEGORIES.map((item) => <Pressable key={item.key} accessibilityRole="button" accessibilityLabel={`Host a ${item.label.toLowerCase()}`} accessibilityState={{ selected: item.key === form.type }} aria-pressed={item.key === form.type} disabled={busy} onPress={() => setForm({ ...form, type: item.key, seats: item.seats, fuelType: item.fuel, transmission: item.transmission })} style={[styles.category, layout.stackCards && styles.categoryStacked, item.key === form.type && styles.categorySelected]}><Icon name={item.icon} size={32} /><Label style={{ flexShrink: 1 }}>{item.label}</Label></Pressable>)}</View></>}
     <Field label="Make" placeholder={isAircraft ? 'e.g. Bell' : form.type === 'CAR' ? 'e.g. Hyundai' : 'e.g. Honda'} {...field('make')} maxLength={60} />
     <Field label="Model" placeholder={isAircraft ? 'e.g. 407' : form.type === 'SCOOTER' ? 'e.g. Activa' : form.type === 'BIKE' ? 'e.g. CB350' : 'e.g. i20 Sportz'} {...field('model')} maxLength={60} />
     <Field label={isAircraft ? 'Aircraft registration' : 'Registration number'} placeholder={isAircraft ? 'e.g. VT-ABC' : 'e.g. KA01AB1234'} {...field('licensePlate')} autoCapitalize="characters" editable={!vehicle.id} maxLength={20} />
-    <Row><View style={{ flex: 1 }}><Field label="Manufacturing year" placeholder="YYYY" {...field('year')} keyboardType="number-pad" maxLength={4} /></View><View style={{ flex: 1 }}><Field label={isAircraft ? 'Passenger seats' : 'Seats'} {...field('seats')} keyboardType="number-pad" maxLength={2} /></View></Row>
+    <Row style={layout.stackCards && styles.fieldStack}><View style={!layout.stackCards && styles.fieldHalf}><Field label="Manufacturing year" placeholder="YYYY" {...field('year')} keyboardType="number-pad" maxLength={4} /></View><View style={!layout.stackCards && styles.fieldHalf}><Field label={isAircraft ? 'Passenger seats' : 'Seats'} {...field('seats')} keyboardType="number-pad" maxLength={2} /></View></Row>
     {isAircraft ? <><Notice>Operator-led charter enquiries, priced per hour. Add passenger seats excluding crew. Documents and platform operator review are required before publication.</Notice><Field label="Operator company name" {...field('operatorName')} maxLength={160} /><Field label="Operator permit reference" {...field('operatorPermitNumber')} maxLength={120} /><Field label="Base airport / helipad" {...field('baseAirport')} maxLength={200} /><Field label="Indicative hourly rate (INR)" {...field('pricePerHour')} keyboardType="decimal-pad" /></> : <><Label>Fuel</Label><Chips selected={form.fuelType} onChange={(fuelType) => setForm({ ...form, fuelType })} options={['Petrol', 'Diesel', 'Electric', 'Hybrid', 'CNG'].map((key) => ({ key, label: key }))} /><Label>Transmission</Label><Chips selected={form.transmission} onChange={(transmission) => setForm({ ...form, transmission })} options={['Manual', 'Automatic'].map((key) => ({ key, label: key }))} /></>}
     <Section title={`Vehicle photos (${form.images.length}/10)`} />
     <Row style={{ flexWrap: 'wrap' }}>{form.images.map((url, index) => <Pressable key={`${index}-${url}`} disabled={busy} accessibilityRole="button" accessibilityLabel={`Remove photo ${index + 1}`} onPress={() => setForm({ ...form, images: form.images.filter((_, i) => i !== index) })}><Image source={{ uri: imageUrl(url) }} style={{ width: 90, height: 70, borderRadius: 10 }} /><View style={{ position: 'absolute', top: 3, right: 3, borderRadius: 10, backgroundColor: c.white }}><Icon name="close-circle" size={20} /></View></Pressable>)}</Row>

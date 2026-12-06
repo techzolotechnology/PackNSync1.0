@@ -4,7 +4,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hasIconArt, IconArt } from '../../mobile/src/components/iconArt';
 
-export const c = { navy: '#10283f', blue: '#007bff', bg: '#f4f7fb', white: '#ffffff', text: '#172e43', muted: '#677b8e', line: '#e3eaf1', pale: '#eaf3ff', green: '#14765b', greenBg: '#e9f6ee', yellow: '#ffc84b', amber: '#916311', amberBg: '#fff6db', red: '#b74043', redBg: '#fff0ef' };
+export const c = { navy: '#102544', blue: '#005ecb', bg: '#f2f7fd', white: '#ffffff', text: '#152d4a', muted: '#51677e', line: '#dbe6f3', pale: '#e7f2ff', green: '#14765b', greenBg: '#e9f6ee', yellow: '#ffc84b', amber: '#86580b', amberBg: '#fff3d6', red: '#ae3539', redBg: '#fff0ef' };
 export function Icon({ name, size = 22, color = c.text }) {
   if (hasIconArt(name)) return <IconArt name={name} size={size} />;
   return ['motorbike', 'scooter', 'helicopter'].includes(name)
@@ -42,29 +42,28 @@ export function IconBadge({ name, tone = 'blue', size = 44 }) {
   const [backgroundColor, color] = tones[tone] || tones.blue;
   return <View style={[s.iconBadge, { width: size, height: size, borderRadius: size * 0.34, backgroundColor, shadowColor: tone === 'navy' ? '#000' : color }]}><View pointerEvents="none" style={s.iconHighlight} /><Icon name={name} size={size * (hasIconArt(name) ? 0.72 : 0.48)} color={color} /></View>;
 }
-export function PageIntro({ eyebrow = 'PICKANDSYNC HOST', title, description, layout, icon, action, onAction }) {
+export function PageIntro({ title, description, layout, icon, action, onAction }) {
   const headingSize = layout?.headingSize || 30;
   return <View style={s.pageIntro}>
     <Row style={{ alignItems: 'flex-start' }}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={s.eyebrow}>{eyebrow}</Text>
-        <Title style={{ fontSize: headingSize, lineHeight: Math.round(headingSize * 1.16), marginTop: 5 }}>{title}</Title>
+        <Title style={{ fontSize: headingSize, lineHeight: Math.round(headingSize * 1.18) }}>{title}</Title>
         {!!description && <Body style={{ marginTop: 7 }}>{description}</Body>}
       </View>
       {!!icon && <IconBadge name={icon} size={layout?.compact ? 42 : 48} />}
     </Row>
-    {!!action && <Pressable accessibilityRole="button" onPress={onAction} style={s.pageAction}><Icon name="add-circle" size={18} color={c.blue} /><Text style={s.link}>{action}</Text></Pressable>}
+    {!!action && <Button icon="add" onPress={onAction} style={s.pageAction}>{action}</Button>}
   </View>;
 }
 export function Notice({ children, error, action, onAction }) {
   return <View accessibilityRole="alert" style={[s.notice, error && { backgroundColor: c.redBg }]}><Icon name={error ? 'alert-circle-outline' : 'information-circle-outline'} size={20} color={error ? c.red : c.blue} /><View style={{ flex: 1 }}><Body style={error && { color: c.red }}>{children}</Body>{action && <Pressable onPress={onAction} accessibilityRole="button" style={{ paddingVertical: 9 }}><Text style={s.link}>{action}</Text></Pressable>}</View></View>;
 }
 export function Field({ label, value, onChangeText, error, ...props }) {
-  return <View style={{ gap: 7, marginBottom: 15 }}><Label>{label}</Label><TextInput accessibilityLabel={label} placeholderTextColor="#8b9aab" value={value} onChangeText={onChangeText} style={[s.input, props.multiline && { height: 100, textAlignVertical: 'top' }, error && { borderColor: c.red }]} {...props} />{error && <Body style={{ color: c.red }}>{error}</Body>}</View>;
+  return <View style={{ gap: 7, marginBottom: 15 }}><Label>{label}</Label><TextInput accessibilityLabel={label} placeholderTextColor="#657990" value={value} onChangeText={onChangeText} style={[s.input, props.multiline && { minHeight: 100, textAlignVertical: 'top' }, error && { borderColor: c.red }]} {...props} />{error && <Body style={{ color: c.red }}>{error}</Body>}</View>;
 }
 export function Chips({ options, selected, onChange }) {
   return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4, paddingRight: 8 }} style={{ flexGrow: 0, marginBottom: 14 }}>
-    {options.map((o) => <Pressable key={o.key} accessibilityRole="button" accessibilityState={{ selected: selected === o.key }} onPress={() => onChange(o.key)} style={[s.chip, selected === o.key && { backgroundColor: c.navy, borderColor: c.navy }]}><Row>{o.icon && <Icon name={o.icon} size={22} />}<Text style={{ color: selected === o.key ? c.white : c.muted, fontSize: 13, fontWeight: '600' }}>{o.label}</Text></Row></Pressable>)}
+    {options.map((o) => <Pressable key={o.key} accessibilityRole="button" accessibilityState={{ selected: selected === o.key }} aria-pressed={selected === o.key} onPress={() => onChange(o.key)} style={[s.chip, selected === o.key && s.chipSelected]}><Row>{o.icon && <Icon name={o.icon} size={22} />}<Text style={{ color: selected === o.key ? c.blue : c.muted, fontSize: 13, fontWeight: '700' }}>{o.label}</Text></Row></Pressable>)}
   </ScrollView>;
 }
 export function Empty({ icon = '3d-car', title, text, action, onAction }) {
@@ -95,23 +94,23 @@ export const s = StyleSheet.create({
   body: { color: c.muted, fontSize: 14, lineHeight: 22 },
   label: { color: c.text, fontSize: 13, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  card: { backgroundColor: c.white, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: '#e6edf5', marginBottom: 12, shadowColor: c.navy, shadowOpacity: 0.07, shadowRadius: 13, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
-  button: { minHeight: 50, paddingVertical: 13, paddingHorizontal: 18, borderRadius: 16, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, shadowColor: c.blue, shadowOpacity: 0.2, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
-  secondary: { backgroundColor: c.bg, borderWidth: 1, borderColor: c.line },
-  buttonText: { color: c.white, fontWeight: '700', fontSize: 14, textAlign: 'center' },
-  iconButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: c.white, borderWidth: 1, borderColor: '#edf3fa', shadowColor: c.blue, shadowOpacity: 0.12, shadowRadius: 7, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  card: { backgroundColor: c.white, borderRadius: 20, padding: 18, borderWidth: 1, borderColor: c.line, marginBottom: 14, shadowColor: c.navy, shadowOpacity: 0.055, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  button: { minHeight: 48, maxWidth: '100%', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 13, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
+  secondary: { backgroundColor: c.white, borderWidth: 1, borderColor: c.line },
+  buttonText: { color: c.white, fontWeight: '700', fontSize: 14, textAlign: 'center', flexShrink: 1 },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: c.white, borderWidth: 1, borderColor: c.line },
   dot: { position: 'absolute', right: 4, top: 3, minWidth: 17, height: 17, borderRadius: 10, backgroundColor: c.red, justifyContent: 'center', alignItems: 'center' },
   badge: { paddingHorizontal: 9, paddingVertical: 6, borderRadius: 7, alignSelf: 'flex-start' },
   notice: { backgroundColor: c.pale, padding: 14, borderRadius: 13, flexDirection: 'row', gap: 9, marginBottom: 12 },
   input: { backgroundColor: c.white, borderWidth: 1, borderColor: '#d5dfea', borderRadius: 12, minHeight: 50, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: c.text },
-  chip: { borderRadius: 20, paddingHorizontal: 16, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.line, backgroundColor: c.white },
+  chip: { borderRadius: 22, paddingHorizontal: 14, paddingVertical: 8, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.line, backgroundColor: c.white },
+  chipSelected: { borderColor: '#8fbaf0', backgroundColor: c.pale },
   link: { color: c.blue, fontWeight: '700', fontSize: 13 },
   iconWell: { width: 62, height: 62, borderRadius: 20, backgroundColor: c.pale, borderWidth: 1, borderColor: c.white, alignItems: 'center', justifyContent: 'center', shadowColor: c.blue, shadowOpacity: 0.16, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   iconBadge: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.92)', shadowOpacity: 0.2, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
   iconHighlight: { position: 'absolute', top: 1, left: 1, right: 1, height: '45%', borderTopLeftRadius: 14, borderTopRightRadius: 14, backgroundColor: 'rgba(255,255,255,0.28)' },
-  pageIntro: { marginBottom: 18, paddingVertical: 3 },
-  pageAction: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 3, marginTop: 5 },
-  eyebrow: { color: c.blue, fontSize: 11, letterSpacing: 1.4, fontWeight: '800' },
+  pageIntro: { marginBottom: 18, paddingTop: 6, gap: 12 },
+  pageAction: { alignSelf: 'flex-start' },
   overlay: { flex: 1, backgroundColor: '#07192a88', justifyContent: 'flex-end' },
   sheet: { backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '94%', width: '100%', maxWidth: 680, alignSelf: 'center', flexShrink: 1 },
 });
