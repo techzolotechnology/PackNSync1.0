@@ -25,7 +25,6 @@ export default function FleetScreen({ navigate, layout }) {
   const visible = vehicles.filter((v) => (category === 'all' || category === v.type) && `${vehicleName(v)} ${v.licensePlate}`.toLowerCase().includes(search.toLowerCase()) && (filter === 'all' || (filter === 'review' ? v.type === 'HELICOPTER' ? !aircraftVisibility(v.aircraftHosting).ready : !v.isVerified : v.type === 'HELICOPTER' ? aircraftVisibility(v.aircraftHosting).visible : listings.some((l) => l.vehicleId === v.id && l.isActive))));
   return <View>
     <PageIntro icon="3d-car" title="Your fleet" description="Manage cars, bikes, scooters and operator-led helicopter charters." action="Add vehicle" onAction={() => setEditor({})} layout={layout} />
-    <Button secondary icon="3d-map" onPress={() => navigate('FleetMap')} style={{ marginBottom: 14 }}>View rental map</Button>
     {!isVerified && <Notice action="View verification" onAction={() => navigate('Account')}>Complete your identity verification before adding a vehicle or publishing a listing.</Notice>}
     {notice ? <Notice>{notice}</Notice> : null}
     {resources.listings?.error && <Notice error>Listing controls could not load: {resources.listings.error}</Notice>}
