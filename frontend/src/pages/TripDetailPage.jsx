@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { tripsApi, expensesApi } from '../api/index.js';
+import { tripsApi } from '../api/index.js';
 import { useAuthStore } from '../store/authStore.js';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -8,6 +8,7 @@ import LocationAutocomplete from '../components/LocationAutocomplete.jsx';
 import CoverImagePicker from '../components/CoverImagePicker.jsx';
 import TripCarSuggestions from '../components/TripCarSuggestions.jsx';
 import TripChat from '../components/TripChat.jsx';
+import TripExpenses from '../components/TripExpenses.jsx';
 import { useChatUnreadStore } from '../store/chatUnreadStore.js';
 import { displayName } from '../utils/displayName.js';
 import useSeo from '../hooks/useSeo.js';
@@ -76,10 +77,6 @@ export default function TripDetailPage() {
     const [isJoining, setIsJoining] = useState(false);
     const [isLeaving, setIsLeaving] = useState(false);
     const [activeTab, setActiveTab] = useState('overview');
-    const [expenses, setExpenses] = useState([]);
-    const [balances, setBalances] = useState({});
-    const [expenseForm, setExpenseForm] = useState({ title: '', amount: '', category: 'OTHER' });
-    const [savingExpense, setSavingExpense] = useState(false);
     const [announcementForm, setAnnouncementForm] = useState({ title: '', content: '', isPinned: false });
 
     useSeo(trip ? {
@@ -107,21 +104,6 @@ export default function TripDetailPage() {
         }
     }, [id, inviteCode, trip]);
 
-    const refreshExpenses = async () => {
-        if (!user) return;
-        try {
-            const [expRes, balRes] = await Promise.all([
-                expensesApi.getAll(id),
-                expensesApi.getBalances(id),
-            ]);
-            setExpenses(expRes.data.data);
-            setBalances(balRes.data.data || {});
-        } catch {
-            setExpenses([]);
-            setBalances({});
-        }
-    };
-
     useEffect(() => {
         (async () => {
             try {
@@ -133,10 +115,6 @@ export default function TripDetailPage() {
             }
         })();
     }, [id, navigate]);
-
-    useEffect(() => {
-        if (activeTab === 'expenses' && user) refreshExpenses();
-    }, [activeTab, user, id]);
 
     const approvedMembers = useMemo(
         () => trip?.members?.filter((m) => m.status === 'APPROVED') || [],
@@ -206,17 +184,6 @@ export default function TripDetailPage() {
             toast.error(err.response?.data?.message || 'Could not create the invite link.');
         }
     };
-
-    const nameById = useMemo(() => {
-        const map = {};
-        trip?.members?.forEach((m) => {
-            if (m.user) map[m.userId] = displayName(m.user.name, m.userId, user?.id);
-        });
-        if (trip?.organizer) {
-            map[trip.organizer.id] = displayName(trip.organizer.name, trip.organizer.id, user?.id);
-        }
-        return map;
-    }, [trip, user?.id]);
 
     const handleJoin = async () => {
         if (!user) {
@@ -291,57 +258,6 @@ export default function TripDetailPage() {
             await refreshTrip();
         } catch (err) {
             toast.error(err.response?.data?.message || 'Could not update member.');
-        }
-    };
-
-    const handleAddExpense = async (e) => {
-        e.preventDefault();
-        if (!approvedMembers.length) {
-            toast.error('Need at least one approved member to split costs.');
-            return;
-        }
-        const amount = Number(expenseForm.amount);
-        if (!expenseForm.title.trim() || !(amount > 0)) {
-            toast.error('Enter a title and amount.');
-            return;
-        }
-
-        const share = Math.round((amount / approvedMembers.length) * 100) / 100;
-        let allocated = 0;
-        const splitWith = approvedMembers.map((m, idx) => {
-            if (idx === approvedMembers.length - 1) {
-                return { userId: m.userId, amount: Math.round((amount - allocated) * 100) / 100 };
-            }
-            allocated += share;
-            return { userId: m.userId, amount: share };
-        });
-
-        setSavingExpense(true);
-        try {
-            await expensesApi.create(id, {
-                title: expenseForm.title.trim(),
-                amount,
-                currency: 'INR',
-                category: expenseForm.category,
-                splitWith,
-            });
-            toast.success('Expense added and split across members.');
-            setExpenseForm({ title: '', amount: '', category: 'OTHER' });
-            await refreshExpenses();
-        } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to add expense.');
-        } finally {
-            setSavingExpense(false);
-        }
-    };
-
-    const handleDeleteExpense = async (expenseId) => {
-        try {
-            await expensesApi.delete(id, expenseId);
-            toast.success('Expense removed.');
-            await refreshExpenses();
-        } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete expense.');
         }
     };
 
@@ -907,92 +823,12 @@ export default function TripDetailPage() {
 
                     {activeTab === 'expenses' && (
                         <div className="tab-content">
-                            <h2>Split the money</h2>
+                            <h2>Trip expenses</h2>
                             {!user ? (
-                                <p className="text-muted">Log in to view and add shared expenses.</p>
+                                <p className="text-muted">Log in to view shared expenses.</p>
                             ) : !canManageExpenses ? (
-                                <p className="text-muted">Join this trip (and get approved) to split expenses with the group.</p>
-                            ) : (
-                                <>
-                                    <form className="expense-form" onSubmit={handleAddExpense}>
-                                        <input
-                                            type="text"
-                                            placeholder="What was paid? e.g. Fuel, Hotel"
-                                            value={expenseForm.title}
-                                            onChange={(e) => setExpenseForm({ ...expenseForm, title: e.target.value })}
-                                            required
-                                        />
-                                        <input
-                                            type="number"
-                                            min="1"
-                                            step="0.01"
-                                            placeholder="Amount (₹)"
-                                            value={expenseForm.amount}
-                                            onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })}
-                                            required
-                                        />
-                                        <select
-                                            value={expenseForm.category}
-                                            onChange={(e) => setExpenseForm({ ...expenseForm, category: e.target.value })}
-                                        >
-                                            <option value="TRANSPORT">Transport</option>
-                                            <option value="ACCOMMODATION">Stay</option>
-                                            <option value="FOOD">Food</option>
-                                            <option value="ACTIVITY">Activity</option>
-                                            <option value="OTHER">Other</option>
-                                        </select>
-                                        <button type="submit" className="btn btn-primary" disabled={savingExpense}>
-                                            {savingExpense ? 'Saving…' : 'Add & split equally'}
-                                        </button>
-                                    </form>
-                                    <p className="text-muted expense-hint">
-                                        Split equally across {approvedMembers.length} approved member{approvedMembers.length === 1 ? '' : 's'}. You are marked as the payer.
-                                    </p>
-
-                                    {Object.keys(balances).length > 0 && (
-                                        <div className="balances-card card">
-                                            <h3>Balances</h3>
-                                            <ul className="balances-list">
-                                                {Object.entries(balances).map(([uid, net]) => (
-                                                    <li key={uid}>
-                                                        <span>{nameById[uid] || 'Member'}</span>
-                                                        <strong className={net >= 0 ? 'bal-pos' : 'bal-neg'}>
-                                                            {net >= 0 ? `+₹${net.toFixed(0)}` : `−₹${Math.abs(net).toFixed(0)}`}
-                                                        </strong>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                            <p className="text-muted" style={{ fontSize: '0.8rem', margin: '0.5rem 0 0' }}>
-                                                Positive = others owe them. Negative = they owe the group.
-                                            </p>
-                                        </div>
-                                    )}
-
-                                    <div className="expense-list">
-                                        {expenses.length === 0 ? (
-                                            <p className="text-muted">No shared expenses yet. Add fuel, food, or stay costs to split.</p>
-                                        ) : expenses.map((exp) => (
-                                            <div key={exp.id} className="expense-item card">
-                                                <div>
-                                                    <strong>{exp.title}</strong>
-                                                    <p className="text-muted">
-                                                        Paid by {displayName(exp.payer?.name, exp.payerId || exp.payer?.id, user?.id, 'Someone')} · {format(new Date(exp.date || exp.createdAt), 'MMM d, yyyy')}
-                                                        {exp.category ? ` · ${exp.category}` : ''}
-                                                    </p>
-                                                </div>
-                                                <div className="expense-item-side">
-                                                    <strong>₹{Number(exp.amount).toLocaleString()}</strong>
-                                                    {(exp.payerId === user.id || isOrganizer) && (
-                                                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleDeleteExpense(exp.id)}>
-                                                            Delete
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </>
-                            )}
+                                <p className="text-muted">Join the trip and get approved to split costs with the group.</p>
+                            ) : <TripExpenses key={`${id}/${user.id}`} tripId={id} user={user} isOrganizer={isOrganizer} />}
                         </div>
                     )}
 

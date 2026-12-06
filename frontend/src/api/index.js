@@ -156,6 +156,11 @@ export const expensesApi = {
     create: (tripId, data) => api.post(`/trips/${tripId}/expenses`, data),
     delete: (tripId, expenseId) => api.delete(`/trips/${tripId}/expenses/${expenseId}`),
     getBalances: (tripId) => api.get(`/trips/${tripId}/expenses/balances`),
+    getLedger: (tripId) => api.get(`/trips/${tripId}/expenses/ledger`),
+    saveUpiId: (tripId, upiId) => api.put(`/trips/${tripId}/expenses/upi`, { upiId }),
+    startSettlement: (tripId, recipientId, amount) => api.post(`/trips/${tripId}/expenses/settlements`, { recipientId, amount }),
+    updateSettlement: (tripId, id, action, reference) =>
+        api.patch(`/trips/${tripId}/expenses/settlements/${id}`, { action, reference }),
 };
 
 export const usersApi = {

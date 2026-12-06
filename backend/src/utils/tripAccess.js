@@ -12,8 +12,8 @@ export const isTripParticipant = (trip, user) => {
  * Load a trip with its approved members and require the user to be a participant.
  * Throws 404 when the trip does not exist, 403 otherwise.
  */
-export const assertTripParticipant = async (tripId, user) => {
-    const trip = await prisma.trip.findUnique({
+export const assertTripParticipant = async (tripId, user, db = prisma) => {
+    const trip = await db.trip.findUnique({
         where: { id: tripId },
         include: { members: { where: { status: 'APPROVED' }, select: { userId: true, status: true } } },
     });

@@ -51,7 +51,7 @@ const BUTTON_PALETTES = {
   danger: { box: { backgroundColor: colors.dangerPale, borderWidth: 1, borderColor: '#ffc6c1' }, text: colors.danger },
 };
 
-export function AppButton({ children, onPress, variant = 'primary', disabled, compact, style, icon, iconRight, loading }) {
+export function AppButton({ children, onPress, variant = 'primary', disabled, compact, style, icon, iconRight, loading, wrap }) {
   const palette = BUTTON_PALETTES[variant] || BUTTON_PALETTES.primary;
   const iconSize = compact ? 16 : 18;
   return (
@@ -62,7 +62,7 @@ export function AppButton({ children, onPress, variant = 'primary', disabled, co
       style={[styles.button, compact && styles.buttonCompact, palette.box, (disabled || loading) && styles.disabled, style]}
     >
       {loading ? <ActivityIndicator size="small" color={palette.text} /> : !!icon && <Icon name={icon} size={iconSize} color={palette.text} />}
-      <Text numberOfLines={1} style={[styles.buttonText, compact && styles.buttonTextCompact, { color: palette.text }]}>{children}</Text>
+      <Text numberOfLines={wrap ? undefined : 1} style={[styles.buttonText, compact && styles.buttonTextCompact, wrap && styles.buttonTextWrap, { color: palette.text }]}>{children}</Text>
       {!!iconRight && !loading && <Icon name={iconRight} size={iconSize} color={palette.text} />}
     </PressableScale>
   );
@@ -103,13 +103,14 @@ export function Pill({ children, tone = 'gold', style, icon }) {
   );
 }
 
-export function Chip({ label, icon, active, onPress }) {
+export function Chip({ label, icon, active, onPress, style }) {
   return (
     <PressableScale
       onPress={onPress}
       scaleTo={0.94}
+      accessibilityRole="button"
       accessibilityState={{ selected: !!active }}
-      style={[styles.chip, active && styles.chipActive]}
+      style={[styles.chip, active && styles.chipActive, style]}
     >
       {!!icon && <Icon name={icon} size={15} color={active ? colors.white : colors.blueDark} />}
       <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
@@ -410,6 +411,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   buttonText: { fontWeight: '800', fontSize: 15 },
   buttonTextCompact: { fontSize: 14 },
+  buttonTextWrap: { flexShrink: 1, textAlign: 'center', paddingVertical: 5 },
   iconButton: { alignItems: 'center', justifyContent: 'center' },
   iconCircle: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   pill: {
@@ -435,7 +437,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   chipActive: { backgroundColor: colors.blue, borderColor: colors.blue },
-  chipText: { color: colors.blueDark, fontWeight: '800', fontSize: 14 },
+  chipText: { color: colors.blueDark, fontWeight: '800', fontSize: 14, flexShrink: 1 },
   chipTextActive: { color: colors.white },
   field: { marginBottom: 13, width: '100%' },
   label: { color: '#4b6478', fontWeight: '800', marginBottom: 7, fontSize: 12, letterSpacing: 0.3 },
