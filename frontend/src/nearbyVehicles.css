@@ -13,11 +13,22 @@ button:focus-visible { outline: 3px solid #f5b400; outline-offset: 3px; }
 .pickup-pin img { width: 28px; height: 28px; object-fit: contain; }
 .pickup-pin span { padding-inline: .25em; font-weight: 750; }
 .pickup-details { position: absolute; z-index: 2; inset: auto .55rem 1.45rem; max-height: 55%; overflow: auto; padding: .45rem .75rem; background: white; border: 1px solid #c8dfef; border-radius: .8rem; box-shadow: 0 3px 12px #0b27443d; }
+.pickup-details-expanded { max-height: calc(100% - 2rem); }
 .details-title { display: flex; gap: .3rem; align-items: center; justify-content: space-between; }
+.details-title button { flex-shrink: 0; }
+.details-title h1 { flex: 1; min-width: 0; }
 .details-title h1, .pickup-details h2 { margin: .3rem 0; font-size: .94rem; overflow-wrap: anywhere; }
 .pickup-details h2 { font-size: .8rem; color: #526b80; }
 .pickup-details ul { list-style: none; padding: 0; margin: 0; }
-.pickup-details li { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; padding: .4rem 0; border-top: 1px solid #d9e9f5; font-size: .83rem; }
-.pickup-details li img { width: 30px; height: 30px; object-fit: contain; }
-.pickup-details li span { flex: 1 1 6rem; min-width: 0; overflow-wrap: anywhere; }
-.pickup-details li small { display: block; color: #526b80; }
+.vehicle-row { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; min-height: 44px; width: 100%; padding: .4rem .2rem; border: 0; border-top: 1px solid #d9e9f5; background: white; text-align: left; font-size: .83rem; }
+.vehicle-row:focus-visible, .vehicle-row:hover { background: #edf6ff; outline-offset: -3px; }
+.vehicle-row img { width: 30px; height: 30px; object-fit: contain; }
+.vehicle-row span, .vehicle-meta span { flex: 1 1 6rem; min-width: 0; overflow-wrap: anywhere; }
+.vehicle-row small { display: block; color: #526b80; }
+.vehicle-preview { display: grid; gap: .5rem; padding-top: .4rem; }
+.vehicle-photo, .vehicle-photo-placeholder { width: 100%; max-height: 8rem; aspect-ratio: 16 / 9; border-radius: .55rem; background: #edf6ff; }
+.vehicle-photo { display: block; object-fit: contain; }
+.vehicle-photo-placeholder { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .4rem; padding: .3rem; color: #526b80; font-size: .8rem; }
+.vehicle-photo-placeholder img { width: 2.5rem; height: 2.5rem; object-fit: contain; }
+.vehicle-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem; font-size: .83rem; }
+.vehicle-description { margin: 0; font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; }

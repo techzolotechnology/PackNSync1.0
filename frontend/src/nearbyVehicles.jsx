@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { API_BASE_URL } from './config/backend.js';
 import { importGoogleMapsLibrary } from './utils/googleMapsLoader.js';
+import { mediaUrl } from './utils/mediaUrl.js';
 import car from '../../apps/mobile/assets/icons-3d/car.png';
 import bike from '../../apps/mobile/assets/icons-3d/bike.png';
 import scooter from '../../apps/mobile/assets/icons-3d/scooter.png';
@@ -43,7 +44,17 @@ async function resolveAreas(listings, Geocoder, signal) {
             if (publicAreas.size >= MAX_PICKUP_AREAS) continue;
             publicAreas.set(key, { name, rentals: [] });
         }
-        publicAreas.get(key).rentals.push({ id: entry.id, name: [entry.vehicle.make, entry.vehicle.model].filter(Boolean).join(' ') || vehicleArt[type].label, type, rate: entry.pricePerDay });
+        const area = publicAreas.get(key);
+        const photo = entry.vehicle.images?.find((url) => typeof url === 'string' && /^(?:https?:\/\/|\/uploads\/)/i.test(url));
+        area.rentals.push({
+            id: entry.id,
+            name: [entry.vehicle.make, entry.vehicle.model].filter(Boolean).join(' ') || vehicleArt[type].label,
+            type,
+            rate: entry.pricePerDay,
+            pickupArea: area.name,
+            photo: mediaUrl(photo),
+            description: entry.description?.trim(),
+        });
     }
 
     const geocoder = new Geocoder();
@@ -73,7 +84,8 @@ function mountPin(map, OverlayView, LatLng, group, select) {
     button.type = 'button';
     button.className = 'pickup-pin';
     const rentals = group.areas.flatMap((area) => area.rentals);
-    button.setAttribute('aria-label', `Show ${rentals.length} ${rentals.length === 1 ? 'vehicle' : 'vehicles'} at this pickup area`);
+    const vehicle = rentals.length === 1 ? rentals[0] : null;
+    button.setAttribute('aria-label', vehicle ? `View ${vehicle.name} details` : `Show ${rentals.length} vehicles at this pickup area`);
     for (const type of new Set(rentals.map((item) => item.type))) {
         const icon = document.createElement('img');
         icon.alt = '';
@@ -85,7 +97,7 @@ function mountPin(map, OverlayView, LatLng, group, select) {
         count.textContent = String(rentals.length);
         button.append(count);
     }
-    button.onclick = () => select(group);
+    button.onclick = () => select({ group, vehicle, trigger: button });
     OverlayView.preventMapHitsAndGesturesFrom(button);
     const overlay = new OverlayView();
     overlay.onAdd = () => overlay.getPanes().overlayMouseTarget.append(button);
@@ -100,11 +112,30 @@ function mountPin(map, OverlayView, LatLng, group, select) {
     return overlay;
 }
 
+function VehiclePreview({ vehicle }) {
+    const [photoFailed, setPhotoFailed] = useState(false);
+    return <div className="vehicle-preview">
+        {vehicle.photo && !photoFailed
+            ? <img className="vehicle-photo" src={vehicle.photo} alt={vehicle.name} referrerPolicy="no-referrer" onError={() => setPhotoFailed(true)} />
+            : <div className="vehicle-photo-placeholder"><img src={vehicleArt[vehicle.type].image} alt="" /> <span>Vehicle photo unavailable</span></div>}
+        <div className="vehicle-meta"><span>{vehicleArt[vehicle.type].label} · {vehicle.pickupArea}</span><strong>{price.format(vehicle.rate)}/day</strong></div>
+        <p className="vehicle-description">{vehicle.description || 'No description provided.'}</p>
+    </div>;
+}
+
 function NearbyVehicles() {
     const mapNode = useRef(null);
+    const panel = useRef(null);
     const [attempt, retry] = useState(0);
     const [result, setResult] = useState({ message: 'Finding nearby vehicles…' });
     const [selected, select] = useState(null);
+
+    useEffect(() => {
+        if (selected && panel.current) {
+            panel.current.scrollTop = 0;
+            panel.current.focus({ preventScroll: true });
+        }
+    }, [selected]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -163,15 +194,22 @@ function NearbyVehicles() {
 
     return <main aria-label={`Nearby vehicles${city ? ` in ${city}` : ''}`}>
         <div ref={mapNode} className="map" aria-label="Vehicle pickup areas" />
-        <div className={`status ${result.showMap ? 'on-map' : ''}`}>
+        {!selected?.vehicle && <div className={`status ${result.showMap ? 'on-map' : ''}`}>
             <p role="status">{result.message}</p>
             {result.failed && <button type="button" onClick={() => retry((n) => n + 1)}>Retry</button>}
-        </div>
-        {!!selected && <section className="pickup-details" aria-label="Vehicles in this pickup area">
-            <div className="details-title"><h1>Vehicles at this pickup area</h1><button type="button" onClick={() => select(null)} aria-label="Close vehicles">×</button></div>
-            {selected.areas.map((area) => <div key={area.name}><h2>{area.name}</h2><ul>{area.rentals.map((item) => <li key={item.id}>
-                <img src={vehicleArt[item.type].image} alt="" /><span>{item.name} <small>{vehicleArt[item.type].label}</small></span><strong>{price.format(item.rate)}/day</strong>
-            </li>)}</ul></div>)}
+        </div>}
+        {!!selected && <section ref={panel} tabIndex={-1} className={`pickup-details${selected.vehicle ? ' pickup-details-expanded' : ''}`} aria-labelledby="pickup-heading">
+            <div className="details-title">
+                {selected.fromList && <button type="button" onClick={() => select({ ...selected, vehicle: null, fromList: false })} aria-label="Back to vehicles">←</button>}
+                <h1 id="pickup-heading">{selected.vehicle?.name || 'Vehicles at this pickup area'}</h1>
+                <button type="button" onClick={() => { select(null); selected.trigger.focus({ preventScroll: true }); }} aria-label="Close vehicles">×</button>
+            </div>
+            {selected.vehicle ? <VehiclePreview key={selected.vehicle.id} vehicle={selected.vehicle} />
+                : selected.group.areas.map((area) => <div key={area.name}><h2>{area.name}</h2><ul>{area.rentals.map((item) => <li key={item.id}>
+                    <button type="button" className="vehicle-row" onClick={() => select({ ...selected, vehicle: item, fromList: true })}>
+                        <img src={vehicleArt[item.type].image} alt="" /><span>{item.name} <small>{vehicleArt[item.type].label}</small></span><strong>{price.format(item.rate)}/day</strong><b aria-hidden="true">›</b>
+                    </button>
+                </li>)}</ul></div>)}
         </section>}
     </main>;
 }
