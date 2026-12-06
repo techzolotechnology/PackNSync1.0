@@ -27,7 +27,7 @@ export default function BookingsScreen({ initialMode = 'rentals', layout }) {
     } catch (err) { setError(err.message); await refresh(); } finally { setBusy(false); }
   };
   return <View>
-    <PageIntro icon="file-tray-full" title="Bookings & requests" description="Review each journey before handing over your keys." layout={layout} />
+    <PageIntro icon="3d-trips" title="Bookings & requests" description="Review each journey before handing over your keys." layout={layout} />
     <Chips selected={mode} onChange={setMode} options={[{ key: 'rentals', label: 'Road rentals' }, { key: 'charters', label: 'Helicopter enquiries' }]} />
     {mode === 'charters' ? <CharterInquiries /> : <>
     {message ? <Notice>{message}</Notice> : null}

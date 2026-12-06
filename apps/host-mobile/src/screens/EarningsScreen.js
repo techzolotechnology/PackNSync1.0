@@ -14,7 +14,7 @@ export default function EarningsScreen({ user, layout }) {
   const [message, setMessage] = useState('');
   const earnings = (summary?.earnings || []).filter((e) => filter === 'all' || e.status === filter);
   return <View>
-    <PageIntro icon="wallet" title="Earnings" description="See pending, released and available rental income." layout={layout} />
+    <PageIntro icon="3d-wallet" title="Earnings" description="See pending, released and available rental income." layout={layout} />
     {message ? <Notice>{message}</Notice> : null}
     <Card style={{ backgroundColor: c.navy, borderColor: c.navy, padding: 23 }}><Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}><Row style={{ flex: 1, minWidth: 180 }}><IconBadge name="wallet" tone="navy" size={46} /><Label style={{ color: '#bdd0df', flexShrink: 1 }}>Cash in your wallet</Label></Row><Badge tone="green">INR wallet</Badge></Row><Title style={{ color: c.white, fontSize: 39, marginVertical: 20 }}>{money(wallet?.balance, wallet?.currency)}</Title><Body style={{ color: '#bdd0df', marginBottom: 18 }}>Released earnings and other cash in your PickAndSync wallet. Promo credits are excluded.</Body><Button icon="arrow-up-outline" disabled={!wallet || Number(wallet.balance) < 100 || !!resources.wallet?.error} onPress={() => setWithdraw(true)}>Withdraw funds</Button></Card>
     {wallet?.mockMode && <Notice>Payments are in test mode. Withdrawals do not send real money.</Notice>}

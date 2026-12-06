@@ -2,11 +2,15 @@ import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, StyleS
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { hasIconArt, IconArt } from '../../mobile/src/components/iconArt';
 
 export const c = { navy: '#10283f', blue: '#007bff', bg: '#f4f7fb', white: '#ffffff', text: '#172e43', muted: '#677b8e', line: '#e3eaf1', pale: '#eaf3ff', green: '#14765b', greenBg: '#e9f6ee', yellow: '#ffc84b', amber: '#916311', amberBg: '#fff6db', red: '#b74043', redBg: '#fff0ef' };
-export const Icon = ({ name, size = 22, color = c.text }) => ['motorbike', 'scooter', 'helicopter'].includes(name)
-  ? <MaterialCommunityIcons name={name} size={size} color={color} />
-  : <Ionicons name={name} size={size} color={color} />;
+export function Icon({ name, size = 22, color = c.text }) {
+  if (hasIconArt(name)) return <IconArt name={name} size={size} />;
+  return ['motorbike', 'scooter', 'helicopter'].includes(name)
+    ? <MaterialCommunityIcons name={name} size={size} color={color} />
+    : <Ionicons name={name} size={size} color={color} />;
+}
 export const Label = ({ children, style }) => <Text style={[s.label, style]}>{children}</Text>;
 export const Body = ({ children, style }) => <Text style={[s.body, style]}>{children}</Text>;
 export const Title = ({ children, style }) => <Text accessibilityRole="header" style={[s.title, style]}>{children}</Text>;
@@ -36,7 +40,7 @@ export function IconBadge({ name, tone = 'blue', size = 44 }) {
     navy: [c.navy, c.white],
   };
   const [backgroundColor, color] = tones[tone] || tones.blue;
-  return <View style={[s.iconBadge, { width: size, height: size, borderRadius: size * 0.34, backgroundColor, shadowColor: tone === 'navy' ? '#000' : color }]}><View pointerEvents="none" style={s.iconHighlight} /><Icon name={name} size={size * 0.48} color={color} /></View>;
+  return <View style={[s.iconBadge, { width: size, height: size, borderRadius: size * 0.34, backgroundColor, shadowColor: tone === 'navy' ? '#000' : color }]}><View pointerEvents="none" style={s.iconHighlight} /><Icon name={name} size={size * (hasIconArt(name) ? 0.72 : 0.48)} color={color} /></View>;
 }
 export function PageIntro({ eyebrow = 'PICKANDSYNC HOST', title, description, layout, icon, action, onAction }) {
   const headingSize = layout?.headingSize || 30;
@@ -60,10 +64,10 @@ export function Field({ label, value, onChangeText, error, ...props }) {
 }
 export function Chips({ options, selected, onChange }) {
   return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4, paddingRight: 8 }} style={{ flexGrow: 0, marginBottom: 14 }}>
-    {options.map((o) => <Pressable key={o.key} accessibilityRole="button" accessibilityState={{ selected: selected === o.key }} onPress={() => onChange(o.key)} style={[s.chip, selected === o.key && { backgroundColor: c.navy, borderColor: c.navy }]}><Text style={{ color: selected === o.key ? c.white : c.muted, fontSize: 13, fontWeight: '600' }}>{o.label}</Text></Pressable>)}
+    {options.map((o) => <Pressable key={o.key} accessibilityRole="button" accessibilityState={{ selected: selected === o.key }} onPress={() => onChange(o.key)} style={[s.chip, selected === o.key && { backgroundColor: c.navy, borderColor: c.navy }]}><Row>{o.icon && <Icon name={o.icon} size={22} />}<Text style={{ color: selected === o.key ? c.white : c.muted, fontSize: 13, fontWeight: '600' }}>{o.label}</Text></Row></Pressable>)}
   </ScrollView>;
 }
-export function Empty({ icon = 'car-sport-outline', title, text, action, onAction }) {
+export function Empty({ icon = '3d-car', title, text, action, onAction }) {
   return <Card style={{ alignItems: 'center', paddingVertical: 32, gap: 12 }}><View style={s.iconWell}><Icon name={icon} size={32} color={c.blue} /></View><Title style={{ fontSize: 20, textAlign: 'center' }}>{title}</Title><Body style={{ textAlign: 'center', maxWidth: 340 }}>{text}</Body>{action && <Button icon="add" onPress={onAction}>{action}</Button>}</Card>;
 }
 export function Sheet({ visible, title, onClose, children }) {

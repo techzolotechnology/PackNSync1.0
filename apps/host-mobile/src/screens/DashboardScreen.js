@@ -23,18 +23,18 @@ export default function DashboardScreen({ user, navigate, layout }) {
           <Row style={{ justifyContent: 'space-between' }}><Text style={{ color: '#d7eaff', fontSize: 12, fontWeight: '700', letterSpacing: 1.4 }}>YOUR HOSTING, IN SYNC</Text><Icon name="key-outline" color={c.yellow} size={24} /></Row>
           <Title style={{ color: c.white, fontSize: layout?.compact ? 24 : layout?.tablet ? 31 : 28, lineHeight: layout?.compact ? 30 : 35, marginTop: 20 }}>Good journeys start with a great host.</Title>
           <Body style={{ color: '#e0edfa', marginTop: 10, marginBottom: 18 }}>Keep your fleet ready. We’ll keep the details together.</Body>
-          <Button icon="car-sport-outline" onPress={() => navigate('Fleet')} style={{ alignSelf: 'flex-start' }}>Manage my fleet</Button>
+          <Button icon="3d-car" onPress={() => navigate('Fleet')} style={{ alignSelf: 'flex-start' }}>Manage my fleet</Button>
         </View>
         <Image source={require('../../assets/bike-3d.png')} resizeMode="contain" accessibilityLabel="3D illustration of a bicycle" style={[styles.bikeArt, { width: layout?.largeText ? Math.min(112, bikeSize) : bikeSize, height: layout?.largeText ? Math.min(112, bikeSize) : bikeSize, alignSelf: layout?.largeText ? 'center' : 'auto' }]} />
       </View>
     </ImageBackground>
     <Row style={{ alignItems: 'stretch', flexDirection: layout?.largeText ? 'column' : 'row' }}>
-      <Metric label="Vehicles in your fleet" value={r.vehicles?.loaded ? String(r.vehicles.data.length) : '—'} icon="car-sport-outline" />
-      <Metric label="Awaiting your reply" value={r.bookings?.loaded && r.charters?.loaded ? String(pending.length + charterPending.length) : '—'} icon="chatbox-ellipses-outline" yellow />
+      <Metric label="Vehicles in your fleet" value={r.vehicles?.loaded ? String(r.vehicles.data.length) : '—'} icon="3d-car" />
+      <Metric label="Awaiting your reply" value={r.bookings?.loaded && r.charters?.loaded ? String(pending.length + charterPending.length) : '—'} icon="3d-trips" yellow />
     </Row>
     <Row style={{ alignItems: 'stretch', flexDirection: layout?.largeText ? 'column' : 'row' }}>
-      <Metric label="Upcoming earnings" value={money(r.earnings?.data?.upcoming)} icon="time-outline" />
-      <Metric label="Cash in wallet" value={money(r.wallet?.data?.balance, r.wallet?.data?.currency)} icon="wallet-outline" />
+      <Metric label="Upcoming earnings" value={money(r.earnings?.data?.upcoming)} icon="3d-bookings" />
+      <Metric label="Cash in wallet" value={money(r.wallet?.data?.balance, r.wallet?.data?.currency)} icon="3d-wallet" />
     </Row>
     {r.verification?.loaded && !r.verification.data.isFullyVerified && <Notice action="Complete host setup" onAction={() => navigate('Account')}>Your identity verification needs attention before you can publish a vehicle.</Notice>}
     {pending.length > 0 && <Card style={{ backgroundColor: c.amberBg, borderColor: '#f3e3af' }}><Row><Icon name="notifications-outline" color={c.amber} /><View style={{ flex: 1 }}><Label>{pending.length} request{pending.length === 1 ? '' : 's'} waiting</Label><Body>Review the dates and guest before accepting.</Body></View></Row><Button secondary onPress={() => navigate('Bookings')} style={{ marginTop: 15 }}>Review booking requests</Button></Card>}

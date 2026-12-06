@@ -15,7 +15,7 @@ export default function CalendarScreen({ navigate, layout }) {
   const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const move = (amount) => setMonth(new Date(month.getFullYear(), month.getMonth() + amount, 1));
   return <View>
-    <PageIntro icon="calendar" title="Your schedule" description="Paid reservations, pickups and returns at a glance." layout={layout} />
+    <PageIntro icon="3d-bookings" title="Your schedule" description="Paid reservations, pickups and returns at a glance." layout={layout} />
     <Card>
       <Row style={{ justifyContent: 'space-between', marginBottom: 15 }}><IconButton name="chevron-back" label="Previous month" onPress={() => move(-1)} /><Title style={{ fontSize: 19 }}>{month.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</Title><IconButton name="chevron-forward" label="Next month" onPress={() => move(1)} /></Row>
       <View style={{ flexDirection: 'row' }}>{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, index) => <Text key={index} style={{ width: `${100 / 7}%`, textAlign: 'center', color: c.muted, fontSize: 12, marginBottom: 12 }}>{day}</Text>)}</View>

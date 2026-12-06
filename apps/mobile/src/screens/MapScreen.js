@@ -1,37 +1,18 @@
 import React, { useState } from 'react';
 import { Keyboard, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { rentalCities as cities, vehicleMapUrl } from '../../../shared/rentalMap';
 import CityMapView from '../components/CityMapView';
 import { WEBSITE_URL } from '../backendConfig';
 import { AppButton, Chip, Field, Icon, ListRow, Notice, PageIntro, ResponsiveGrid, Surface, ToggleRow } from '../components/ui';
 import { colors } from '../theme';
 import { today, tomorrow } from '../utils/dates';
 
-// Approximate city centres. Coordinates: https://www.geonames.org/ (CC BY 4.0).
-const cities = [
-  { name: 'Gurugram', region: 'Haryana', lat: 28.4601, lng: 77.02635, aliases: ['Gurgaon'] },
-  { name: 'Delhi', region: 'Delhi', lat: 28.62137, lng: 77.2148, aliases: ['New Delhi'] },
-  { name: 'Jaipur', region: 'Rajasthan', lat: 26.91962, lng: 75.78781 },
-  { name: 'Chandigarh', region: 'Chandigarh', lat: 30.73629, lng: 76.7884 },
-  { name: 'Bengaluru', region: 'Karnataka', lat: 12.97194, lng: 77.59369, aliases: ['Bangalore'] },
-  { name: 'Mumbai', region: 'Maharashtra', lat: 19.07283, lng: 72.88261, aliases: ['Bombay'] },
-  { name: 'Faridabad', region: 'Haryana', lat: 28.41124, lng: 77.31316 },
-  { name: 'Panipat', region: 'Haryana', lat: 29.38747, lng: 76.96825 },
-  { name: 'Pune', region: 'Maharashtra', lat: 18.51957, lng: 73.85535 },
-  { name: 'Shimla', region: 'Himachal Pradesh', lat: 31.10442, lng: 77.16662 },
-  { name: 'Rishikesh', region: 'Uttarakhand', lat: 30.10778, lng: 78.29255 },
-];
-
 const directionsUrl = (city) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([city.name, city.region, 'India'].join(', '))}`;
 const searchUrl = (query) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 const mapUrl = ({ lat, lng }) => {
   const bounds = [lng - 0.09, lat - 0.055, lng + 0.09, lat + 0.055].map((value) => value.toFixed(5));
   return `https://www.openstreetmap.org/export/embed.html?bbox=${bounds.join('%2C')}&layer=mapnik&marker=${lat}%2C${lng}`;
-};
-const vehicleMapUrl = (city) => {
-  const input = { city: city.name, alias: city.aliases?.[0] || '', lat: city.lat, lng: city.lng, startDate: today, endDate: tomorrow };
-  const params = Object.entries(input).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
-  return `${WEBSITE_URL}/nearby-vehicles.html?${params}`;
 };
 
 export default function MapScreen({ layout, onChoosePickup }) {
@@ -94,7 +75,7 @@ export default function MapScreen({ layout, onChoosePickup }) {
             <AppButton compact variant="soft" icon="refresh" onPress={() => setMapFailed(false)}>Retry map</AppButton>
           </View> : <CityMapView
             key={`${city.name}-${showVehicles}`}
-            url={showVehicles ? vehicleMapUrl(city) : mapUrl(city)}
+            url={showVehicles ? vehicleMapUrl(WEBSITE_URL, city, today, tomorrow) : mapUrl(city)}
             title={showVehicles ? `Nearby vehicles in ${city.name}` : `Map of ${city.name}`}
             onError={() => setMapFailed(true)}
           />}
