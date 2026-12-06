@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { api } from '../api';
 import { useHost } from '../data';
 import { money, shortDate, vehicleName } from '../model';
-import { Badge, Body, Button, c, Card, Chips, Empty, Field, IconBadge, Label, Notice, PageIntro, Row, Section, Sheet, Title } from '../ui';
+import { Badge, Body, Button, c, Card, Chips, DetailSummary, Empty, Field, IconBadge, Label, Notice, PageIntro, Row, Section, Sheet, Title } from '../ui';
 
 export default function EarningsScreen({ user, layout }) {
   const { resources, refresh } = useHost();
@@ -62,8 +62,8 @@ function WithdrawSheet({ user, wallet, onClose, onDone }) {
     {error ? <Notice error>{error}</Notice> : null}
     {!wallet.payoutsReady && <Notice>Payouts are not connected yet. A request will hold the amount for manual processing by the PickAndSync team.</Notice>}
     {wallet.mockMode && <Notice>Test mode: this will not transfer real money.</Notice>}
-    {confirmed ? <><Title>{money(amount)}</Title><Body>To {name}, {mode === 'upi' ? upi : `bank account ending ${account.slice(-4)}`}.</Body><Notice>The amount will leave your wallet when the request is submitted. Processing depends on your payout status.</Notice><Button busy={busy} onPress={submit}>Confirm {wallet.mockMode ? 'test ' : ''}withdrawal</Button><Button secondary disabled={busy} onPress={() => setConfirmed(false)}>Edit details</Button></> : <>
-      <Body>Available cash: {money(wallet.balance)} · Minimum ₹100</Body>
+    {confirmed ? <><DetailSummary icon="3d-wallet" title={money(amount)} detail={`To ${name}, ${mode === 'upi' ? upi : `bank account ending ${account.slice(-4)}`}.`} /><Notice>The amount will leave your wallet when the request is submitted. Processing depends on your payout status.</Notice><Button busy={busy} onPress={submit}>Confirm {wallet.mockMode ? 'test ' : ''}withdrawal</Button><Button secondary disabled={busy} onPress={() => setConfirmed(false)}>Edit details</Button></> : <>
+      <DetailSummary icon="3d-wallet" title={money(wallet.balance, wallet.currency)} detail="Available cash · Minimum withdrawal ₹100" />
       <Field label="Withdrawal amount (INR)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
       <Chips selected={mode} onChange={setMode} options={[{ key: 'upi', label: 'UPI' }, { key: 'bank', label: 'Bank account' }]} />
       <Field label="Account holder name" value={name} onChangeText={setName} />

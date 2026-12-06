@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { api } from '../api';
 import { useHost } from '../data';
 import { hostAmount, money, shortDate, vehicleName } from '../model';
-import { Badge, Body, Button, c, Card, Chips, Empty, Field, Label, Notice, PageIntro, Row, Sheet, Title } from '../ui';
+import { Badge, Body, Button, c, Card, Chips, DetailSummary, Empty, Field, Label, Notice, PageIntro, Row, Sheet, Title } from '../ui';
 import CharterInquiries from './CharterInquiries';
 
 export default function BookingsScreen({ initialMode = 'rentals', layout }) {
@@ -45,7 +45,7 @@ export default function BookingsScreen({ initialMode = 'rentals', layout }) {
     {!visible.length && !resources.bookings?.error && <Empty icon="file-tray-outline" title="You’re all caught up" text="Bookings matching this view will appear here. Pull down to refresh whenever you need." />}
     {decision && <Sheet visible title={decision.status === 'CONFIRMED' ? 'Accept this request?' : 'Decline this request?'} onClose={() => { if (!busy) setDecision(null); }}>
       {error ? <Notice error>{error}</Notice> : null}
-      <Title style={{ fontSize: 23 }}>{vehicleName(decision.booking.listing.vehicle)}</Title><Body>{decision.booking.renter?.name} · {shortDate(decision.booking.startDate)} – {shortDate(decision.booking.endDate)}</Body>
+      <DetailSummary icon="3d-bookings" title={vehicleName(decision.booking.listing.vehicle)} detail={`${decision.booking.renter?.name || 'Guest'} · ${shortDate(decision.booking.startDate)} – ${shortDate(decision.booking.endDate)}`} />
       <Notice>{decision.status === 'CONFIRMED' ? 'Confirm that the vehicle is available for these dates. The guest will be notified and asked to pay.' : 'The guest will be notified that you cannot accept these dates.'}</Notice>
       <Button busy={busy} danger={decision.status === 'REJECTED'} onPress={decide}>{decision.status === 'CONFIRMED' ? 'Accept request' : 'Decline request'}</Button>
     </Sheet>}

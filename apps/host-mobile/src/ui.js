@@ -1,4 +1,4 @@
-import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -72,11 +72,22 @@ export function Empty({ icon = '3d-car', title, text, action, onAction }) {
 export function Sheet({ visible, title, onClose, children }) {
   const insets = useSafeAreaInsets();
   return <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-    <View style={s.overlay}><View accessibilityViewIsModal style={[s.sheet, { paddingBottom: Math.max(insets.bottom, 20), marginTop: Math.max(insets.top, 24) }]}>
-      <Row style={{ justifyContent: 'space-between', paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: c.line, paddingVertical: 10 }}><Title style={{ fontSize: 21, flex: 1 }}>{title}</Title><IconButton name="close" label="Close" onPress={onClose} /></Row>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, gap: 12 }}>{children}</ScrollView>
-    </View></View>
+    <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View accessibilityViewIsModal style={[s.sheet, { marginTop: Math.max(insets.top, 16) }]}>
+        <Row style={s.sheetHeader}><Title style={s.sheetTitle}>{title}</Title><IconButton name="close" label="Close" onPress={onClose} /></Row>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.sheetBody, { paddingBottom: Math.max(insets.bottom, 20) }]}>{children}</ScrollView>
+      </View>
+    </KeyboardAvoidingView>
   </Modal>;
+}
+export function DetailSummary({ icon, title, detail, children }) {
+  return <Card style={s.detailSummary}>
+    <Row style={s.detailRow}>
+      <IconBadge name={icon} size={44} />
+      <View style={s.detailCopy}><Title style={s.detailTitle}>{title}</Title>{!!detail && <Body>{detail}</Body>}</View>
+    </Row>
+    {children}
+  </Card>;
 }
 export function Section({ title, action, onAction }) {
   return <Row style={{ justifyContent: 'space-between', marginTop: 10, marginBottom: 14 }}><Title style={{ fontSize: 19, flex: 1 }}>{title}</Title>{action && <Pressable onPress={onAction} accessibilityRole="button" style={{ padding: 8 }}><Text style={s.link}>{action}</Text></Pressable>}</Row>;
@@ -112,5 +123,12 @@ export const s = StyleSheet.create({
   pageIntro: { marginBottom: 18, paddingTop: 6, gap: 12 },
   pageAction: { alignSelf: 'flex-start' },
   overlay: { flex: 1, backgroundColor: '#07192a88', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '94%', width: '100%', maxWidth: 680, alignSelf: 'center', flexShrink: 1 },
+  sheet: { backgroundColor: c.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '95%', width: '100%', maxWidth: 680, alignSelf: 'center', flexShrink: 1, overflow: 'hidden' },
+  sheetHeader: { justifyContent: 'space-between', backgroundColor: c.white, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line },
+  sheetTitle: { fontSize: 21, flex: 1, minWidth: 0 },
+  sheetBody: { paddingHorizontal: 16, paddingTop: 16, gap: 12 },
+  detailSummary: { marginBottom: 0, gap: 12 },
+  detailRow: { alignItems: 'flex-start' },
+  detailCopy: { flex: 1, minWidth: 0 },
+  detailTitle: { fontSize: 21, marginBottom: 3 },
 });

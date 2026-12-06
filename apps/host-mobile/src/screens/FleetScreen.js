@@ -7,7 +7,7 @@ import { useHost } from '../data';
 import { aircraftVisibility, dateKey, money, shortDate, validRange, vehicleName, vehiclePayload } from '../model';
 import { HOSTING_CATEGORIES, categoryFor } from '../categories';
 import AircraftSetup from './AircraftSetup';
-import { Badge, Body, Button, c, Card, Chips, Empty, Field, Icon, IconBadge, Label, Notice, PageIntro, Row, Section, Sheet, Title, WebsiteButton } from '../ui';
+import { Badge, Body, Button, c, Card, Chips, DetailSummary, Empty, Field, Icon, IconBadge, Label, Notice, PageIntro, Row, Section, Sheet, Title, WebsiteButton } from '../ui';
 
 export default function FleetScreen({ navigate, layout }) {
   const { resources, refresh } = useHost();
@@ -69,6 +69,9 @@ const styles = StyleSheet.create({
   categorySelected: { backgroundColor: c.pale, borderColor: c.blue },
   fieldStack: { flexDirection: 'column', alignItems: 'stretch', gap: 0 },
   fieldHalf: { flex: 1, minWidth: 0 },
+  formGroup: { marginBottom: 0 },
+  uploadPreview: { width: '100%', minHeight: 150, aspectRatio: 1.65, borderRadius: 14, backgroundColor: c.pale },
+  uploadActions: { gap: 8 },
 });
 
 function Compliance({ checked, setChecked }) {
@@ -107,6 +110,7 @@ function VehicleEditor({ vehicle, layout, onClose, onDone }) {
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
   return <Sheet visible title={vehicle.id ? `Edit ${category.label.toLowerCase()}` : 'Add a vehicle'} onClose={() => { if (!busy) onClose(); }}>
+    {vehicle.id && <DetailSummary icon={category.icon} title={vehicleName(vehicle)} detail={vehicle.licensePlate} />}
     {error ? <Notice error>{error}</Notice> : null}
     {!vehicle.id && <><Label>Hosting category</Label><View style={styles.categories}>{HOSTING_CATEGORIES.map((item) => <Pressable key={item.key} accessibilityRole="button" accessibilityLabel={`Host a ${item.label.toLowerCase()}`} accessibilityState={{ selected: item.key === form.type }} aria-pressed={item.key === form.type} disabled={busy} onPress={() => setForm({ ...form, type: item.key, seats: item.seats, fuelType: item.fuel, transmission: item.transmission })} style={[styles.category, layout.stackCards && styles.categoryStacked, item.key === form.type && styles.categorySelected]}><Icon name={item.icon} size={32} /><Label style={{ flexShrink: 1 }}>{item.label}</Label></Pressable>)}</View></>}
     <Field label="Make" placeholder={isAircraft ? 'e.g. Bell' : form.type === 'CAR' ? 'e.g. Hyundai' : 'e.g. Honda'} {...field('make')} maxLength={60} />
@@ -114,10 +118,11 @@ function VehicleEditor({ vehicle, layout, onClose, onDone }) {
     <Field label={isAircraft ? 'Aircraft registration' : 'Registration number'} placeholder={isAircraft ? 'e.g. VT-ABC' : 'e.g. KA01AB1234'} {...field('licensePlate')} autoCapitalize="characters" editable={!vehicle.id} maxLength={20} />
     <Row style={layout.stackCards && styles.fieldStack}><View style={!layout.stackCards && styles.fieldHalf}><Field label="Manufacturing year" placeholder="YYYY" {...field('year')} keyboardType="number-pad" maxLength={4} /></View><View style={!layout.stackCards && styles.fieldHalf}><Field label={isAircraft ? 'Passenger seats' : 'Seats'} {...field('seats')} keyboardType="number-pad" maxLength={2} /></View></Row>
     {isAircraft ? <><Notice>Operator-led charter enquiries, priced per hour. Add passenger seats excluding crew. Documents and platform operator review are required before publication.</Notice><Field label="Operator company name" {...field('operatorName')} maxLength={160} /><Field label="Operator permit reference" {...field('operatorPermitNumber')} maxLength={120} /><Field label="Base airport / helipad" {...field('baseAirport')} maxLength={200} /><Field label="Indicative hourly rate (INR)" {...field('pricePerHour')} keyboardType="decimal-pad" /></> : <><Label>Fuel</Label><Chips selected={form.fuelType} onChange={(fuelType) => setForm({ ...form, fuelType })} options={['Petrol', 'Diesel', 'Electric', 'Hybrid', 'CNG'].map((key) => ({ key, label: key }))} /><Label>Transmission</Label><Chips selected={form.transmission} onChange={(transmission) => setForm({ ...form, transmission })} options={['Manual', 'Automatic'].map((key) => ({ key, label: key }))} /></>}
-    <Section title={`Vehicle photos (${form.images.length}/10)`} />
-    <Row style={{ flexWrap: 'wrap' }}>{form.images.map((url, index) => <Pressable key={`${index}-${url}`} disabled={busy} accessibilityRole="button" accessibilityLabel={`Remove photo ${index + 1}`} onPress={() => setForm({ ...form, images: form.images.filter((_, i) => i !== index) })}><Image source={{ uri: imageUrl(url) }} style={{ width: 90, height: 70, borderRadius: 10 }} /><View style={{ position: 'absolute', top: 3, right: 3, borderRadius: 10, backgroundColor: c.white }}><Icon name="close-circle" size={20} /></View></Pressable>)}</Row>
-    <Row><Button secondary icon="images-outline" busy={busy} disabled={form.images.length >= 10} onPress={() => addImage(false)}>Choose photo</Button>{Platform.OS !== 'web' && <Button secondary icon="camera-outline" busy={busy} disabled={form.images.length >= 10} onPress={() => addImage(true)}>Camera</Button>}</Row>
-    <Body>JPG, PNG or WEBP · Up to 5 MB each. Tap a photo to remove it.</Body>
+    <Card style={styles.formGroup}>
+      <Section title={`Vehicle photos (${form.images.length}/10)`} />
+      <Row style={{ flexWrap: 'wrap', marginBottom: 10 }}>{form.images.map((url, index) => <Pressable key={`${index}-${url}`} disabled={busy} accessibilityRole="button" accessibilityLabel={`Remove photo ${index + 1}`} onPress={() => setForm({ ...form, images: form.images.filter((_, i) => i !== index) })}><Image source={{ uri: imageUrl(url) }} style={{ width: 90, height: 70, borderRadius: 10 }} /><View style={{ position: 'absolute', top: 3, right: 3, borderRadius: 10, backgroundColor: c.white }}><Icon name="close-circle" size={20} /></View></Pressable>)}</Row>
+      <View style={styles.uploadActions}><Button secondary icon="images-outline" busy={busy} disabled={form.images.length >= 10} onPress={() => addImage(false)}>Choose photo</Button>{Platform.OS !== 'web' && <Button secondary icon="camera-outline" busy={busy} disabled={form.images.length >= 10} onPress={() => addImage(true)}>Camera</Button>}<Body>JPG, PNG or WEBP · Up to 5 MB each. Tap a photo to remove it.</Body></View>
+    </Card>
     {needsTerms && <Compliance checked={accepted} setChecked={setAccepted} />}
     <Button icon="checkmark" busy={busy} disabled={needsTerms && !accepted} onPress={save}>Save {category.label.toLowerCase()}</Button>
     {!vehicle.id && <Body>{isAircraft ? 'After saving, open Charter setup to upload aircraft and operator documents.' : 'After saving, upload the RC from your fleet card. The vehicle stays unlisted until it is approved.'}</Body>}
@@ -134,13 +139,15 @@ function RcEditor({ vehicle, onClose, onDone }) {
     catch (err) { setError(err.message); } finally { setBusy(false); }
   };
   return <Sheet visible title="Registration certificate" onClose={() => { if (!busy) onClose(); }}>
-    <Title style={{ fontSize: 21 }}>{vehicleName(vehicle)}</Title><Body>{vehicle.licensePlate}</Body>
-    <Notice>Upload a clear, readable RC photo. Your approval status comes from the verification service; uploading alone does not mean approval.</Notice>
+    <DetailSummary icon="3d-inspection" title={vehicleName(vehicle)} detail={vehicle.licensePlate} />
+    <Notice>Upload a clear, readable photo of the vehicle’s registration certificate. Approval comes from the verification service after submission.</Notice>
     {error ? <Notice error>{error}</Notice> : null}
-    {asset && <Image source={{ uri: asset.uri }} resizeMode="contain" style={{ width: '100%', height: 240, borderRadius: 12 }} />}
-    <Button secondary disabled={busy} icon="images-outline" onPress={() => choose(false)}>Choose RC photo</Button>
-    {Platform.OS !== 'web' && <Button secondary disabled={busy} icon="camera-outline" onPress={() => choose(true)}>Photograph RC</Button>}
-    <Body>JPG, PNG or WEBP · Up to 8 MB. PDF is not supported.</Body>
+    <Card style={[styles.formGroup, styles.uploadActions]}>
+      {asset && <Image source={{ uri: asset.uri }} resizeMode="contain" accessibilityLabel="Selected registration certificate" style={styles.uploadPreview} />}
+      <Button secondary disabled={busy} icon="images-outline" onPress={() => choose(false)}>Choose RC photo</Button>
+      {Platform.OS !== 'web' && <Button secondary disabled={busy} icon="camera-outline" onPress={() => choose(true)}>Photograph RC</Button>}
+      <Body>JPG, PNG or WEBP · Up to 8 MB. PDF is not supported.</Body>
+    </Card>
     <Button disabled={!asset} busy={busy} onPress={submit}>Submit RC for verification</Button>
   </Sheet>;
 }
@@ -170,15 +177,21 @@ function ListingEditor({ vehicle, listing, onClose, onDone }) {
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
   return <Sheet visible title={listing ? 'Manage listing' : 'Publish a listing'} onClose={() => { if (!busy) onClose(); }}>
-    <Title style={{ fontSize: 22 }}>{vehicleName(vehicle)}</Title><Body>{vehicle.licensePlate}</Body>
+    <DetailSummary icon={categoryFor(vehicle.type).icon} title={vehicleName(vehicle)} detail={vehicle.licensePlate} />
     {error ? <Notice error>{error}</Notice> : null}
-    <Field label={`Your daily price (${listing?.currency || 'INR'})`} placeholder="e.g. 2000" value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
-    <Body>PickAndSync adds its platform fee to the guest total. Your existing booking prices stay unchanged.</Body>
-    <Field label="Pickup city / area" placeholder="e.g. Gurugram, Haryana" value={location} onChangeText={setLocation} maxLength={200} />
-    <Field label="Available from (YYYY-MM-DD)" value={from} onChangeText={setFrom} maxLength={10} autoCapitalize="none" />
-    <Field label="Available until (YYYY-MM-DD)" placeholder="YYYY-MM-DD" value={to} onChangeText={setTo} maxLength={10} autoCapitalize="none" />
-    <Field label="Description" value={description} onChangeText={setDescription} placeholder="Pickup instructions and useful vehicle details" multiline maxLength={3000} />
-    {listing && <><Label>Listing visibility</Label><Chips selected={active ? 'live' : 'paused'} onChange={(key) => setActive(key === 'live')} options={[{ key: 'live', label: 'Live' }, { key: 'paused', label: 'Paused' }]} /><Body>Pausing stops new requests. Existing reservations remain in your bookings.</Body></>}
+    <Card style={styles.formGroup}>
+      <Section title="Price & availability" />
+      <Field label={`Your daily price (${listing?.currency || 'INR'})`} placeholder="e.g. 2000" value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
+      <Field label="Available from (YYYY-MM-DD)" value={from} onChangeText={setFrom} maxLength={10} autoCapitalize="none" />
+      <Field label="Available until (YYYY-MM-DD)" placeholder="YYYY-MM-DD" value={to} onChangeText={setTo} maxLength={10} autoCapitalize="none" />
+      <Body>PickAndSync adds a platform fee to the guest total. Existing bookings keep their agreed price.</Body>
+    </Card>
+    <Card style={styles.formGroup}>
+      <Section title="What guests see" />
+      <Field label="Pickup city / area" placeholder="e.g. Gurugram, Haryana" value={location} onChangeText={setLocation} maxLength={200} />
+      <Field label="Description" value={description} onChangeText={setDescription} placeholder="Pickup instructions and useful vehicle details" multiline maxLength={3000} />
+      {listing && <><Label>Listing visibility</Label><Chips selected={active ? 'live' : 'paused'} onChange={(key) => setActive(key === 'live')} options={[{ key: 'live', label: 'Live' }, { key: 'paused', label: 'Paused' }]} /><Body>Pausing stops new requests. Existing reservations remain in your bookings.</Body></>}
+    </Card>
     {needsTerms && <Compliance checked={accepted} setChecked={setAccepted} />}
     <Button busy={busy} disabled={needsTerms && !accepted} icon={active ? 'checkmark-circle-outline' : 'pause-circle-outline'} onPress={save}>{listing ? 'Save listing' : 'Publish listing'}</Button>
   </Sheet>;

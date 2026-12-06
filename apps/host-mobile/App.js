@@ -4,7 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { api, setSessionEndHandler } from './src/api';
 import { HostData, useHost } from './src/data';
-import { Body, Button, c, Icon, IconButton, Label, Logo, Notice, Row, Title } from './src/ui';
+import { Body, Button, c, Card, Icon, IconButton, Label, Logo, Notice, Row, Title } from './src/ui';
 import AuthScreen from './src/screens/AuthScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
 import FleetScreen from './src/screens/FleetScreen';
@@ -39,8 +39,22 @@ export default function App() {
   useEffect(() => { restore(); }, [restore]);
   const signOut = async () => { setUser(null); setRestoreError(''); await api.signOut(); };
   return <SafeAreaProvider><SafeAreaView style={styles.safe}><StatusBar style="dark" />
-    {booting ? <View style={styles.center}><Logo size={66} /><Title style={{ fontSize: 23, marginTop: 13 }}>PickAndSync Host</Title><ActivityIndicator style={{ marginTop: 20 }} color={c.blue} accessibilityLabel="Restoring your session" /></View> : restoreError ? <View style={[styles.center, { padding: 25 }]}><Logo size={60} /><Title style={{ marginVertical: 20 }}>Let’s reconnect.</Title><Notice error>{restoreError}</Notice><Button onPress={restore}>Retry saved sign-in</Button><Button secondary style={{ marginTop: 12 }} onPress={signOut}>Use another account</Button></View> : user ? <HostData key={user.id}><HostShell user={user} updateUser={setUser} onSignOut={signOut} /></HostData> : <AuthScreen onSignedIn={setUser} />}
+    {booting || restoreError ? <SessionScreen error={restoreError} onRetry={restore} onSignOut={signOut} /> : user ? <HostData key={user.id}><HostShell user={user} updateUser={setUser} onSignOut={signOut} /></HostData> : <AuthScreen onSignedIn={setUser} />}
   </SafeAreaView></SafeAreaProvider>;
+}
+
+function SessionScreen({ error, onRetry, onSignOut }) {
+  return <ScrollView contentContainerStyle={styles.session}>
+    <Card style={styles.sessionCard}>
+      <Logo size={58} />
+      <Title style={styles.sessionTitle}>{error ? 'Reconnect to PickAndSync' : 'PickAndSync Host'}</Title>
+      {error ? <View style={styles.sessionActions}>
+        <Notice error>{error}</Notice>
+        <Button onPress={onRetry} icon="refresh-outline">Retry saved sign-in</Button>
+        <Button secondary onPress={onSignOut}>Use another account</Button>
+      </View> : <Row><ActivityIndicator color={c.blue} accessibilityLabel="Restoring your session" /><Body>Restoring your session</Body></Row>}
+    </Card>
+  </ScrollView>;
 }
 
 function HostShell({ user, updateUser, onSignOut }) {
@@ -119,7 +133,10 @@ function HostShell({ user, updateUser, onSignOut }) {
 }
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  session: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 16 },
+  sessionCard: { width: '100%', maxWidth: 440, alignItems: 'center', gap: 14, marginBottom: 0 },
+  sessionTitle: { fontSize: 24, textAlign: 'center' },
+  sessionActions: { width: '100%', gap: 8 },
   headerBar: { backgroundColor: c.white, borderBottomWidth: 1, borderBottomColor: c.line },
   header: { paddingVertical: 10, width: '100%', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   headerIdentity: { flex: 1, minWidth: 0 },
