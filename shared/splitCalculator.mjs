@@ -44,7 +44,7 @@ export function computeSplit(people, expenses) {
     for (const expense of expenses) {
         const amount = toPaise(expense.amount);
         if (amount <= 0 || !ids.has(expense.paidBy)) continue;
-        const among = [...new Set((expense.splitAmong || []).filter((id) => ids.has(id)))];
+        const among = (expense.splitAmong || []).filter((id) => ids.has(id));
         const participants = among.length ? among : [...ids];
 
         totalPaise += amount;

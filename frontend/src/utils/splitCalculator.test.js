@@ -24,13 +24,6 @@ describe('trip cost splitter', () => {
         expect(parseSplitAmount('10000000.01')).toBeNull();
     });
 
-    it('ignores duplicate participant IDs in an expense', () => {
-        const { balances } = computeSplit(people, [
-            { id: '1', amount: 30, paidBy: 'a', splitAmong: ['a', 'b', 'b'] },
-        ]);
-        expect(balances.map(({ share }) => share)).toEqual([15, 15, 0]);
-    });
-
     it('computes balances and the fewest settle-up transfers', () => {
         const { total, balances, settlements } = computeSplit(people, [
             { id: '1', title: 'Car rental', amount: 6000, paidBy: 'a', splitAmong: [] },

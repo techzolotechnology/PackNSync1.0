@@ -64,7 +64,6 @@ export default function App() {
     if (!previous) return false;
     tabRef.current = previous;
     setTabState(previous);
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
     return true;
   }, []);
 
@@ -156,6 +155,7 @@ export default function App() {
 
   const clearDeepLink = useCallback(() => setDeepLinkOrderId(null), []);
   const Screen = screens[tab];
+  const navigationTab = tab === 'Split' ? history.current.at(-1) ?? 'Home' : tab;
   const waitingForSession = restoring && !user && signedInScreens.includes(tab);
 
   if (!booted) return <AnimatedSplash onDone={finishBoot} />;
@@ -164,7 +164,7 @@ export default function App() {
     <View style={styles.root}>
       <SafeAreaView style={styles.safeArea}>
         <StatusBar style="dark" />
-        <AppHeader activeTab={tab} setTab={setTab} layout={layout} user={user} />
+        <AppHeader activeTab={navigationTab} setTab={setTab} layout={layout} user={user} />
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView
             ref={scrollRef}
@@ -200,7 +200,7 @@ export default function App() {
             </Animated.View>
           </ScrollView>
         </KeyboardAvoidingView>
-        <BottomNav activeTab={tab} setTab={setTab} layout={layout} />
+        <BottomNav activeTab={navigationTab} setTab={setTab} layout={layout} />
       </SafeAreaView>
     </View>
   );
