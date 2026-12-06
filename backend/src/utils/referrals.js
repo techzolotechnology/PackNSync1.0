@@ -53,59 +53,112 @@ export async function findReferrerId(code) {
     return referrer && !referrer.isBanned ? referrer.id : null;
 }
 
-/**
- * Reward referrer and referee once the referee completes their first paid
- * booking. Requiring a real paid (KYC-gated) booking keeps fake sign-ups from
- * farming credit. Idempotent: reference ids are unique per referee.
- */
+// Keep the original references so retries can repair a partial credit without paying twice.
 export async function grantReferralRewards(refereeId) {
-    const amount = referralRewardAmount();
-    if (!amount) return;
+    const configuredAmount = referralRewardAmount();
+    if (!configuredAmount) return 0;
 
-    const referee = await prisma.user.findUnique({
-        where: { id: refereeId },
-        select: { id: true, name: true, referredById: true },
+    const notifications = await prisma.$transaction(async (tx) => {
+        // Serialize retries for this invite while permitting foreign-key checks from other credits.
+        const [referee] = await tx.$queryRaw`
+            SELECT id, name, "referredById"
+            FROM "users"
+            WHERE id = ${refereeId} AND "referredById" <> id
+            FOR NO KEY UPDATE
+        `;
+        if (!referee) return [];
+
+        const paidBooking = await tx.rentalBooking.findFirst({
+            where: { renterId: referee.id, status: 'PAID' },
+            select: { id: true },
+        });
+        if (!paidBooking) return [];
+
+        const refereeReference = `referral_${referee.id}_referee`;
+        const referrerReference = `referral_${referee.id}_referrer`;
+        const credited = await tx.walletTransaction.findMany({
+            where: { referenceId: { in: [referrerReference, refereeReference] }, type: 'ADJUST', status: 'SUCCESS' },
+            orderBy: { createdAt: 'asc' },
+            select: { amount: true, referenceId: true },
+        });
+        const paidReferences = new Set(credited.map(({ referenceId }) => referenceId));
+        const amount = credited[0]?.amount ?? configuredAmount;
+        const rewards = [
+            {
+                credit: {
+                    userId: referee.id,
+                    referenceId: refereeReference,
+                    description: 'Referral reward: welcome credit',
+                    metadata: { referrerId: referee.referredById },
+                },
+                title: `₹${amount} credit added`,
+                body: 'Thanks for booking! Your referral credit is in your wallet for your next trip.',
+            },
+            {
+                credit: {
+                    userId: referee.referredById,
+                    referenceId: referrerReference,
+                    description: `Referral reward: ${referee.name} made their first booking`,
+                    metadata: { refereeId: referee.id },
+                },
+                title: `You earned ₹${amount}`,
+                body: `${referee.name} made their first booking with your invite. Credit added to your wallet.`,
+            },
+        ];
+        // Always acquire wallet locks in the same order, including when invites share a wallet.
+        rewards.sort((a, b) => a.credit.userId.localeCompare(b.credit.userId));
+        const notices = [];
+        for (const { credit, title, body } of rewards) {
+            if (paidReferences.has(credit.referenceId)) continue;
+            const { duplicate } = await creditPromo({ ...credit, amount, source: 'REFERRAL', tx });
+            if (!duplicate) {
+                notices.push({ userId: credit.userId, type: 'SYSTEM', title, body, data: { referral: true } });
+            }
+        }
+        return notices;
     });
-    if (!referee?.referredById || referee.referredById === referee.id) return;
 
-    const paidBookings = await prisma.rentalBooking.count({ where: { renterId: refereeId, status: 'PAID' } });
-    if (paidBookings !== 1) return;
+    await Promise.allSettled(notifications.map((notice) => notifyUser(notice)));
+    return notifications.length;
+}
 
-    const [forReferee, forReferrer] = await Promise.all([
-        creditPromo({
-            userId: referee.id,
-            amount,
-            referenceId: `referral_${referee.id}_referee`,
-            description: 'Referral reward: welcome credit',
-            metadata: { referrerId: referee.referredById },
-            source: 'REFERRAL',
-        }),
-        creditPromo({
-            userId: referee.referredById,
-            amount,
-            referenceId: `referral_${referee.id}_referrer`,
-            description: `Referral reward: ${referee.name} made their first booking`,
-            metadata: { refereeId: referee.id },
-            source: 'REFERRAL',
-        }),
-    ]);
+let referralSweepCursor = '';
 
-    if (!forReferee.duplicate) {
-        await notifyUser({
-            userId: referee.id,
-            type: 'SYSTEM',
-            title: `₹${amount} credit added`,
-            body: 'Thanks for booking! Your referral credit is in your wallet for your next trip.',
-            data: { referral: true },
-        });
+export async function reconcileReferralRewards() {
+    if (!referralRewardAmount()) return 0;
+
+    // A successful historical wallet entry also counts if the promo was already spent.
+    const candidates = await prisma.$queryRaw`
+        SELECT u.id
+        FROM "users" u
+        WHERE u.id > ${referralSweepCursor}
+          AND u."referredById" <> u.id
+          AND EXISTS (
+              SELECT 1 FROM "rental_bookings" b WHERE b."renterId" = u.id AND b.status = 'PAID'
+          )
+          AND (
+              NOT EXISTS (
+                  SELECT 1 FROM "wallet_transactions" w
+                  WHERE w."referenceId" = 'referral_' || u.id || '_referee'
+                    AND w.type = 'ADJUST' AND w.status = 'SUCCESS'
+              )
+              OR NOT EXISTS (
+                  SELECT 1 FROM "wallet_transactions" w
+                  WHERE w."referenceId" = 'referral_' || u.id || '_referrer'
+                    AND w.type = 'ADJUST' AND w.status = 'SUCCESS'
+              )
+          )
+        ORDER BY u.id
+        LIMIT 50
+    `;
+    referralSweepCursor = candidates.at(-1)?.id ?? '';
+    let credited = 0;
+    for (const { id } of candidates) {
+        try {
+            credited += await grantReferralRewards(id);
+        } catch (error) {
+            console.error('[referral sweep] reward retry failed', error?.code || error?.name);
+        }
     }
-    if (!forReferrer.duplicate) {
-        await notifyUser({
-            userId: referee.referredById,
-            type: 'SYSTEM',
-            title: `You earned ₹${amount}`,
-            body: `${referee.name} made their first booking with your invite. Credit added to your wallet.`,
-            data: { referral: true },
-        });
-    }
+    return credited;
 }

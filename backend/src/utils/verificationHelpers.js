@@ -23,8 +23,8 @@ export const latestVerificationsByType = (verifications = []) => {
 export const buildVerificationState = (verifications = [], policies = []) => {
     const latestByType = latestVerificationsByType(verifications);
     const isFullyVerified = REQUIRED_KYC.every((type) => latestByType[type]?.status === 'VERIFIED');
-    // Only true when a KYC doc was submitted and is waiting on admin — not when missing
-    const hasPendingKyc = REQUIRED_KYC.some((type) => latestByType[type]?.status === 'PENDING');
+    // A KYC document may be pending emergency review or processing with Cashfree.
+    const hasPendingKyc = REQUIRED_KYC.some((type) => ['PENDING', 'PROCESSING'].includes(latestByType[type]?.status));
     const hasMissingKyc = REQUIRED_KYC.some((type) => !latestByType[type]);
     const hasRejectedKyc = REQUIRED_KYC.some((type) => latestByType[type]?.status === 'REJECTED');
     const policiesAccepted = {};
@@ -60,7 +60,7 @@ export const hasAcceptedPolicy = (policies, policyType) => {
 export const assertFullyVerified = async (userId) => {
     const state = await getUserVerificationState(userId);
     if (!state.isFullyVerified) {
-        throw new AppError('Identity verification required. Complete KYC at /verify and wait for admin approval.', 403);
+        throw new AppError('Identity verification required. Complete KYC at /verify.', 403);
     }
     return state;
 };

@@ -3,6 +3,9 @@ import { AppError } from '../utils/AppError.js';
 import { notifyUser } from '../utils/notify.js';
 import { logAdminAction } from '../utils/audit.js';
 import { assertRoadVehicle, ROAD_TYPES } from '../utils/vehicleCategories.js';
+import { removeVerificationUpload } from '../middleware/verificationUpload.middleware.js';
+
+const identityKyc = (record) => ['AADHAAR', 'DL'].includes(record.documentType);
 
 // GET /api/admin/verifications
 export const listVerifications = async (req, res) => {
@@ -34,11 +37,15 @@ export const approveVerification = async (req, res) => {
         include: { user: true },
     });
     if (!verification) throw new AppError('Verification not found.', 404);
+    if (identityKyc(verification) && verification.status !== 'PENDING') {
+        throw new AppError('Only documents submitted for emergency review can be approved here.', 409);
+    }
 
     const updated = await prisma.verification.update({
-        where: { id: verification.id },
+        where: { id: verification.id, ...(identityKyc(verification) ? { status: 'PENDING' } : {}) },
         data: { status: 'VERIFIED', verifiedAt: new Date(), rejectionReason: null },
     });
+    removeVerificationUpload(verification.documentUrl);
 
     if (verification.documentType === 'RC' && verification.documentNumber) {
         await prisma.vehicle.updateMany({
@@ -72,15 +79,19 @@ export const rejectVerification = async (req, res) => {
     const { reason } = req.body;
     const verification = await prisma.verification.findUnique({ where: { id: req.params.id } });
     if (!verification) throw new AppError('Verification not found.', 404);
+    if (identityKyc(verification) && verification.status !== 'PENDING') {
+        throw new AppError('Only documents submitted for emergency review can be rejected here.', 409);
+    }
 
     const updated = await prisma.verification.update({
-        where: { id: verification.id },
+        where: { id: verification.id, ...(identityKyc(verification) ? { status: 'PENDING' } : {}) },
         data: {
             status: 'REJECTED',
             verifiedAt: null,
             rejectionReason: reason ? String(reason).slice(0, 300) : null,
         },
     });
+    removeVerificationUpload(verification.documentUrl);
 
     if (verification.documentType === 'RC' && verification.documentNumber) {
         await prisma.vehicle.updateMany({
