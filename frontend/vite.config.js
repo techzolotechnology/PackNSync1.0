@@ -16,6 +16,10 @@ export default defineConfig({
     },
     build: {
         rollupOptions: {
+            input: {
+                main: resolve(__dirname, 'index.html'),
+                nearbyVehicles: resolve(__dirname, 'nearby-vehicles.html'),
+            },
             output: {
                 manualChunks(id) {
                     if (!id.includes('node_modules')) return undefined;

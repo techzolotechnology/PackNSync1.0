@@ -1,0 +1,23 @@
+:root { font: 100%/1.4 system-ui, sans-serif; color: #0b2744; background: #edf6ff; }
+* { box-sizing: border-box; }
+body, main, .map { margin: 0; width: 100%; height: 100vh; }
+main { position: relative; overflow: hidden; }
+.map { isolation: isolate; }
+button { color: #0052ad; font: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid #f5b400; outline-offset: 3px; }
+.status { position: absolute; z-index: 1; inset: 0; display: grid; place-content: center; justify-items: center; gap: .35rem; text-align: center; padding: 1rem; background: #edf6ff; }
+.status p { margin: 0; }
+.status.on-map { inset: .55rem .55rem auto; background: #fff; border-radius: .6rem; pointer-events: none; padding: .4rem .6rem; font-size: .8rem; box-shadow: 0 2px 8px #00295426; }
+.status button, .details-title button { min-height: 44px; min-width: 44px; border: 1px solid #d9e9f5; border-radius: .6rem; background: #fff; padding: .25rem .65rem; pointer-events: auto; }
+.pickup-pin { position: absolute; display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; transform: translate(-50%, -85%); border: 2px solid #087bff; border-radius: 1rem; padding: .2rem; background: white; box-shadow: 0 3px 8px #00295440; }
+.pickup-pin img { width: 28px; height: 28px; object-fit: contain; }
+.pickup-pin span { padding-inline: .25em; font-weight: 750; }
+.pickup-details { position: absolute; z-index: 2; inset: auto .55rem 1.45rem; max-height: 55%; overflow: auto; padding: .45rem .75rem; background: white; border: 1px solid #c8dfef; border-radius: .8rem; box-shadow: 0 3px 12px #0b27443d; }
+.details-title { display: flex; gap: .3rem; align-items: center; justify-content: space-between; }
+.details-title h1, .pickup-details h2 { margin: .3rem 0; font-size: .94rem; overflow-wrap: anywhere; }
+.pickup-details h2 { font-size: .8rem; color: #526b80; }
+.pickup-details ul { list-style: none; padding: 0; margin: 0; }
+.pickup-details li { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; padding: .4rem 0; border-top: 1px solid #d9e9f5; font-size: .83rem; }
+.pickup-details li img { width: 30px; height: 30px; object-fit: contain; }
+.pickup-details li span { flex: 1 1 6rem; min-width: 0; overflow-wrap: anywhere; }
+.pickup-details li small { display: block; color: #526b80; }

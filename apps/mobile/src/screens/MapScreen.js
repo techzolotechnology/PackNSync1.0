@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { Keyboard, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import CityMapView from '../components/CityMapView';
-import { AppButton, Chip, Field, Icon, ListRow, Notice, PageIntro, ResponsiveGrid, Surface } from '../components/ui';
+import { WEBSITE_URL } from '../backendConfig';
+import { AppButton, Chip, Field, Icon, ListRow, Notice, PageIntro, ResponsiveGrid, Surface, ToggleRow } from '../components/ui';
 import { colors } from '../theme';
+import { today, tomorrow } from '../utils/dates';
 
 // Approximate city centres. Coordinates: https://www.geonames.org/ (CC BY 4.0).
 const cities = [
@@ -26,11 +28,17 @@ const mapUrl = ({ lat, lng }) => {
   const bounds = [lng - 0.09, lat - 0.055, lng + 0.09, lat + 0.055].map((value) => value.toFixed(5));
   return `https://www.openstreetmap.org/export/embed.html?bbox=${bounds.join('%2C')}&layer=mapnik&marker=${lat}%2C${lng}`;
 };
+const vehicleMapUrl = (city) => {
+  const input = { city: city.name, alias: city.aliases?.[0] || '', lat: city.lat, lng: city.lng, startDate: today, endDate: tomorrow };
+  const params = Object.entries(input).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
+  return `${WEBSITE_URL}/nearby-vehicles.html?${params}`;
+};
 
 export default function MapScreen({ layout, onChoosePickup }) {
   const [city, setCity] = useState(cities[0]);
   const [query, setQuery] = useState('');
   const [mapFailed, setMapFailed] = useState(false);
+  const [showVehicles, setShowVehicles] = useState(false);
   const [error, setError] = useState('');
   const term = query.trim().toLowerCase();
   const matches = term ? cities.filter(({ name, region, aliases = [] }) => (
@@ -75,17 +83,26 @@ export default function MapScreen({ layout, onChoosePickup }) {
             <Text style={styles.muted}>{city.region}, India</Text>
           </View>
         </View>
+        <ToggleRow icon="3d-car" title="Nearby vehicles" subtitle="Show rental listings around this city for today’s pickup." value={showVehicles} onValueChange={(value) => {
+          setMapFailed(false);
+          setShowVehicles(value);
+        }} />
         <View style={[styles.mapFrame, { height }]}>
           {mapFailed ? <View style={styles.fallback}>
             <Text style={styles.city}>Map unavailable</Text>
             <Text style={styles.muted}>Check your connection and try again.</Text>
             <AppButton compact variant="soft" icon="refresh" onPress={() => setMapFailed(false)}>Retry map</AppButton>
-          </View> : <CityMapView key={city.name} url={mapUrl(city)} title={`Map of ${city.name}`} onError={() => setMapFailed(true)} />}
+          </View> : <CityMapView
+            key={`${city.name}-${showVehicles}`}
+            url={showVehicles ? vehicleMapUrl(city) : mapUrl(city)}
+            title={showVehicles ? `Nearby vehicles in ${city.name}` : `Map of ${city.name}`}
+            onError={() => setMapFailed(true)}
+          />}
         </View>
-        <View style={styles.sources}>
+        {showVehicles ? <Text style={styles.approximate}>Tap a vehicle pin to see its daily rate and pickup area.</Text> : <View style={styles.sources}>
           <Pressable accessibilityRole="link" hitSlop={4} onPress={() => openLink('https://www.openstreetmap.org/copyright')}><Text style={styles.link}>© OpenStreetMap contributors</Text></Pressable>
           <Pressable accessibilityRole="link" hitSlop={4} onPress={() => openLink('https://www.geonames.org/')}><Text style={styles.link}>City data: GeoNames</Text></Pressable>
-        </View>
+        </View>}
         <ResponsiveGrid columns={actionColumns} gap={8}>
           <AppButton icon="navigate-outline" onPress={() => openLink(directionsUrl(city))}>Directions</AppButton>
           <AppButton variant="soft" icon="3d-car" onPress={() => onChoosePickup(city.name)}>Set pickup</AppButton>
@@ -112,6 +129,7 @@ const styles = StyleSheet.create({
   mapFrame: { overflow: 'hidden', borderWidth: 1, borderColor: colors.blueBorder, borderRadius: 15, backgroundColor: colors.bluePale },
   fallback: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12 },
   sources: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginVertical: 8 },
+  approximate: { color: colors.muted, fontSize: 12, marginVertical: 8 },
   link: { color: colors.blueDark, fontSize: 12, textDecorationLine: 'underline' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
 });
