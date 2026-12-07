@@ -198,7 +198,18 @@ if (!fs.existsSync(indexPath)) {
   process.exit(1);
 }
 
-const html = fs.readFileSync(indexPath, 'utf8');
+const tagManager = `<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NPPJW6D9"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag('js', new Date());
+    </script>`;
+const html = replaceTag(
+  fs.readFileSync(indexPath, 'utf8'),
+  /<meta charset="UTF-8"\s*\/?>/i,
+  (charset) => `${charset}\n    ${tagManager}`,
+  '',
+);
 
 // Unknown deep links (e.g. /trips/<id>) are served 404.html with default tags.
 fs.writeFileSync(path.join(outDir, '404.html'), html);
