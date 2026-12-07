@@ -8,6 +8,7 @@ import AdminWithdrawals from '../components/admin/AdminWithdrawals.jsx';
 import AdminLedger from '../components/admin/AdminLedger.jsx';
 import AdminUserDrawer from '../components/admin/AdminUserDrawer.jsx';
 import AdminAiChats from '../components/admin/AdminAiChats.jsx';
+import AdminBlog from '../components/admin/AdminBlog.jsx';
 import AdminAudit from '../components/admin/AdminAudit.jsx';
 import AdminSecurity from '../components/admin/AdminSecurity.jsx';
 import AdminReports from '../components/admin/AdminReports.jsx';
@@ -39,6 +40,7 @@ const TABS = [
     { id: 'Offers', label: 'Offers & credits' },
     { id: 'Broadcast', label: 'Broadcast' },
     { id: 'AI chats', label: 'AI chats' },
+    { id: 'Blog', label: 'Blog moderation' },
     { id: 'Audit', label: 'Audit & security' },
 ];
 const TAB_IDS = new Set(TABS.map((t) => t.id));
@@ -472,6 +474,8 @@ export default function AdminPage() {
                 {tab === 'Overview' && <AdminOverview onNavigate={navigateTo} />}
 
                 {tab === 'AI chats' && <AdminAiChats />}
+
+                {tab === 'Blog' && <AdminBlog />}
 
                 {tab === 'Reports' && (
                     <div className="admin-panel">

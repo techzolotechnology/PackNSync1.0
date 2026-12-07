@@ -77,6 +77,66 @@
     background: var(--clr-bg-700);
 }
 
+
+.blog-wide.guide-article,
+.blog-wide.container {
+    max-width: none;
+}
+
+.blog-wide.container {
+    padding-inline: clamp(1rem, 2.5vw, 3rem);
+}
+
+.blog-wide .blog-cover {
+    max-height: clamp(15rem, 48vw, 35rem);
+}
+
+.blog-submission,
+.blog-community {
+    margin-block: var(--space-6);
+}
+
+.blog-submission {
+    padding: var(--space-4) var(--space-5);
+}
+
+.blog-submission summary {
+    cursor: pointer;
+    color: var(--clr-primary-500);
+    font-weight: 700;
+}
+
+.blog-submission[open] summary,
+.blog-community h2 {
+    margin-bottom: var(--space-3);
+}
+
+.blog-submission form {
+    display: grid;
+    gap: var(--space-2);
+    max-width: 48rem;
+    margin-top: var(--space-4);
+}
+
+.blog-submission textarea {
+    resize: vertical;
+}
+
+.blog-submission .btn {
+    justify-self: start;
+    margin-top: var(--space-2);
+}
+
+.blog-submission-history {
+    margin-top: var(--space-4);
+    overflow-wrap: anywhere;
+}
+
+.blog-plain-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 @media (max-width: 600px) {
     .blog-feature {
         grid-template-columns: minmax(0, 1fr);
