@@ -75,7 +75,7 @@ function staticBody(route) {
   }
 
   if (route === 'blog') {
-    return `<main class="dst-page page-atmosphere"><div class="container">
+    return `<main class="dst-page page-atmosphere"><div class="container blog-wide">
       <header class="dst-header"><h1>${escapeHtml(BLOG_INDEX.heading)}</h1><p class="dst-lead">${escapeHtml(BLOG_INDEX.description)}</p></header>
       <a class="guide-list-item blog-feature" href="${escapeAttr(SOLO_TRAVEL_POST.path)}">
         <img src="${escapeAttr(SOLO_TRAVEL_POST.image)}" alt="" />
@@ -86,7 +86,7 @@ function staticBody(route) {
 
   if (route === SOLO_TRAVEL_POST.path.slice(1, -1)) {
     const post = SOLO_TRAVEL_POST;
-    return `<main class="dst-page page-atmosphere"><article class="container guide-article">
+    return `<main class="dst-page page-atmosphere"><article class="container guide-article blog-wide">
       <nav class="dst-crumbs" aria-label="Breadcrumb"><a href="/blog/">Blog</a> / Solo travel</nav>
       <header><h1>${escapeHtml(post.heading)}</h1></header>
       <img class="blog-cover" src="${escapeAttr(post.image)}" alt="" />

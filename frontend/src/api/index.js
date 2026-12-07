@@ -356,6 +356,15 @@ export const adminApi = {
     endOffer: (id) => api.post(`/admin/offers/${id}/end`),
 };
 
+export const blogApi = {
+    posts: (page) => api.get('/blog/posts', { params: { page } }),
+    post: (id) => api.get('/blog/posts/' + encodeURIComponent(id)),
+    submissions: () => api.get('/blog/submissions'),
+    submit: (draft) => api.post('/blog/submissions', draft),
+    reviewQueue: (status, page) => api.get('/admin/blog/posts', { params: { status, page } }),
+    review: (id, action) => api.patch('/admin/blog/posts/' + encodeURIComponent(id), { action }),
+};
+
 export const pricingApi = {
     getPremiumBanner: () => api.get('/pricing/premium-banner'),
 };

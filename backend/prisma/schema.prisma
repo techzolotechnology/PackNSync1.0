@@ -81,6 +81,7 @@ model User {
   email             String?   @unique
   phoneNumber       String?   @unique
   name              String
+  travelBlogPosts   TravelBlogPost[]
   /// SHA-256 hash of the current OTP (never the plain code)
   otpCode           String?
   otpExpiresAt      DateTime?
@@ -1070,4 +1071,26 @@ model PremiumSubscriptionEvent {
 
   @@index([subscriptionId])
   @@map("premium_subscription_events")
+}
+
+enum BlogPostStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+}
+
+model TravelBlogPost {
+  id          String         @id @default(uuid())
+  authorId    String
+  author      User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title       String
+  body        String
+  status      BlogPostStatus @default(PENDING)
+  screened    Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  publishedAt DateTime?
+
+  @@index([status, publishedAt, id])
+  @@index([status, createdAt, id])
+  @@index([authorId, createdAt, id])
 }

@@ -33,6 +33,7 @@ import { aviationRouter } from './routes/aviation.routes.js';
 import { pricingRouter } from './routes/pricing.routes.js';
 import { premiumSubscriptionRouter } from './routes/premiumSubscription.routes.js';
 import { websiteGrowthRouter } from './routes/websiteGrowth.routes.js';
+import { blogRouter } from './routes/blog.routes.js';
 import { prisma } from './utils/prisma.js';
 import { prepareWebsiteGrowth } from './utils/prepareWebsiteGrowth.js';
 import { prepareExploreAiChat } from './utils/prepareExploreAiChat.js';
@@ -140,6 +141,8 @@ const limiter = rateLimit({
   legacyHeaders: false,
 });
 app.use('/api', limiter);
+app.use(cookieParser());
+app.use('/api/blog', blogRouter);
 
 // Body parsing
 // Stripe signs the exact raw bytes, so its webhook must skip JSON parsing.
@@ -147,7 +150,6 @@ app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
 app.use('/api/premium-subscriptions/webhook/cashfree', express.raw({ type: 'application/json' }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use(cookieParser());
 
 // RC documents are identity documents: never serve them publicly.
 // Admins fetch them through GET /api/admin/rc-files/:filename.
