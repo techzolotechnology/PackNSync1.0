@@ -186,6 +186,7 @@ export default function Navbar() {
     };
 
     const isActive = (path) => location.pathname === path;
+    const isBlogActive = /^\/blog(?:\/|$)/.test(location.pathname);
     const isMyTrips = location.pathname === '/trips' && new URLSearchParams(location.search).get('tab') === 'mine';
     const hostActive = isActive('/trips/create') || isActive('/host') || isMyTrips;
 
@@ -262,6 +263,9 @@ export default function Navbar() {
                         </Link>
                         <Link to="/explore" className={`nav-link ${isActive('/explore') ? 'active' : ''}`}>
                             Explore
+                        </Link>
+                        <Link to="/blog/" className={`nav-link ${isBlogActive ? 'active' : ''}`} aria-current={isBlogActive && /^\/blog\/?$/.test(location.pathname) ? 'page' : undefined}>
+                            Blog
                         </Link>
                         {user && (
                             <Link to="/bookings" className={`nav-link ${isActive('/bookings') ? 'active' : ''}`}>
@@ -434,6 +438,7 @@ export default function Navbar() {
                             </Link>
                             <Link to="/rentals" onClick={() => setMenuOpen(false)} className="mobile-link">Cars & Bikes</Link>
                             <Link to="/explore" onClick={() => setMenuOpen(false)} className="mobile-link">Explore</Link>
+                            <Link to="/blog/" onClick={() => setMenuOpen(false)} className="mobile-link">Blog</Link>
                             {user && <Link to="/bookings" onClick={() => setMenuOpen(false)} className="mobile-link">My Bookings</Link>}
                             {showWallet && (
                                 <Link to="/wallet" onClick={() => setMenuOpen(false)} className="mobile-link mobile-wallet-link">

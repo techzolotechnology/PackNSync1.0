@@ -4,17 +4,23 @@ import {
     DEFAULT_SEO,
     NOINDEX_ROUTES,
     ROUTE_SEO,
+    canonicalUrl,
     citySeo,
     findRentalCity,
 } from '../seo/seoConfig.js';
 import { destinationSeo, findDestination } from '../seo/destinations.js';
 import { findGuide, guideSeo } from '../seo/guides.js';
+import { SOLO_TRAVEL_POST, soloTravelJsonLd } from '../seo/blog.js';
 
 const PRIVATE_PREFIXES = ['profile/', 'trips/create', 'reports/'];
 
 function seoForPath(pathname) {
     const key = pathname.replace(/^\/+|\/+$/g, '');
 
+    if (`/${key}/` === SOLO_TRAVEL_POST.path) {
+        const url = canonicalUrl(key);
+        return { ...SOLO_TRAVEL_POST, image: new URL(SOLO_TRAVEL_POST.image, url).href, jsonLd: soloTravelJsonLd(url) };
+    }
     if (ROUTE_SEO[key]) return ROUTE_SEO[key];
 
     const cityMatch = key.match(/^rentals\/([^/]+)$/);

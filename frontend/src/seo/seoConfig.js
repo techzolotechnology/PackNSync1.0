@@ -7,6 +7,7 @@
 
 import { DESTINATIONS, DESTINATIONS_INDEX_SEO } from './destinations.js';
 import { GUIDES, GUIDES_INDEX_SEO } from './guides.js';
+import { BLOG_INDEX, SOLO_TRAVEL_POST } from './blog.js';
 
 export const SITE_URL = 'https://pickandsync.com';
 export const SITE_NAME = 'PickAndSync';
@@ -43,6 +44,8 @@ export const ROUTE_SEO = {
     },
     destinations: DESTINATIONS_INDEX_SEO,
     guides: GUIDES_INDEX_SEO,
+    blog: BLOG_INDEX,
+    [SOLO_TRAVEL_POST.path.slice(1, -1)]: SOLO_TRAVEL_POST,
     'tools/trip-cost-splitter': {
         title: 'Trip Expense Splitter for Groups | PickAndSync',
         description: 'Split travel expenses with friends using a trip split calculator. Add people and shared costs, see who owes whom, and share the settlement on WhatsApp—no account needed.',
