@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { PrismaClient } from '@prisma/client';
-import { markMigrationApplied } from './prismaMigration.js';
+import { markMigrationApplied, sessionPoolerUrl } from './prismaMigration.js';
 
 const migration = '20261119160000_host_refresh_token';
 const sqlPath = new URL(`../../prisma/migrations/${migration}/migration.sql`, import.meta.url);
@@ -32,15 +32,6 @@ export async function completeFailedHostRefreshSchema(prisma) {
         }
         return true;
     }, { timeout: 10_000 });
-}
-
-function sessionPoolerUrl(databaseUrl) {
-    const url = new URL(databaseUrl);
-    if (url.hostname.endsWith('.pooler.supabase.com')) {
-        if (url.port === '6543') url.port = '5432';
-        url.searchParams.delete('pgbouncer');
-    }
-    return url.href;
 }
 
 export async function reconcileHostRefreshMigration(
