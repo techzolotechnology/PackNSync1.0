@@ -37,6 +37,7 @@ import { blogRouter } from './routes/blog.routes.js';
 import { prisma } from './utils/prisma.js';
 import { prepareWebsiteGrowth } from './utils/prepareWebsiteGrowth.js';
 import { prepareExploreAiChat } from './utils/prepareExploreAiChat.js';
+import { prepareTravelBlog } from './utils/prepareTravelBlog.js';
 import { reconcileHostRefreshMigration } from './utils/reconcileHostRefreshMigration.js';
 import { releaseDueEarnings } from './utils/hostEarnings.js';
 import { expireDuePromoGrants, remindExpiringPromoGrants } from './utils/promoGrants.js';
@@ -283,6 +284,9 @@ if (process.env.NODE_ENV === 'production') {
     });
   prepareExploreAiChat(prisma).catch((error) => {
     console.error('[Explore AI] Could not prepare chat storage:', error.code || error.name);
+  });
+  prepareTravelBlog(prisma).catch((error) => {
+    console.error('[migrate] Could not prepare the travel blog:', error.code || error.name);
   });
   prepareWebsiteGrowth(prisma).catch((error) => {
     console.error('[website growth] Could not prepare storage:', error.code || error.name);
