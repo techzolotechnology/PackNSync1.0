@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { computeSplit, decodeState, encodeState, splitEvenly } from './splitCalculator.js';
+import { computeQuickSplit, parseSplitAmount } from '../../../shared/splitCalculator.mjs';
 
 const people = [
     { id: 'a', name: 'Asha' },
@@ -11,6 +12,16 @@ describe('trip cost splitter', () => {
     it('splits uneven amounts without losing a paisa', () => {
         expect(splitEvenly(1000, 3)).toEqual([334, 333, 333]);
         expect(splitEvenly(1000, 3).reduce((s, n) => s + n, 0)).toBe(1000);
+    });
+
+    it('calculates the exact guest split and rejects invalid amounts and group sizes', () => {
+        expect(computeQuickSplit('10.00', '3')).toEqual({ total: 1000, count: 3, share: 333, extra: 1 });
+        expect(computeQuickSplit('0.02', '2')).toEqual({ total: 2, count: 2, share: 1, extra: 0 });
+        for (const [amount, people] of [['0.01', '2'], ['5.001', '2'], ['10', '1'], ['10', '31'], ['10', '3.5']]) {
+            expect(computeQuickSplit(amount, people)).toBeNull();
+        }
+        expect(parseSplitAmount('.52')).toBe(52);
+        expect(parseSplitAmount('10000000.01')).toBeNull();
     });
 
     it('computes balances and the fewest settle-up transfers', () => {

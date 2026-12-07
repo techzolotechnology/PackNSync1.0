@@ -218,6 +218,8 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
         layout={layout}
       />
 
+      <AppButton variant="ghost" icon="git-compare-outline" onPress={() => setTab('Split')}>Split expenses as a guest</AppButton>
+
       <SegmentedControl options={MODES} value={mode} onChange={changeMode} />
 
       {mode === 'create' ? (

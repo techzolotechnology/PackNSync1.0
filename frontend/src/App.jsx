@@ -29,6 +29,7 @@ const loadWallet = () => import('./pages/WalletPage.jsx');
 const loadDestinations = () => import('./pages/DestinationsPage.jsx');
 const loadDestination = () => import('./pages/DestinationPage.jsx');
 const loadGuides = () => import('./pages/GuidesPage.jsx');
+const loadBlog = () => import('./pages/BlogPage.jsx');
 const loadGuide = () => import('./pages/GuidePage.jsx');
 const loadCostSplitter = () => import('./pages/CostSplitterPage.jsx');
 const loadCompare = () => import('./pages/ComparePage.jsx');
@@ -48,6 +49,7 @@ const RefundPolicy = lazy(() => import('./pages/RefundPolicy.jsx'));
 const DestinationsPage = lazy(loadDestinations);
 const DestinationPage = lazy(loadDestination);
 const GuidesPage = lazy(loadGuides);
+const BlogPage = lazy(loadBlog);
 const GuidePage = lazy(loadGuide);
 const CostSplitterPage = lazy(loadCostSplitter);
 const ComparePage = lazy(loadCompare);
@@ -245,6 +247,7 @@ export default function App() {
                     <Route path="/rides" element={<Navigate to={user?.role === 'ADMIN' ? '/admin' : '/trips'} replace />} />
                     <Route path="/rentals" element={<BlockAdminFromApp><RentalsPage /></BlockAdminFromApp>} />
                     <Route path="/rentals/:city" element={<BlockAdminFromApp><RentalsCityRoute /></BlockAdminFromApp>} />
+                    <Route path="/blog/:slug?" element={<BlockAdminFromApp><BlogPage /></BlockAdminFromApp>} />
                     <Route path="/guides" element={<BlockAdminFromApp><GuidesPage /></BlockAdminFromApp>} />
                     <Route path="/guides/:slug" element={<BlockAdminFromApp><GuidePage /></BlockAdminFromApp>} />
                     <Route path="/tools/trip-cost-splitter" element={<CostSplitterPage />} />

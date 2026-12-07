@@ -9,6 +9,8 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { fileURLToPath } from 'url';
 import {
   DEFAULT_SEO,
@@ -23,6 +25,8 @@ import {
 import { DESTINATIONS, destinationSeo } from '../frontend/src/seo/destinations.js';
 import { GUIDES, guideSeo } from '../frontend/src/seo/guides.js';
 import { customerPlayStoreUrl } from '../frontend/src/config/customerApp.js';
+import BlogArticleBody from '../frontend/src/components/BlogArticleBody.js';
+import { BLOG_INDEX, SOLO_TRAVEL_POST, soloTravelJsonLd } from '../frontend/src/seo/blog.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -65,8 +69,29 @@ function staticBody(route) {
       <section><h2>Find cars, bikes and scooters for your trip</h2>
         <p>Browse local vehicle listings and check dates before requesting a booking. See <a href="/rentals/bangalore/">Bangalore rentals</a>, <a href="/rentals/haryana/">Haryana rentals</a>, or <a href="/rentals/">all rental locations</a>.</p>
       </section>
+      <p>Read the <a href="/blog/">PickAndSync Travel Blog</a> for more trip planning and rental advice.</p>
       <p>PickAndSync is operated by TECHZOLO TECHNOLOGIES LLP. Travelers can explore the <a href="${escapeAttr(customerPlayStoreUrl('home'))}">PickAndSync Android app</a>; vehicle owners can learn about <a href="/become-a-host/">hosting a vehicle</a>.</p>
     </main>`;
+  }
+
+  if (route === 'blog') {
+    return `<main class="dst-page page-atmosphere"><div class="container">
+      <header class="dst-header"><h1>${escapeHtml(BLOG_INDEX.heading)}</h1><p class="dst-lead">${escapeHtml(BLOG_INDEX.description)}</p></header>
+      <a class="guide-list-item blog-feature" href="${escapeAttr(SOLO_TRAVEL_POST.path)}">
+        <img src="${escapeAttr(SOLO_TRAVEL_POST.image)}" alt="" />
+        <div class="blog-feature-copy"><h2>${escapeHtml(SOLO_TRAVEL_POST.heading)}</h2><p>${escapeHtml(SOLO_TRAVEL_POST.description)}</p></div>
+      </a>
+    </div></main>`;
+  }
+
+  if (route === SOLO_TRAVEL_POST.path.slice(1, -1)) {
+    const post = SOLO_TRAVEL_POST;
+    return `<main class="dst-page page-atmosphere"><article class="container guide-article">
+      <nav class="dst-crumbs" aria-label="Breadcrumb"><a href="/blog/">Blog</a> / Solo travel</nav>
+      <header><h1>${escapeHtml(post.heading)}</h1></header>
+      <img class="blog-cover" src="${escapeAttr(post.image)}" alt="" />
+      ${renderToStaticMarkup(createElement(BlogArticleBody))}
+    </article></main>`;
   }
 
   const guide = GUIDES.find((item) => `guides/${item.slug}` === route);
@@ -166,8 +191,12 @@ function withSeo(html, route) {
     </header><p><a href="/guides/how-to-split-trip-expenses-with-friends/">How to split trip expenses fairly</a> · <a href="${escapeAttr(customerPlayStoreUrl('splitter'))}">Get the PickAndSync Android app</a></p></main>`;
     out = replaceTag(out, /<div id="root"><\/div>/, `<div id="root">${header}</div>`, route);
   }
+  if (route === SOLO_TRAVEL_POST.path.slice(1, -1)) {
+    const jsonLd = JSON.stringify(soloTravelJsonLd(url)).replace(/</g, '\\u003c');
+    out = replaceTag(out, /<\/head>/, () => `    <script type="application/ld+json" id="seo-jsonld">${jsonLd}</script>\n  </head>`, route);
+  }
   const body = staticBody(route);
-  if (body) out = replaceTag(out, /<div id="root"><\/div>/, `<div id="root">${body}</div>`, route);
+  if (body) out = replaceTag(out, /<div id="root"><\/div>/, () => `<div id="root">${body}</div>`, route);
   const routeDepth = route ? route.split('/').length : 0;
   out = out.replace(/((?:src|href)=")\.\/(assets\/|favicon\.svg)/g, `$1${'../'.repeat(routeDepth)}$2`);
   return out;
@@ -198,7 +227,18 @@ if (!fs.existsSync(indexPath)) {
   process.exit(1);
 }
 
-const html = fs.readFileSync(indexPath, 'utf8');
+const tagManager = `<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NPPJW6D9"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag('js', new Date());
+    </script>`;
+const html = replaceTag(
+  fs.readFileSync(indexPath, 'utf8'),
+  /<meta charset="UTF-8"\s*\/?>/i,
+  (charset) => `${charset}\n    ${tagManager}`,
+  '',
+);
 
 // Unknown deep links (e.g. /trips/<id>) are served 404.html with default tags.
 fs.writeFileSync(path.join(outDir, '404.html'), html);

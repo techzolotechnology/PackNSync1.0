@@ -1,6 +1,9 @@
+import { ProxyAgent } from 'undici';
+
 const API_VERSION = process.env.CASHFREE_VERIFICATION_API_VERSION || '2023-12-18';
 
 const clean = (value) => String(value || '').trim().replace(/^['"]|['"]$/g, '');
+let verificationProxy;
 
 export function cashfreeVerificationConfigured() {
     return Boolean(clean(process.env.CASHFREE_VERIFICATION_CLIENT_ID)
@@ -24,6 +27,18 @@ export function isCashfreeRedirectUrl(value) {
     }
 }
 
+function verificationDispatcher() {
+    const value = clean(process.env.CASHFREE_VERIFICATION_PROXY_URL);
+    if (!value) return undefined;
+    const url = URL.parse(value);
+    if (!url || url.protocol !== 'https:' || !url.username || !url.password
+        || url.pathname !== '/' || url.search || url.hash) {
+        throw new Error('Cashfree Secure ID requires an authenticated HTTPS proxy URL.');
+    }
+    verificationProxy ??= new ProxyAgent(url);
+    return verificationProxy;
+}
+
 async function request(path, { method = 'GET', body } = {}) {
     if (!cashfreeVerificationConfigured()) {
         const error = new Error('Cashfree Secure ID credentials are not configured.');
@@ -33,6 +48,7 @@ async function request(path, { method = 'GET', body } = {}) {
 
     const url = new URL(`${baseUrl()}${path}`);
     const response = await fetch(url, {
+        dispatcher: verificationDispatcher(),
         method,
         redirect: 'error',
         headers: {
@@ -48,6 +64,7 @@ async function request(path, { method = 'GET', body } = {}) {
     if (!response.ok) {
         const error = new Error('Cashfree Secure ID request failed.');
         error.status = response.status;
+        if (payload?.code === 'ip_validation_failed') error.code = payload.code;
         throw error;
     }
     return payload;

@@ -45,7 +45,8 @@ const cashfreeUnavailable = (res, userId, documentType, message) => res.status(5
 });
 
 const handleCashfreeFailure = (res, userId, documentType, error) => {
-    console.error('[Cashfree Secure ID] request failed', documentType, error.status || error.name);
+    console.error('[Cashfree Secure ID] request failed', documentType, error.status || error.name,
+        error.code === 'ip_validation_failed' ? error.code : '');
     if (!cashfreeVerificationConfigured()) {
         throw new AppError('Cashfree Secure ID is not configured. Contact PickAndSync support.', 503);
     }

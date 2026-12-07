@@ -32,6 +32,7 @@ describe('Cashfree Secure ID client', () => {
         const [url, options] = fetchMock.mock.calls[0];
         expect(String(url)).toBe('https://sandbox.cashfree.com/verification/digilocker');
         expect(options.method).toBe('POST');
+        expect(options.dispatcher).toBeUndefined();
         expect(options.headers).toMatchObject({ 'x-client-id': 'client', 'x-client-secret': 'secret' });
         expect(options.body).toBe(JSON.stringify({ verification_id: 'verify-123', document_requested: ['AADHAAR'], redirect_url: 'https://pickandsync.com/verify' }));
     });
@@ -45,6 +46,31 @@ describe('Cashfree Secure ID client', () => {
         await fetchCashfreeDigiLockerStatus('ref with space');
 
         expect(String(fetchMock.mock.calls[0][0])).toBe('https://sandbox.cashfree.com/verification/digilocker?verification_id=ref+with+space');
+    });
+
+    it('routes only Secure ID requests through the configured HTTPS tunnel', async () => {
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_ID', 'client');
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_SECRET', 'secret');
+        vi.stubEnv('CASHFREE_VERIFICATION_PROXY_URL', 'https://user:password@proxy.example.test:8443');
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: 'PENDING' }) });
+        vi.stubGlobal('fetch', fetchMock);
+
+        await fetchCashfreeDigiLockerStatus('proxy-check');
+        const [url, options] = fetchMock.mock.calls[0];
+        expect(url.hostname).toBe('sandbox.cashfree.com');
+        expect(options.dispatcher.dispatch).toBeTypeOf('function');
+        expect(options.headers).not.toHaveProperty('proxy-authorization');
+    });
+
+    it('fails without making a direct request if the configured proxy is insecure', async () => {
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_ID', 'client');
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_SECRET', 'secret');
+        vi.stubEnv('CASHFREE_VERIFICATION_PROXY_URL', 'http://user:password@proxy.example.test');
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+
+        await expect(fetchCashfreeDigiLockerStatus('proxy-check')).rejects.toThrow('authenticated HTTPS proxy');
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it('sends driving licence number and date only to the provider', async () => {
@@ -124,6 +150,20 @@ describe('Cashfree Secure ID client', () => {
         });
         expect(fetchMock.mock.calls[0][0].origin).toBe('https://api.cashfree.com');
         expect(fetchMock.mock.calls[0][1].redirect).toBe('error');
+    });
+
+    it('keeps the known IP rejection code without exposing the provider response', async () => {
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_ID', 'client');
+        vi.stubEnv('CASHFREE_VERIFICATION_CLIENT_SECRET', 'secret');
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+            ok: false,
+            status: 403,
+            json: async () => ({ code: 'ip_validation_failed', message: 'Provider response details' }),
+        }));
+
+        await expect(fetchCashfreeDigiLockerStatus('demo-ip-check')).rejects.toMatchObject({
+            status: 403, code: 'ip_validation_failed', message: 'Cashfree Secure ID request failed.',
+        });
     });
 
     it('only accepts HTTPS provider links hosted by Cashfree', () => {
