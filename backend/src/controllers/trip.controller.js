@@ -8,6 +8,7 @@ import { fetchCoverSuggestions } from '../utils/coverSuggestions.js';
 import { canViewTrip } from '../utils/tripAccess.js';
 import { frontendBase, generateCode } from '../utils/referrals.js';
 import { isValidTripInvite, shareTripUrl } from '../utils/tripInvites.js';
+import { assertNoPendingTripSettlements, lockTripExpenseLedger } from '../utils/tripExpenses.js';
 
 async function withVerificationFlags(trip) {
     const userIds = [
@@ -430,7 +431,11 @@ export const deleteTrip = async (req, res) => {
         throw new AppError('Only the organizer can delete this trip.', 403);
     }
 
-    await prisma.trip.delete({ where: { id: req.params.id } });
+    await prisma.$transaction(async (db) => {
+        await lockTripExpenseLedger(db, trip.id);
+        await assertNoPendingTripSettlements(db, trip.id);
+        await db.trip.delete({ where: { id: trip.id } });
+    });
     res.json({ success: true, message: 'Trip deleted.' });
 };
 
@@ -555,9 +560,13 @@ export const leaveTrip = async (req, res) => {
         throw new AppError('You are not an active member of this trip.', 400);
     }
 
-    const member = await prisma.tripMember.update({
-        where: { tripId_userId: { tripId: trip.id, userId: req.user.id } },
-        data: { status: 'LEFT' },
+    const member = await prisma.$transaction(async (db) => {
+        await lockTripExpenseLedger(db, trip.id);
+        await assertNoPendingTripSettlements(db, trip.id, req.user.id);
+        return db.tripMember.update({
+            where: { tripId_userId: { tripId: trip.id, userId: req.user.id } },
+            data: { status: 'LEFT' },
+        });
     });
 
     await notifyUser({
@@ -598,9 +607,13 @@ export const updateMemberStatus = async (req, res) => {
         throw new AppError('Only pending or approved members can be removed.', 400);
     }
 
-    const member = await prisma.tripMember.update({
-        where: { tripId_userId: { tripId, userId } },
-        data: { status },
+    const member = await prisma.$transaction(async (db) => {
+        await lockTripExpenseLedger(db, tripId);
+        if (status !== 'APPROVED') await assertNoPendingTripSettlements(db, tripId, userId);
+        return db.tripMember.update({
+            where: { tripId_userId: { tripId, userId } },
+            data: { status },
+        });
     });
 
     // Free a seat if trip was full

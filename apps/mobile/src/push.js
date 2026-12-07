@@ -79,13 +79,14 @@ const TAB_FOR_TYPE = {
  * Returns an unsubscribe function. `onOpen(tab)` is called with the target tab.
  */
 export function addNotificationResponseListener(onOpen) {
+  if (Platform.OS === 'web') return () => {};
   const handle = (response) => {
     const type = response?.notification?.request?.content?.data?.type;
     const tab = TAB_FOR_TYPE[type];
     if (tab) onOpen(tab);
   };
   // A tap that cold-started the app.
-  Notifications.getLastNotificationResponseAsync().then((response) => { if (response) handle(response); });
+  Notifications.getLastNotificationResponseAsync().then((response) => { if (response) handle(response); }).catch(() => {});
   const sub = Notifications.addNotificationResponseReceivedListener(handle);
   return () => sub.remove();
 }

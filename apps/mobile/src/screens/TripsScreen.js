@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Linking, Share, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, Linking, Share, StyleSheet, Text, View } from 'react-native';
 
 import { api, rupees } from '../api';
 import { WEBSITE_URL } from '../backendConfig';
@@ -7,6 +7,7 @@ import { colors } from '../theme';
 import { AppButton, DateStepper, EmptyState, Field, Icon, Notice, PageIntro, Pill, ResponsiveGrid, SectionHeader, SegmentedControl, SkeletonList, Surface, ToggleRow } from '../components/ui';
 import { isValidDateRange, shortDate, today, tomorrow } from '../utils/dates';
 import { errorFeedback, successFeedback } from '../utils/haptics';
+import TripExpensesScreen from './TripExpensesScreen';
 
 const defaultForm = {
   title: '',
@@ -22,6 +23,7 @@ const defaultForm = {
 
 const MODES = [
   { key: 'discover', label: 'Discover', icon: 'compass-outline' },
+  { key: 'mine', label: 'My trips', icon: 'briefcase-outline' },
   { key: 'create', label: 'Create trip', icon: 'add-circle-outline' },
 ];
 
@@ -44,6 +46,11 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
   const [creating, setCreating] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [needsVerification, setNeedsVerification] = useState(false);
+  const [myTrips, setMyTrips] = useState([]);
+  const [myTripsPage, setMyTripsPage] = useState(1);
+  const [myTripsMore, setMyTripsMore] = useState(false);
+  const [loadingMine, setLoadingMine] = useState(false);
+  const [expenseTrip, setExpenseTrip] = useState(null);
 
   const say = (text, nextTone = 'gold') => { setMessage(text); setTone(nextTone); };
 
@@ -59,7 +66,43 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
   }, []);
 
   useEffect(() => { loadTrips(); }, [loadTrips]);
-  useEffect(() => registerRefresh?.(loadTrips), [registerRefresh, loadTrips]);
+  const loadMyTrips = useCallback(async (page = 1) => {
+    setLoadingMine(true);
+    try {
+      const response = await api.get('/trips/mine', { page, limit: 12 });
+      const items = response.data || [];
+      setMyTrips((current) => page === 1 ? items : [...current, ...items.filter((trip) => !current.some(({ id }) => id === trip.id))]);
+      setMyTripsPage(page);
+      setMyTripsMore(page < (response.pagination?.pages || 1));
+    } catch (error) {
+      say(error.message, 'error');
+    } finally {
+      setLoadingMine(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (mode === 'mine' && user) loadMyTrips();
+  }, [mode, user, loadMyTrips]);
+  useEffect(() => {
+    if (!expenseTrip && mode !== 'create') {
+      return registerRefresh?.(mode === 'mine' && user ? loadMyTrips : loadTrips);
+    }
+  }, [registerRefresh, loadMyTrips, loadTrips, mode, user, expenseTrip]);
+  const closeExpenses = useCallback(() => {
+    setExpenseTrip(null);
+    setTab('Trips');
+  }, [setTab]);
+  useEffect(() => {
+    if (!expenseTrip) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { closeExpenses(); return true; });
+    return () => back.remove();
+  }, [expenseTrip, closeExpenses]);
+
+  const changeMode = (next) => {
+    say('');
+    setMode(next);
+    setTab('Trips');
+  };
 
   const updateForm = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const changeStart = (next) => setForm((current) => ({
@@ -148,11 +191,11 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
         coverImageUrl: null,
       });
       setForm(defaultForm);
-      setMode('discover');
+      setMode('mine');
       setTrips((current) => [response.data, ...current].filter(Boolean));
       await loadTrips();
       successFeedback();
-      say('Trip created. Tap Invite friends on it to share a private join link.', 'success');
+      say('Trip created. You can invite friends or open Trip expenses below.', 'success');
     } catch (error) {
       errorFeedback();
       say(error.message, 'error');
@@ -160,6 +203,10 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
       setCreating(false);
     }
   };
+
+  if (expenseTrip && user) return (
+    <TripExpensesScreen key={`${user.id}/${expenseTrip.id}`} trip={expenseTrip} user={user} layout={layout} onBack={closeExpenses} registerRefresh={registerRefresh} />
+  );
 
   return (
     <View>
@@ -173,7 +220,7 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
 
       <AppButton variant="ghost" icon="git-compare-outline" onPress={() => setTab('Split')}>Split expenses as a guest</AppButton>
 
-      <SegmentedControl options={MODES} value={mode} onChange={setMode} />
+      <SegmentedControl options={MODES} value={mode} onChange={changeMode} />
 
       {mode === 'create' ? (
         <Surface style={styles.createPanel}>
@@ -198,6 +245,35 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
           <AppButton icon="rocket-outline" onPress={createTrip} loading={creating}>{creating ? 'Creating…' : 'Create Trip'}</AppButton>
           <Notice tone={tone}>{message}</Notice>
         </Surface>
+      ) : mode === 'mine' ? (
+        <>
+          <SectionHeader title="My trips" subtitle="Open a trip to split costs and settle balances." />
+          <Notice tone={tone}>{message}</Notice>
+          {!user ? (
+            <AppButton icon="log-in-outline" onPress={() => setTab('Account')}>Sign in to see your trips</AppButton>
+          ) : loadingMine && !myTrips.length ? (
+            <Surface><SkeletonList rows={3} /></Surface>
+          ) : myTrips.length ? (
+            <>
+              <ResponsiveGrid columns={layout.cardColumns} gap={14} style={styles.listGap}>
+                {myTrips.map((trip) => (
+                  <Surface key={trip.id}>
+                    <Text style={styles.tripTitle}>{trip.title}</Text>
+                    <Text style={styles.destinationText}>{trip.destination}</Text>
+                    <Meta icon="calendar-outline">{shortDate(trip.startDate)}</Meta>
+                    <View style={styles.tripActions}>
+                      <AppButton icon="receipt-outline" onPress={() => { setExpenseTrip(trip); setTab('Trips'); }}>Trip expenses</AppButton>
+                      {isMine(trip) && <AppButton variant="ghost" icon="share-social-outline" loading={busyId === trip.id} onPress={() => shareTrip(trip)}>Invite friends</AppButton>}
+                    </View>
+                  </Surface>
+                ))}
+              </ResponsiveGrid>
+              {myTripsMore && <AppButton variant="ghost" disabled={loadingMine} onPress={() => loadMyTrips(myTripsPage + 1)}>Show more trips</AppButton>}
+            </>
+          ) : (
+            <Surface><EmptyState icon="people-outline" title="No trips yet" text="Create a trip or join one to start tracking shared costs." actionLabel="Discover trips" onAction={() => changeMode('discover')} /></Surface>
+          )}
+        </>
       ) : (
         <>
           <SectionHeader title="Open trips" subtitle="Public trips looking for travellers." actionLabel="New trip" actionIcon="add" onAction={() => setMode('create')} />

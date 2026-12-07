@@ -40,10 +40,20 @@ enum MemberStatus {
 enum ExpenseCategory {
   ACCOMMODATION
   TRANSPORT
+  RIDE
+  RENTAL
+  FUEL
   FOOD
   ACTIVITY
   SHOPPING
   OTHER
+}
+
+enum TripSettlementStatus {
+  OPEN
+  SUBMITTED
+  CONFIRMED
+  CANCELLED
 }
 
 enum NotificationType {
@@ -117,6 +127,9 @@ model User {
   messages         Message[]
   expensesPaid     Expense[]      @relation("Payer")
   expenseShares    ExpenseShare[]
+  tripUpiAddresses TripUpiAddress[]
+  tripSettlementsSent TripSettlement[] @relation("TripSettlementSender")
+  tripSettlementsReceived TripSettlement[] @relation("TripSettlementRecipient")
   pollVotes        PollVote[]
   notifications    Notification[]
   pushTokens       PushToken[]
@@ -176,6 +189,8 @@ model Trip {
   members          TripMember[]
   itineraryItems   ItineraryItem[]
   expenses         Expense[]
+  expenseSettlements TripSettlement[]
+  upiAddresses     TripUpiAddress[]
   messages         Message[]
   polls            Poll[]
   announcements    Announcement[]
@@ -351,16 +366,19 @@ model Expense {
   payerId     String
   title       String
   amount      Float
-  currency    String          @default("USD")
+  currency    String          @default("INR")
   category    ExpenseCategory @default(OTHER)
   date        DateTime        @default(now())
   receiptUrl  String?
+  requestId   String?
   createdAt   DateTime        @default(now())
 
   trip   Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
   payer  User           @relation("Payer", fields: [payerId], references: [id])
   shares ExpenseShare[]
 
+  @@index([tripId, date])
+  @@unique([tripId, payerId, requestId])
   @@map("expenses")
 }
 
@@ -376,6 +394,36 @@ model ExpenseShare {
 
   @@unique([expenseId, userId])
   @@map("expense_shares")
+}
+
+model TripUpiAddress {
+  tripId String
+  userId String
+  upiId  String
+  trip   Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([tripId, userId])
+  @@map("trip_upi_addresses")
+}
+
+model TripSettlement {
+  id              String               @id @default(uuid())
+  tripId          String
+  senderId        String
+  recipientId     String
+  amountMinor     Int
+  upiId           String
+  reference       String?              @unique
+  status          TripSettlementStatus @default(OPEN)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  trip            Trip                 @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  sender          User                 @relation("TripSettlementSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient       User                 @relation("TripSettlementRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, status])
+  @@map("trip_settlements")
 }
 
 model Message {
