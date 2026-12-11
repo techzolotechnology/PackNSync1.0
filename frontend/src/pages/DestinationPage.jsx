@@ -37,7 +37,7 @@ export default function DestinationPage() {
         if (!destination) return undefined;
         let cancelled = false;
         setLoadingTrips(true);
-        tripsApi.getAll({ search: destination.searchTerm, limit: 6 })
+        tripsApi.getAll({ search: destination.searchTerm, schedule: 'upcoming', limit: 6 })
             .then((res) => { if (!cancelled) setTrips(res.data?.data || []); })
             .catch(() => { if (!cancelled) setTrips([]); })
             .finally(() => { if (!cancelled) setLoadingTrips(false); });

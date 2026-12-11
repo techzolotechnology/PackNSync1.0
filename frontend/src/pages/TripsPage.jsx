@@ -10,7 +10,7 @@ import useSeo from '../hooks/useSeo.js';
 import { ROUTE_SEO } from '../seo/seoConfig.js';
 import './TripsPage.css';
 
-const STATUSES = ['', 'OPEN', 'FULL', 'IN_PROGRESS', 'COMPLETED'];
+const STATUSES = ['OPEN', 'FULL', 'PAST'];
 const STATUS_LABELS = {
     OPEN: 'Open',
     FULL: 'Filling',
@@ -18,6 +18,7 @@ const STATUS_LABELS = {
     COMPLETED: 'Closed',
     DRAFT: 'Draft',
     CANCELLED: 'Cancelled',
+    PAST: 'Past trips',
 };
 
 const COVER_FALLBACKS = TRIP_COVER_FALLBACKS;
@@ -36,11 +37,11 @@ function Avatar({ user, className = '' }) {
     );
 }
 
-function TripCard({ trip, index, isMine, myRole }) {
+function TripCard({ trip, index, isMine, myRole, isPast }) {
     const startDate = trip.startDate ? format(new Date(trip.startDate), 'MMM d') : '';
     const endDate = trip.endDate ? format(new Date(trip.endDate), 'MMM d, yyyy') : '';
-    const statusKey = (trip.status || 'OPEN').toLowerCase();
-    const statusLabel = STATUS_LABELS[trip.status] || trip.status;
+    const statusKey = isPast ? 'completed' : (trip.status || 'OPEN').toLowerCase();
+    const statusLabel = isPast ? 'Past trip' : STATUS_LABELS[trip.status] || trip.status;
     const members = trip.members || [];
     const glow = index % 3 === 0 ? 'glow-teal' : 'glow-orange';
     const role = myRole || (isMine ? 'ORGANIZER' : null);
@@ -96,12 +97,13 @@ export default function TripsPage() {
     const [page, setPage] = useState(1);
     // Returning to this list shows the last results straight away (no skeleton, no jump).
     const [initialCache] = useState(() => readViewCache(
-        viewCacheKey('trips', { tab, search, status, page: 1, user: user?.id || null }),
+        viewCacheKey('trips-by-schedule', { tab, search, status, page: 1, user: user?.id || null }),
     ));
     const [trips, setTrips] = useState(() => initialCache?.trips ?? []);
     const [isLoading, setIsLoading] = useState(() => !initialCache);
     const [pagination, setPagination] = useState(() => initialCache?.pagination ?? null);
     const motionRef = useRef(null);
+    const latestTripSearch = useRef(0);
     useGoFlyMotion(motionRef, [trips, isLoading, tab]);
 
     const setTab = (next) => {
@@ -114,17 +116,19 @@ export default function TripsPage() {
         } else {
             setSearchParams({});
         }
+        setStatus('');
         setPage(1);
     };
 
     const fetchTrips = useCallback(async () => {
+        const request = ++latestTripSearch.current;
         if (tab === 'mine' && !user) {
             setTrips([]);
             setPagination(null);
             setIsLoading(false);
             return;
         }
-        const key = viewCacheKey('trips', { tab, search, status, page, user: user?.id || null });
+        const key = viewCacheKey('trips-by-schedule', { tab, search, status, page, user: user?.id || null });
         const cached = readViewCache(key);
         if (cached) {
             setTrips(cached.trips);
@@ -134,18 +138,25 @@ export default function TripsPage() {
             setIsLoading(true);
         }
         try {
-            const params = { search, status, page, limit: 12 };
+            const params = { search, status: status === 'PAST' ? '' : status, page, limit: 12 };
+            if (tab !== 'mine' && !['COMPLETED', 'IN_PROGRESS'].includes(status)) {
+                params.schedule = status === 'PAST' ? 'past' : 'upcoming';
+            }
             const res = tab === 'mine'
                 ? await tripsApi.getMine(params)
                 : await tripsApi.getAll(params);
+            if (request !== latestTripSearch.current) return;
             setTrips(res.data.data);
             setPagination(res.data.pagination);
             writeViewCache(key, { trips: res.data.data, pagination: res.data.pagination });
         } catch (err) {
             console.error(err);
-            if (!cached) setTrips([]);
+            if (request === latestTripSearch.current && !cached) {
+                setTrips([]);
+                setPagination(null);
+            }
         } finally {
-            setIsLoading(false);
+            if (request === latestTripSearch.current) setIsLoading(false);
         }
     }, [search, status, page, tab, user]);
 
@@ -224,10 +235,10 @@ export default function TripsPage() {
                             <path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                         </svg>
                         <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-                            <option value="">All Statuses</option>
+                            <option value="">{tab === 'mine' ? 'All statuses' : 'All upcoming trips'}</option>
                             {(tab === 'mine'
                                 ? ['OPEN', 'DRAFT', 'FULL', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']
-                                : STATUSES.filter(Boolean)
+                                : STATUSES
                             ).map((s) => (
                                 <option key={s} value={s}>{STATUS_LABELS[s]}</option>
                             ))}
@@ -256,7 +267,10 @@ export default function TripsPage() {
                                 ? 'Join a trip from Discover, or post your own and invite others.'
                                 : 'Try another search or be the first to post.'}
                         </p>
-                        <Link to="/trips/create" className="tt-post-btn">+ Post a Trip</Link>
+                        <div className="tt-empty-actions">
+                            <Link to="/trips/create" className="tt-post-btn">+ Post a Trip</Link>
+                            <Link to="/tools/trip-cost-splitter/" className="btn btn-ghost">Split a trip budget</Link>
+                        </div>
                     </div>
                 ) : (
                     <div className="tt-grid">
@@ -265,6 +279,7 @@ export default function TripsPage() {
                                 key={trip.id}
                                 trip={trip}
                                 index={index}
+                                isPast={tab === 'all' && status === 'PAST'}
                                 isMine={Boolean(user && trip.organizerId === user.id)}
                                 myRole={trip.myRole || (user && trip.organizerId === user.id ? 'ORGANIZER' : null)}
                             />

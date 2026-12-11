@@ -18,6 +18,20 @@ export const TRIP_SPLITTER_HEADER = {
     intro: 'Use this trip expense splitter to add people and shared costs, see who owes whom, and share the result on WhatsApp—no account needed.',
 };
 
+export const TRIP_SPLITTER_EXAMPLE = {
+    heading: 'Try a ₹9,000 weekend trip budget',
+    summary: 'Three friends split a ₹6,000 stay and ₹3,000 fuel bill. Each owes ₹3,000. The friend who paid neither bill sends ₹3,000 to the friend who paid for the stay.',
+    people: [
+        { id: 'example-asha', name: 'Asha' },
+        { id: 'example-bilal', name: 'Bilal' },
+        { id: 'example-chitra', name: 'Chitra' },
+    ],
+    expenses: [
+        { id: 'example-stay', title: 'Stay', amount: 6000, paidBy: 'example-asha', splitAmong: [] },
+        { id: 'example-fuel', title: 'Fuel', amount: 3000, paidBy: 'example-bilal', splitAmong: [] },
+    ],
+};
+
 export const DEFAULT_SEO = {
     title: 'Group Trip Planner & Car Rentals | PickAndSync',
     description:
@@ -28,11 +42,13 @@ export const DEFAULT_SEO = {
 export const ROUTE_SEO = {
     '': DEFAULT_SEO,
     rentals: {
+        updated: '2026-12-11',
         title: 'Self Drive Car Rental & Bike Rental Near You | PickAndSync',
         description:
             'Rent self-drive cars, CNG cars, bikes and scooters by the day from verified local hosts. No driver, transparent per-day pricing, book in minutes.',
     },
     trips: {
+        updated: '2026-12-11',
         title: 'Group Trip Planner for Friends in India | PickAndSync',
         description:
             'Plan a group trip with friends in India. Browse open trips, find travel companions, share an itinerary, chat with your group and split trip costs.',
@@ -47,7 +63,8 @@ export const ROUTE_SEO = {
     blog: BLOG_INDEX,
     [SOLO_TRAVEL_POST.path.slice(1, -1)]: SOLO_TRAVEL_POST,
     'tools/trip-cost-splitter': {
-        title: 'Trip Expense Splitter for Groups | PickAndSync',
+        updated: '2026-12-11',
+        title: 'Free Trip Cost Splitter for Friends | PickAndSync',
         description: 'Split travel expenses with friends using a trip split calculator. Add people and shared costs, see who owes whom, and share the settlement on WhatsApp—no account needed.',
     },
     'split-expenses-app': {
@@ -160,6 +177,7 @@ export const RENTAL_CITIES = [
         slug: 'haryana',
         name: 'Haryana',
         location: 'Haryana',
+        updated: '2026-12-11',
         intro: 'Search for self-drive cars, bikes and scooters across Haryana, including Gurugram and Faridabad. Local host listings and your travel dates determine availability.',
         seoDescription: 'Search cars, bikes and scooters for rent across Haryana, including Gurugram and Faridabad. Browse local host listings and check your dates before requesting a booking.',
     },
@@ -169,6 +187,7 @@ export const findRentalCity = (slug) =>
     RENTAL_CITIES.find((c) => c.slug === String(slug || '').toLowerCase()) || null;
 
 export const citySeo = (city) => ({
+    updated: city.updated,
     title: `Self Drive Car Rental in ${city.name} – Cars & Bikes on Rent | PickAndSync`,
     description: city.seoDescription || `Book self-drive cars, CNG cars and bikes in ${city.name} from verified local hosts. Per-day pricing, no driver, easy booking. ${city.intro}`.slice(0, 300),
 });

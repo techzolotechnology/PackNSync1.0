@@ -1,3 +1,4 @@
+import { rentalLocationFilter } from '../utils/rentalLocationFilter.js';
 import { assertBusinessApproved, publicBusinessSelect } from '../utils/rentalBusiness.js';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
@@ -102,7 +103,9 @@ export const getListings = async (req, res) => {
         ],
     };
     if (country) where.country = String(country).trim().toUpperCase();
-    if (location) where.location = { contains: location, mode: 'insensitive' };
+    if (typeof location === 'string' && location.trim()) {
+        where.AND = [rentalLocationFilter(location.trim())];
+    }
     if (minPrice || maxPrice) {
         where.pricePerDay = {};
         if (minPrice) where.pricePerDay.gte = Number(minPrice);

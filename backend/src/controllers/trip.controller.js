@@ -8,6 +8,7 @@ import { fetchCoverSuggestions } from '../utils/coverSuggestions.js';
 import { canViewTrip } from '../utils/tripAccess.js';
 import { frontendBase, generateCode } from '../utils/referrals.js';
 import { isValidTripInvite, shareTripUrl } from '../utils/tripInvites.js';
+import { tripDiscoveryDates } from '../utils/tripDiscovery.js';
 
 async function withVerificationFlags(trip) {
     const userIds = [
@@ -47,10 +48,11 @@ const tripListInclude = {
 
 // GET /api/trips
 export const getTrips = async (req, res) => {
-    const { destination, status, search, page = 1, limit = 12 } = req.query;
+    const { destination, status, search, schedule, page = 1, limit = 12 } = req.query;
     const skip = (Number(page) - 1) * Number(limit);
 
-    const where = { isPublic: true };
+    const startDate = tripDiscoveryDates(schedule);
+    const where = { isPublic: true, ...(startDate && { startDate }) };
     if (destination) where.destination = { contains: destination, mode: 'insensitive' };
     if (status) where.status = status;
     if (search) {
@@ -64,7 +66,9 @@ export const getTrips = async (req, res) => {
         prisma.trip.findMany({
             where,
             include: tripListInclude,
-            orderBy: { createdAt: 'desc' },
+            orderBy: startDate
+                ? [{ startDate: schedule === 'upcoming' ? 'asc' : 'desc' }, { id: 'asc' }]
+                : { createdAt: 'desc' },
             skip,
             take: Number(limit),
         }),
