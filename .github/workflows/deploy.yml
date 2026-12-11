@@ -59,6 +59,15 @@ jobs:
           printf 'pickandsync.com\n' > frontend/dist/CNAME
           touch frontend/dist/.nojekyll
 
+      - name: Publish IndexNow ownership proof
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: |
+          if [[ -n "$INDEXNOW_KEY" ]]; then
+            [[ "$INDEXNOW_KEY" =~ ^[a-zA-Z0-9-]{8,128}$ ]]
+            printf "%s" "$INDEXNOW_KEY" > "frontend/dist/$INDEXNOW_KEY.txt"
+          fi
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 

@@ -39,3 +39,11 @@ Check the same pages and India filter each week. Keep GA4 sessions, website acti
 **Partner outreach draft.** Hi [name], I noticed you organize trips for [community]. PickAndSync has a free trip cost splitter your group can try without creating an account. If you run a weekend trip soon, would a sample group budget be useful for your trip brief? I can share one tailored to your usual costs.
 
 Use Bengaluru in the first rental promotion only after checking the advertised dates and location. Check community rules and confirm named recipients before sharing. Keep paid acquisition pending a separately approved budget and a measurable completed action.
+
+## Operating cadence
+
+- Week 1. Check Search Console's pages report using the sitemap filter. On 11 December Google already indexed the homepage, trips page, cost splitter and expense guide. The Haryana rental page and solo travel article were awaiting indexing when the refreshed sitemap was submitted.
+- Weeks 2–4. Share the splitter demo with relevant travel groups and follow each channel through to completed splits and trips created. Inspect landing pages weekly and use Search Console's country filter for India.
+- Weeks 5–8. Publish one researched route or trip-budget guide at a time. Add local rental pages only where users can find live listings or credible nearby alternatives. Link each guide to the corresponding tool, trip or rental results.
+- Weeks 9–13. Compare the rolling 28-day results against the baseline. Pages with impressions and few clicks need a closer title and query match. Landing pages with clicks and few completed actions need a review of availability, page speed and the next action.
+- Submit meaningfully changed public pages to Bing and other participating engines with IndexNow. The Pages workflow publishes the ownership file using the repository's configured secret. Submit canonicals without tracking parameters and use Search Console for Google's indexing status.
