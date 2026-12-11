@@ -10,7 +10,7 @@
 export const GUIDES = [
     {
         slug: 'how-to-split-trip-expenses-with-friends',
-        updated: '2026-11-23',
+        updated: '2026-12-11',
         title: 'How to Split Trip Expenses with Friends (Without the Awkwardness)',
         description: 'A simple, fair way to split group trip costs: equal vs. by-use splits, who pays what, and settling up with the fewest payments.',
         published: '2026-10-05',
@@ -40,7 +40,7 @@ export const GUIDES = [
                     'Whoever pays adds the expense straight away — what it was, how much, who paid, and who it is split between. Waiting until the end means forgotten bills and arguments about receipts.',
                     'A shared trip on PickAndSync keeps every expense in one place, visible to the whole group.',
                 ],
-                link: { label: 'Split an expense with the free calculator', to: '/tools/trip-cost-splitter/' },
+                link: { label: 'Try the ₹9,000 weekend budget in the free calculator', to: '/tools/trip-cost-splitter/' },
             },
             {
                 heading: 'Settle up with the fewest payments',
@@ -280,6 +280,7 @@ export const findGuide = (slug) =>
 export const guideSeo = (g) => ({
     title: `${g.title} | PickAndSync`,
     description: g.description,
+    updated: g.updated || g.published,
 });
 
 export const GUIDES_INDEX_SEO = {

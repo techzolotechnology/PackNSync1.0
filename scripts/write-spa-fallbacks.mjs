@@ -18,6 +18,7 @@ import {
   RENTAL_CITIES,
   ROUTE_SEO,
   SITEMAP_PATHS,
+  TRIP_SPLITTER_EXAMPLE,
   TRIP_SPLITTER_HEADER,
   canonicalUrl,
   citySeo,
@@ -125,13 +126,21 @@ function staticBody(route) {
     </main>`;
   }
 
+  if (route === 'rentals') {
+    return `<main class="container guide-article">
+      <h1>Find self-drive cars, bikes and scooters</h1>
+      <p class="dst-lead">Choose a pickup location and travel dates to see listings from local hosts. Check the price, documents and rental terms before requesting a booking.</p>
+      <p><a href="/rentals/bangalore/">Search Bengaluru rentals</a> · <a href="/rentals/haryana/">Search Haryana rentals</a> · <a href="/tools/trip-cost-splitter/">Split rental costs with friends</a></p>
+    </main>`;
+  }
+
   const city = RENTAL_CITIES.find((item) => `rentals/${item.slug}` === route);
   if (city) {
     return `<main class="container guide-article"><h1>Self Drive Car Rental in ${escapeHtml(city.name)}</h1>
       <p class="dst-lead">${escapeHtml(city.intro)}</p>
       <p>Browse available cars, bikes and scooters, compare daily prices, and choose dates before requesting a booking.</p>
       ${city.getaways?.length ? `<h2>Popular drives from ${escapeHtml(city.name)}</h2><ul>${city.getaways.map((place) => `<li>${escapeHtml(place.name)}${place.km ? ` — about ${escapeHtml(place.km)} km` : ''}</li>`).join('')}</ul>` : ''}
-      <p><a href="/trips/">Plan a group trip</a> · <a href="/tools/trip-cost-splitter/">Split the trip costs</a> · <a href="/host/">List your vehicle</a></p>
+      <p><a href="/trips/">Plan a group trip</a> · <a href="/tools/trip-cost-splitter/">Split the trip costs</a> · <a href="/become-a-host/">List your vehicle</a></p>
     </main>`;
   }
 
@@ -188,7 +197,7 @@ function withSeo(html, route) {
       <p class="dst-kicker">${escapeAttr(kicker)}</p>
       <h1>${escapeAttr(title)}</h1>
       <p class="dst-lead">${escapeAttr(intro)}</p>
-    </header><p><a href="/guides/how-to-split-trip-expenses-with-friends/">How to split trip expenses fairly</a> · <a href="${escapeAttr(customerPlayStoreUrl('splitter'))}">Get the PickAndSync Android app</a></p></main>`;
+    </header><section><h2>${escapeHtml(TRIP_SPLITTER_EXAMPLE.heading)}</h2><p>${escapeHtml(TRIP_SPLITTER_EXAMPLE.summary)}</p></section><p><a href="/guides/how-to-split-trip-expenses-with-friends/">How to split trip expenses fairly</a> · <a href="${escapeAttr(customerPlayStoreUrl('splitter'))}">Get the PickAndSync Android app</a></p></main>`;
     out = replaceTag(out, /<div id="root"><\/div>/, `<div id="root">${header}</div>`, route);
   }
   if (route === SOLO_TRAVEL_POST.path.slice(1, -1)) {
@@ -203,18 +212,12 @@ function withSeo(html, route) {
 }
 
 function sitemapXml() {
-  const today = new Date().toISOString().slice(0, 10);
   const urls = SITEMAP_PATHS.map((p) => {
-    const isHome = p === '/';
-    const isCity = p.startsWith('/rentals/') || p.startsWith('/destinations');
-    const priority = isHome ? '1.0' : isCity ? '0.8' : p === '/rentals' || p === '/trips' ? '0.9' : '0.5';
-    const changefreq = isHome || p === '/rentals' || p === '/trips' || isCity ? 'daily' : 'monthly';
+    const { updated } = seoFor(p.replace(/^\//, ''));
     return [
       '  <url>',
       `    <loc>${canonicalUrl(p)}</loc>`,
-      `    <lastmod>${today}</lastmod>`,
-      `    <changefreq>${changefreq}</changefreq>`,
-      `    <priority>${priority}</priority>`,
+      ...(updated ? [`    <lastmod>${updated}</lastmod>`] : []),
       '  </url>',
     ].join('\n');
   });

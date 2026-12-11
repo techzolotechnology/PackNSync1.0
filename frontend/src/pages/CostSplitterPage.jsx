@@ -6,7 +6,7 @@ import { computeSplit, decodeState, encodeState } from '../utils/splitCalculator
 import { copyLink, whatsappUrl } from '../utils/share.js';
 import { trackWebsiteEvent } from '../utils/websiteGrowth.js';
 import useSeo from '../hooks/useSeo.js';
-import { ROUTE_SEO, TRIP_SPLITTER_HEADER } from '../seo/seoConfig.js';
+import { ROUTE_SEO, TRIP_SPLITTER_EXAMPLE, TRIP_SPLITTER_HEADER } from '../seo/seoConfig.js';
 import './Destinations.css';
 import './CostSplitterPage.css';
 
@@ -35,6 +35,8 @@ export default function CostSplitterPage() {
     const [error, setError] = useState('');
     const countedSplit = useRef(expenses.length > 0 && people.length > 1);
     const countedOpen = useRef(false);
+    const exampleLoaded = useRef(people.some((person) => typeof person?.id === 'string' && person.id.startsWith('example-'))
+        || (window.location.hash.length > 1 && new URLSearchParams(window.location.search).get('utm_source') === 'split-demo'));
 
     const result = useMemo(() => computeSplit(people, expenses), [people, expenses]);
 
@@ -47,18 +49,18 @@ export default function CostSplitterPage() {
     useEffect(() => {
         if (!countedOpen.current && decodeState(window.location.hash.slice(1))?.expenses.length) {
             countedOpen.current = true;
-            trackWebsiteEvent('split_link_opened');
+            if (!exampleLoaded.current) trackWebsiteEvent('split_link_opened');
         }
     }, []);
 
     const shareUrl = () => {
         const url = new URL(window.location.pathname, window.location.origin);
-        url.searchParams.set('utm_source', 'shared-split');
+        url.searchParams.set('utm_source', exampleLoaded.current ? 'split-demo' : 'shared-split');
         url.hash = encodeState(people, expenses);
         return url.href;
     };
     const countCompletedSplit = () => {
-        if (countedSplit.current) return;
+        if (countedSplit.current || exampleLoaded.current) return;
         countedSplit.current = true;
         trackWebsiteEvent('split_completed');
     };
@@ -115,6 +117,13 @@ export default function CostSplitterPage() {
         if (people.length > 1) countCompletedSplit();
     };
 
+    const loadExample = () => {
+        if (people.length || expenses.length) return;
+        exampleLoaded.current = true;
+        setError('');
+        setState({ people: TRIP_SPLITTER_EXAMPLE.people, expenses: TRIP_SPLITTER_EXAMPLE.expenses });
+    };
+
     const toggleSplit = (id) => {
         setForm((f) => ({
             ...f,
@@ -125,6 +134,7 @@ export default function CostSplitterPage() {
     const reset = () => {
         if (!window.confirm('Clear all people and expenses?')) return;
         countedSplit.current = false;
+        exampleLoaded.current = false;
         setState({ people: [], expenses: [] });
         window.history.replaceState(null, '', window.location.pathname);
     };
@@ -142,6 +152,14 @@ export default function CostSplitterPage() {
                     <h1>{TRIP_SPLITTER_HEADER.title}</h1>
                     <p className="dst-lead">{TRIP_SPLITTER_HEADER.intro}</p>
                 </header>
+
+                <section className="splitter-panel splitter-example">
+                    <h2>{TRIP_SPLITTER_EXAMPLE.heading}</h2>
+                    <p>{TRIP_SPLITTER_EXAMPLE.summary}</p>
+                    {!people.length && !expenses.length && (
+                        <button type="button" className="btn btn-ghost" onClick={loadExample}>Load example</button>
+                    )}
+                </section>
 
                 {error && <p className="splitter-error" role="alert">{error}</p>}
 
@@ -286,7 +304,7 @@ export default function CostSplitterPage() {
                                     href={whatsappUrl(`Our trip split (total ${formatMoney(result.total)}):\n${summaryText}\n\nSee the details:\n${shareUrl()}`)}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    onClick={() => trackWebsiteEvent('split_share_opened')}
+                                    onClick={() => { if (!exampleLoaded.current) trackWebsiteEvent('split_share_opened'); }}
                                 >
                                     Share on WhatsApp
                                 </a>

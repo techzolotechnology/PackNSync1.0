@@ -198,3 +198,11 @@
         grid-template-columns: 1fr;
     }
 }
+
+.splitter-example {
+    margin-bottom: var(--space-4);
+}
+
+.splitter-example .btn {
+    margin-top: var(--space-3);
+}

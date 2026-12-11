@@ -5,6 +5,7 @@ import { rentalsApi, verificationsApi } from '../api/index.js';
 import { useAuthStore } from '../store/authStore.js';
 import { useAuthUiStore } from '../store/authUiStore.js';
 import { rentalGrowthMarket, trackWebsiteEvent } from '../utils/websiteGrowth.js';
+import { broaderRentalRegion } from '../../../shared/rentalLocations.mjs';
 import TermsAcceptanceModal from '../components/TermsAcceptanceModal.jsx';
 import useGoFlyMotion from '../hooks/useGoFlyMotion.js';
 import { CAR_FALLBACKS, BIKE_FALLBACKS, STOCK_IMG_SIZE } from '../constants/stockImages.js';
@@ -179,6 +180,7 @@ export default function RentalsPage({ city = null }) {
         return readViewCache(viewCacheKey('rentals', params));
     });
     const [listings, setListings] = useState(() => initialCache?.listings ?? []);
+    const [otherPickupLocations, setOtherPickupLocations] = useState([]);
     const [feePercent, setFeePercent] = useState(() => initialCache?.feePercent ?? null);
     const [location, setLocation] = useState(() => searchParams.get('location') || city?.location || '');
     const [startDate, setStartDate] = useState(initialStart);
@@ -214,16 +216,17 @@ export default function RentalsPage({ city = null }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [kind]);
 
-    const fetchListings = async () => {
+    const fetchListings = async (pickup = location) => {
         const search = ++latestSearch.current;
         setLoadError('');
+        setOtherPickupLocations([]);
         wakeApi();
         const params = {
             startDate,
             endDate,
             kind: isBike ? 'bike' : 'car',
         };
-        if (location.trim()) params.location = location.trim();
+        if (pickup.trim()) params.location = pickup.trim();
 
         const cacheKey = viewCacheKey('rentals', params);
         const cached = readViewCache(cacheKey);
@@ -255,6 +258,14 @@ export default function RentalsPage({ city = null }) {
             setListings(fresh);
             setFeePercent(fee);
             writeViewCache(cacheKey, { listings: fresh, feePercent: fee });
+            const region = broaderRentalRegion(params.location || '');
+            if (fresh.length === 0 && region) {
+                const alternatives = await rentalsApi.getListings({ ...params, location: region }).catch(() => null);
+                if (search === latestSearch.current && alternatives) {
+                    const labels = alternatives.data.data.map((listing) => listing.location);
+                    setOtherPickupLocations([...new Set(labels)].slice(0, 3));
+                }
+            }
         } catch (err) {
             // Keep showing the last results if only the refresh failed.
             if (!cached && search === latestSearch.current) {
@@ -559,7 +570,16 @@ export default function RentalsPage({ city = null }) {
                 ) : listings.length === 0 && !loadError ? (
                     <div className="cr-empty">
                         <h3>No {nounPlural} available for this search</h3>
-                        <p>Try different dates or search a nearby pickup city.</p>
+                        <p>Try different dates or choose another pickup location.</p>
+                        {otherPickupLocations.length > 0 && (
+                            <div className="cr-empty-actions" aria-label="Other pickups for the selected dates">
+                                {otherPickupLocations.map((pickup) => (
+                                    <button key={pickup} type="button" className="cr-host-btn" onClick={() => { setLocation(pickup); fetchListings(pickup); }}>
+                                        Search {pickup} for these dates
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                         <div className="cr-empty-actions">
                             <button type="button" className="cr-host-btn" onClick={() => startDateInput.current?.focus()}>
                                 Change dates
@@ -571,6 +591,11 @@ export default function RentalsPage({ city = null }) {
                             >
                                 Browse {isBike ? 'cars' : 'bikes'}
                             </button>
+                            {location.trim() && (
+                                <button type="button" className="cr-host-btn" onClick={() => { setLocation(''); fetchListings(''); }}>
+                                    Show all pickup locations
+                                </button>
+                            )}
                             <Link to="/become-a-host/" className="cr-host-btn">List your {noun}</Link>
                         </div>
                     </div>

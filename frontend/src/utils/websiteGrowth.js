@@ -21,6 +21,7 @@ function visitSource(url, referrer) {
     if (hostname === url.hostname) return 'Direct';
     if (/^(www\.)?google\.(com|co\.in|[a-z]{2})$/.test(hostname)) return 'Google';
     if (/(^|\.)(bing\.com|duckduckgo\.com|search\.yahoo\.com)$/.test(hostname)) return 'Search';
+    if (/(^|\.)(chatgpt\.com|perplexity\.ai|copilot\.microsoft\.com|gemini\.google\.com)$/.test(hostname)) return 'AI search';
     if (/(^|\.)(whatsapp\.com|wa\.me)$/.test(hostname)) return 'WhatsApp';
     if (/(^|\.)linkedin\.com$/.test(hostname)) return 'LinkedIn';
     if (/(^|\.)instagram\.com$/.test(hostname)) return 'Instagram';
@@ -39,6 +40,7 @@ function landingPage(pathname) {
     if (path === '/guides/thailand-group-trip-from-india-checklist') return 'Thailand guide';
     if (path === '/guides' || path.startsWith('/guides/')) return 'Other guide';
     if (path === '/rentals' || path.startsWith('/rentals/')) return 'Rentals';
+    if (path === '/blog' || path.startsWith('/blog/')) return 'Blog';
     return 'Other';
 }
 

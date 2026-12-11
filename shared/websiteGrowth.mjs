@@ -18,18 +18,18 @@ export const GROWTH_EVENTS = {
 };
 
 export const GROWTH_SOURCES = [
-    'Direct', 'Google', 'Search', 'WhatsApp', 'LinkedIn', 'Instagram',
+    'Direct', 'Google', 'Search', 'AI search', 'WhatsApp', 'LinkedIn', 'Instagram',
     'Community', 'Partner', 'Trip invite', 'Shared split', 'Other referral',
 ];
 
 export const GROWTH_LANDINGS = [
     'Home', 'Trips', 'Trip details', 'Trip planner', 'Expense splitter', 'Expense guide',
-    'Coorg guide', 'Thailand guide', 'Other guide', 'Rentals', 'Other',
+    'Coorg guide', 'Thailand guide', 'Other guide', 'Blog', 'Rentals', 'Other',
 ];
 
 export const GROWTH_MARKETS = [
     'Any location', 'Other location', 'Bengaluru', 'Delhi', 'Goa', 'Mumbai', 'Pune',
-    'Chandigarh', 'Faridabad', 'Gurugram', 'Karnal', 'Panipat', 'Safidon', 'Sonipat',
+    'Haryana', 'Chandigarh', 'Faridabad', 'Gurugram', 'Karnal', 'Panipat', 'Safidon', 'Sonipat',
     'Jind', 'Gohana', 'Kurukshetra', 'Kaithal', 'Ambala', 'Rohtak', 'Hisar', 'Panchkula',
 ];
 
