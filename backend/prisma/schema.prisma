@@ -152,6 +152,7 @@ model User {
   offerRedemptions      OfferRedemption[]
   charterInquiries      CharterInquiry[]
   premiumSubscription   PremiumSubscription?
+  tripBudgetReadiness   TripBudgetReadiness[]
 
   @@map("users")
 }
@@ -183,6 +184,7 @@ model Trip {
   payments         Payment[]
   chatReads        TripChatRead[]
   invite           TripInvite?
+  budgetReadiness  TripBudgetReadiness[]
 
   @@map("trips")
 }
@@ -326,6 +328,23 @@ model TripMember {
 
   @@unique([tripId, userId])
   @@map("trip_members")
+}
+
+/// A private per-person ceiling used only to calculate aggregate trip affordability.
+model TripBudgetReadiness {
+  id            String   @id @default(uuid())
+  tripId        String
+  userId        String
+  budgetCeiling Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, userId])
+  @@index([tripId])
+  @@map("trip_budget_readiness")
 }
 
 model ItineraryItem {

@@ -44,6 +44,10 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
   const [creating, setCreating] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [needsVerification, setNeedsVerification] = useState(false);
+  const [readinessTripId, setReadinessTripId] = useState(null);
+  const [readiness, setReadiness] = useState(null);
+  const [budgetCeiling, setBudgetCeiling] = useState('');
+  const [readinessBusy, setReadinessBusy] = useState(false);
 
   const say = (text, nextTone = 'gold') => { setMessage(text); setTone(nextTone); };
 
@@ -69,6 +73,36 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
   }));
 
   const isMine = (trip) => Boolean(user && trip.organizerId === user.id);
+
+  const openReadiness = async (trip) => {
+    if (!user) { setTab('Account'); return; }
+    setReadinessTripId(trip.id);
+    setReadiness(null);
+    setReadinessBusy(true);
+    try {
+      const response = await api.get(`/trips/${trip.id}/budget-readiness`);
+      setReadiness(response.data);
+      setBudgetCeiling(response.data?.yourBudgetCeiling == null ? '' : String(response.data.yourBudgetCeiling));
+      say('');
+    } catch (error) { say(error.message, 'error'); }
+    finally { setReadinessBusy(false); }
+  };
+
+  const saveReadiness = async (trip) => {
+    const amount = Number(budgetCeiling);
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > 100000000) {
+      say('Enter a whole-number budget from ₹1 to ₹10 crore.', 'error');
+      return;
+    }
+    setReadinessBusy(true);
+    try {
+      const response = await api.put(`/trips/${trip.id}/budget-readiness`, { budgetCeiling: amount });
+      setReadiness(response.data);
+      successFeedback();
+      say('Your budget limit is private. The group sees only an aggregate summary.', 'success');
+    } catch (error) { errorFeedback(); say(error.message, 'error'); }
+    finally { setReadinessBusy(false); }
+  };
 
   // Organizers share a private invite link (friends join straight away); others share the trip.
   const shareTrip = async (trip) => {
@@ -231,6 +265,19 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
                       <Meta icon="people-outline">{Number.isFinite(going) ? `${going} of ${trip.maxParticipants || 6} going` : `Up to ${trip.maxParticipants || 6} people`}</Meta>
                       {!!trip.budgetEstimate && <Meta icon="cash-outline">{rupees(trip.budgetEstimate)} per person</Meta>}
                     </View>
+                    {!!trip.budgetEstimate && user && <View style={styles.readinessBox}>
+                      <AppButton compact variant="ghost" icon="wallet-outline" disabled={readinessBusy} onPress={() => readinessTripId === trip.id ? setReadinessTripId(null) : openReadiness(trip)}>
+                        {readinessTripId === trip.id ? 'Hide budget fit' : 'Check budget fit'}
+                      </AppButton>
+                      {readinessTripId === trip.id && <View style={styles.readinessContent}>
+                        <Text style={styles.tripText}>Your limit is private. The group sees only an aggregate after three responses.</Text>
+                        {readiness && <Text accessibilityLiveRegion="polite" style={styles.tripText}>{readiness.readyCount == null
+                          ? `${readiness.responseCount} response${readiness.responseCount === 1 ? '' : 's'} · ${readiness.remainingResponses} more needed for a group summary.`
+                          : `${readiness.readyCount} of ${readiness.responseCount} respondents fit the ${rupees(trip.budgetEstimate)} estimate.`}</Text>}
+                        <Field label="MAXIMUM COMFORTABLE SPEND (₹)" value={budgetCeiling} onChangeText={(value) => setBudgetCeiling(value.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={9} placeholder="12000" />
+                        <AppButton compact loading={readinessBusy} disabled={readinessBusy} onPress={() => saveReadiness(trip)}>Save private budget fit</AppButton>
+                      </View>}
+                    </View>}
                     <View style={styles.tripActions}>
                       {!mine && (
                         <AppButton compact icon="person-add-outline" loading={busyId === trip.id} onPress={() => joinTrip(trip)} style={styles.flex}>Join</AppButton>
@@ -268,4 +315,6 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   metaText: { color: colors.navySoft, fontSize: 13, fontWeight: '700' },
   tripActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+  readinessBox: { marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: colors.blueSoft, gap: 8 },
+  readinessContent: { gap: 8 },
 });

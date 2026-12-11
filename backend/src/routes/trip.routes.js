@@ -6,6 +6,7 @@ import {
     createAnnouncement, deleteAnnouncement, getTripMessages, getChatUnread, markTripChatRead,
 } from '../controllers/trip.controller.js';
 import { authenticate, optionalAuth } from '../middleware/auth.middleware.js';
+import { getTripBudgetReadiness, saveTripBudgetReadiness } from '../controllers/tripReadiness.controller.js';
 
 export const tripRouter = Router();
 
@@ -21,6 +22,8 @@ tripRouter.post('/', authenticate, createTrip);
 tripRouter.put('/:id', authenticate, updateTrip);
 tripRouter.delete('/:id', authenticate, deleteTrip);
 tripRouter.post('/:id/join', authenticate, requestToJoin);
+tripRouter.get('/:id/budget-readiness', authenticate, getTripBudgetReadiness);
+tripRouter.put('/:id/budget-readiness', authenticate, saveTripBudgetReadiness);
 tripRouter.post('/:id/invite', authenticate, createTripInvite);
 tripRouter.post('/:id/leave', authenticate, leaveTrip);
 tripRouter.put('/:id/members/:userId', authenticate, updateMemberStatus);
