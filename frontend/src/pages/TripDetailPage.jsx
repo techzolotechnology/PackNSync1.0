@@ -178,6 +178,7 @@ export default function TripDetailPage() {
             const summary = res.data.data;
             setBudgetReadiness(summary);
             setBudgetCeiling(summary.yourBudgetCeiling == null ? '' : String(summary.yourBudgetCeiling));
+            trackWebsiteEvent('budget_readiness_opened');
         }).catch(() => { if (current) setReadinessError('Could not load private budget readiness. Try again.'); });
         return () => { current = false; };
     }, [trip?.id, trip?.budgetEstimate, isBudgetParticipant]);
@@ -194,6 +195,7 @@ export default function TripDetailPage() {
         try {
             const res = await tripsApi.saveBudgetReadiness(id, value);
             setBudgetReadiness(res.data.data);
+            trackWebsiteEvent('budget_readiness_saved');
             toast.success('Your private budget fit was saved.');
         } catch (err) {
             setReadinessError(err.response?.data?.message || 'Could not save your budget fit.');
@@ -268,6 +270,7 @@ export default function TripDetailPage() {
         setIsJoining(true);
         try {
             const res = await tripsApi.join(id, trip?.viaInvite && inviteCode ? { inviteCode } : {});
+            if (res.data?.approved) trackWebsiteEvent('trip_join_completed');
             if (trip?.viaInvite && res.data?.approved) trackWebsiteEvent('invite_accepted');
             const fresh = await refreshTrip();
             if (res.data?.approved) {

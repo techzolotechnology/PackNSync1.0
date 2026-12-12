@@ -692,6 +692,8 @@ model RentalInspection {
   checkout      Json?
   comparison    Json?
   confirmations Json     @default("{}")
+  partySnapshots Json    @default("{}")
+  partyConfirmations Json @default("{}")
   reviewStatus  String   @default("AWAITING_REVIEW")
   review        Json?
   reportId      String?
@@ -711,6 +713,7 @@ model InspectionImage {
   id           String   @id @default(uuid())
   inspectionId String
   stage        String
+  submittedBy  String
   angle        String
   sha256       String
   original     Bytes
@@ -718,7 +721,7 @@ model InspectionImage {
   createdAt    DateTime @default(now())
   inspection   RentalInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
 
-  @@unique([inspectionId, stage, angle])
+  @@unique([inspectionId, stage, submittedBy, angle])
   @@map("inspection_images")
 }
 

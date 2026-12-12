@@ -18,6 +18,12 @@ describe('website growth ingestion', () => {
         expect(parseGrowthEvent({ ...search, event: 'trip_created', token: 'private' })).toEqual({
             event: 'trip_created', source: 'Google', landing: 'Rentals', market: '', vehicle: '',
         });
+        expect(parseGrowthEvent({ event: 'budget_readiness_saved', source: 'App', landing: 'Trips', budgetCeiling: 15000 })).toEqual({
+            event: 'budget_readiness_saved', source: 'App', landing: 'Trips', market: '', vehicle: '',
+        });
+        expect(parseGrowthEvent({ event: 'inspection_evidence_submitted', source: 'App', landing: 'Host app', bookingId: 'private' })).toEqual({
+            event: 'inspection_evidence_submitted', source: 'App', landing: 'Host app', market: '', vehicle: '',
+        });
     });
 
     it('stores only the approved dimensions and honors browser privacy signals', async () => {

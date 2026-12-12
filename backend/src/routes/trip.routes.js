@@ -10,7 +10,7 @@ import { getTripBudgetReadiness, saveTripBudgetReadiness } from '../controllers/
 
 export const tripRouter = Router();
 
-tripRouter.get('/', getTrips);
+tripRouter.get('/', optionalAuth, getTrips);
 tripRouter.get('/mine', authenticate, getMyOrganizedTrips);
 tripRouter.get('/cover-suggestions', authenticate, getCoverSuggestions);
 tripRouter.get('/chat-unread', authenticate, getChatUnread);
