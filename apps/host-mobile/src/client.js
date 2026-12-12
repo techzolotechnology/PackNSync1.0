@@ -73,6 +73,7 @@ export function createClient({ baseUrl, storage, clientId, fetcher = (...args) =
     }
   }
   return {
+    authorizationHeaders: () => (access ? { Authorization: `Bearer ${access}` } : {}),
     get: (path) => request(path),
     post: (path, body) => request(path, { method: 'POST', body }),
     put: (path, body) => request(path, { method: 'PUT', body }),

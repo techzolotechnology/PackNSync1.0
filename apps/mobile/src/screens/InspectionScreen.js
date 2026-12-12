@@ -70,6 +70,13 @@ function BookingInspection({ booking, layout, onClose }) {
   const lock = useRef(false);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const renterId = report?.renter?.id;
+  const hostId = report?.host?.id;
+  const partySnapshots = report?.partySnapshots || { checkin: {}, checkout: {} };
+  const ownSnapshots = {
+    checkin: partySnapshots.checkin?.[renterId] || (report?.checkin?.submittedBy === renterId ? report.checkin : null),
+    checkout: partySnapshots.checkout?.[renterId] || (report?.checkout?.submittedBy === renterId ? report.checkout : null),
+  };
   const load = useCallback(async () => {
     setLoaded(false);
     try {
@@ -113,8 +120,8 @@ function BookingInspection({ booking, layout, onClose }) {
     }
     throw new Error('Photo could not be reduced below 1 MB at the required resolution. Take another photo.');
   });
-  const submitStage = report?.hasCheckin ? 'checkout' : 'checkin';
-  const canCapture = loaded && booking.status === 'PAID' && !report?.hasCheckout;
+  const submitStage = ownSnapshots.checkin ? 'checkout' : 'checkin';
+  const canCapture = loaded && booking.status === 'PAID' && !ownSnapshots[submitStage];
   const complete = photos.every(item => item.url && (item.condition !== 'damage_reported' || item.findings.every(finding => finding.note.trim())));
   const submit = () => run(async () => {
     if (!canCapture || !consent || !complete) throw new Error('Complete all six photos, describe reported damage, and give consent before saving.');
@@ -127,12 +134,13 @@ function BookingInspection({ booking, layout, onClose }) {
     setMessage('Evidence saved. Pending human review.'); setTone('success');
     await load();
   });
-  const savedStages = ['checkin', 'checkout'].filter(key => report?.[key]);
+  const savedStages = ['checkin', 'checkout'].filter(key => Object.keys(partySnapshots[key] || {}).length > 0);
   const selectedStage = savedStages.includes(stage) ? stage : savedStages[0];
   const review = (dispute) => run(async () => {
     if (!loaded || !selectedStage) throw new Error('Load saved evidence before responding.');
     if (dispute && !reason.trim()) throw new Error('Describe why you dispute this inspection.');
-    await api.post(`${base}/${dispute ? 'dispute' : 'confirm'}`, dispute ? { reason: reason.trim() } : { stage: selectedStage, comment: comment.trim() });
+    const hostSubmitted = selectedStage && partySnapshots[selectedStage]?.[hostId];
+    await api.post(`${base}/${dispute ? 'dispute' : 'confirm'}`, dispute ? { reason: reason.trim() } : { stage: selectedStage, submittedBy: hostSubmitted ? hostId : undefined, comment: comment.trim() });
     if (!alive.current) return;
     setMessage(dispute ? 'Dispute submitted for review.' : 'Confirmation recorded. Results remain pending review.'); setTone('success');
     setComment(''); setReason(''); await load();
@@ -168,18 +176,28 @@ function BookingInspection({ booking, layout, onClose }) {
     </Surface>}
     {loaded && savedStages.map(key => <Surface key={key} style={styles.section}>
       <Text style={styles.title}>{key === 'checkin' ? 'Pickup' : 'Return'} evidence</Text><Pill>Pending human review</Pill>
-      {(report[key].images || []).map((item, index) => <View key={item.id || index} style={styles.section}>
-        <Text style={styles.title}>{item.angle}</Text>
-        {item.url?.startsWith(`${base}/images/`) && !/[?#]/.test(item.url) ? <SavedInspectionImage key={item.url} uri={`${API_BASE_URL}${item.url}`} base={base} label={`${key} ${item.angle}`} onFailure={() => { setMessage('A saved photo could not load. Refresh your session or review it on the website.'); setTone('error'); }} /> : <Text style={styles.help}>Photo URL unavailable. Review this photo on the website.</Text>}
-        <Text style={styles.help}>{item.condition === 'damage_reported' ? 'Damage reported' : item.condition === 'no_visible_damage' ? 'No visible damage reported' : 'Scratch notes skipped (optional)'}</Text>
-        {(item.findings || item.damages || []).map((finding, i) => <Text key={i} style={styles.help}>{finding.type} · {finding.severity}: {finding.note}</Text>)}
-      </View>)}
+      {Object.entries(partySnapshots[key] || {}).map(([submittedBy, snapshot]) => {
+        const isHost = submittedBy === hostId;
+        const owner = isHost ? 'Host' : 'You';
+        const acknowledged = Boolean(report.partyConfirmations?.[key]?.[submittedBy]?.[isHost ? renterId : hostId]);
+        return <View key={submittedBy} style={styles.section}>
+          <Text style={styles.title}>{owner} report</Text>
+          {(snapshot.images || []).map((item, index) => <View key={item.id || index} style={styles.section}>
+            <Text style={styles.title}>{item.angle}</Text>
+            {item.url?.startsWith(`${base}/images/`) && !/[?#]/.test(item.url) ? <SavedInspectionImage key={item.url} uri={`${API_BASE_URL}${item.url}`} base={base} label={`${owner} ${item.angle}`} onFailure={() => { setMessage('A saved photo could not load. Refresh your session or review it on the website.'); setTone('error'); }} /> : <Text style={styles.help}>Photo URL unavailable. Review this photo on the website.</Text>}
+            <Text style={styles.help}>{item.condition === 'damage_reported' ? 'Damage reported' : item.condition === 'no_visible_damage' ? 'No visible damage reported' : 'Scratch notes skipped (optional)'}</Text>
+            {(item.findings || item.damages || []).map((finding, i) => <Text key={i} style={styles.help}>{finding.type} · {finding.severity}: {finding.note}</Text>)}
+          </View>)}
+          {snapshot.odometer != null || snapshot.fuelPercent != null ? <Text style={styles.help}>{snapshot.odometer != null ? `${snapshot.odometer.toLocaleString('en-IN')} km` : ''}{snapshot.odometer != null && snapshot.fuelPercent != null ? ' · ' : ''}{snapshot.fuelPercent != null ? `${snapshot.fuelPercent}% fuel` : ''}</Text> : null}
+          {isHost ? acknowledged ? <Pill>Confirmed by you</Pill> : <AppButton compact disabled={busy} onPress={() => run(async () => { await api.post(`${base}/confirm`, { stage: key, submittedBy }); setMessage('Host evidence confirmed.'); setTone('success'); await load(); })}>Confirm host {key === 'checkin' ? 'pickup' : 'return'} evidence</AppButton> : <Pill>Your evidence</Pill>}
+        </View>;
+      })}
     </Surface>)}
     {loaded && savedStages.length > 0 && <Surface style={styles.section}>
       <Text style={styles.title}>Respond to saved evidence</Text>
       <View style={styles.row}>{savedStages.map(key => <Chip key={key} label={key === 'checkin' ? 'Pickup' : 'Return'} active={selectedStage === key} onPress={() => !busy && setStage(key)} />)}</View>
       <Field label="Confirmation comment (optional)" multiline maxLength={500} editable={!busy} value={comment} onChangeText={setComment} />
-      <AppButton disabled={busy} onPress={() => review(false)}>Confirm selected evidence</AppButton>
+      <AppButton disabled={busy || !partySnapshots[selectedStage]?.[hostId]} onPress={() => review(false)}>Confirm host evidence</AppButton>
       <Field label="Reason for disputing this inspection" multiline maxLength={1000} editable={!busy} value={reason} onChangeText={setReason} />
       <AppButton variant="danger" disabled={busy || !reason.trim()} onPress={() => review(true)}>Submit dispute</AppButton>
     </Surface>}

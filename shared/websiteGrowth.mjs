@@ -15,16 +15,24 @@ export const GROWTH_EVENTS = {
     rental_no_results: 'Rental searches with no results',
     booking_started: 'Rental booking started',
     booking_requested: 'Rental booking requests sent',
+    budget_readiness_opened: 'Budget fit opened',
+    budget_readiness_saved: 'Budget fit responses saved',
+    trip_join_completed: 'Trip joins completed',
+    rental_detail_opened: 'Rental details opened',
+    inspection_started: 'Vehicle inspections opened',
+    inspection_evidence_submitted: 'Inspection evidence submissions',
+    inspection_both_sides_confirmed: 'Bilateral inspections completed',
+    inspection_dispute_opened: 'Inspection disputes opened',
 };
 
 export const GROWTH_SOURCES = [
-    'Direct', 'Google', 'Search', 'AI search', 'WhatsApp', 'LinkedIn', 'Instagram',
+    'Direct', 'Google', 'Search', 'AI search', 'WhatsApp', 'LinkedIn', 'Instagram', 'App',
     'Community', 'Partner', 'Trip invite', 'Shared split', 'Other referral',
 ];
 
 export const GROWTH_LANDINGS = [
     'Home', 'Trips', 'Trip details', 'Trip planner', 'Expense splitter', 'Expense guide',
-    'Coorg guide', 'Thailand guide', 'Other guide', 'Blog', 'Rentals', 'Other',
+    'Coorg guide', 'Thailand guide', 'Other guide', 'Blog', 'Rentals', 'Host app', 'Other',
 ];
 
 export const GROWTH_MARKETS = [

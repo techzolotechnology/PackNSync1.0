@@ -142,6 +142,8 @@ export const tripsApi = {
     getMessages: (id, params) => api.get(`/trips/${id}/messages`, { params }),
     getChatUnread: () => api.get('/trips/chat-unread'),
     markChatRead: (id) => api.post(`/trips/${id}/messages/read`),
+    getBudgetReadiness: (id) => api.get(`/trips/${id}/budget-readiness`),
+    saveBudgetReadiness: (id, budgetCeiling) => api.put(`/trips/${id}/budget-readiness`, { budgetCeiling }),
 };
 
 export const itineraryApi = {

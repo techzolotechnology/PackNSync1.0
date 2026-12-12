@@ -38,6 +38,17 @@ export function createInspectionWorkflow({ db, prepareEvidence }) {
       images: snapshot.images.map(image => ({ angle: image.angle, sha256: image.sha256, condition: image.condition,
         findings: image.damages.map(({type,severity,note}) => ({type,severity,note})) })).sort((a,b) => a.angle.localeCompare(b.angle)) });
   }
+  function partySnapshotsFor(record, booking) {
+    const snapshots = { checkin: {}, checkout: {}, ...(record?.partySnapshots || {}) };
+    for (const stage of stages) {
+      snapshots[stage] = { ...(snapshots[stage] || {}) };
+      const legacy = record?.[stage];
+      if (legacy?.submittedBy && !snapshots[stage][legacy.submittedBy]) snapshots[stage][legacy.submittedBy] = legacy;
+      else if (legacy && !legacy.submittedBy && !Object.keys(snapshots[stage]).length) snapshots[stage][booking.renterId] = legacy;
+    }
+    return snapshots;
+  }
+  const otherParty = (booking, userId) => [booking.renterId, booking.listing.hostId].find(id => id !== userId);
   async function submit(bookingId, stage, payload, actor) {
     if (!stages.includes(stage)) fail('Invalid inspection stage.');
     const booking = await authorized(bookingId, actor);
@@ -54,24 +65,30 @@ export function createInspectionWorkflow({ db, prepareEvidence }) {
     await locked(bookingId, actor, async (tx, currentBooking) => {
       if (currentBooking.status !== 'PAID') fail('Booking is no longer paid.', 409);
       let record = await tx.rentalInspection.findUnique({ where: { bookingId } });
-      if (record?.[stage]) {
-        if (snapshotKey(record[stage]) !== snapshotKey(snapshot)) fail('Submitted evidence is immutable. Raise a dispute to correct it.', 409);
+      if (['PASSED', 'DAMAGE_CONFIRMED'].includes(record?.reviewStatus)) fail('This inspection has a completed review. Use the dispute workflow if you need it reopened.', 409);
+      const snapshots = partySnapshotsFor(record, currentBooking);
+      const existing = snapshots[stage][actor.id];
+      if (existing) {
+        if (snapshotKey(existing) !== snapshotKey(snapshot)) fail('Submitted evidence is immutable. Raise a dispute to correct it.', 409);
         return; // exact retry is idempotent
       }
-      if (stage === 'checkout' && !record?.checkin) fail('Record pickup evidence before return.', 409);
+      const ownPickup = snapshots.checkin[actor.id];
+      if (stage === 'checkout' && !ownPickup) fail('Record your pickup evidence before return.', 409);
       const vehicleId = currentBooking.listing.vehicle.id;
       if (record && record.vehicleId !== vehicleId) fail('The vehicle no longer matches pickup evidence.', 409);
-      if (stage === 'checkout' && record.checkin.odometer !== null && odometer !== null && odometer < record.checkin.odometer) fail('Return odometer cannot be lower than pickup.');
-      const confirmations = { ...(record?.confirmations || {}), [stage]: { [actor.id]: { at: completedAt, comment: 'Submitted evidence' } } };
+      if (stage === 'checkout' && ownPickup.odometer !== null && odometer !== null && odometer < ownPickup.odometer) fail('Return odometer cannot be lower than pickup.');
       const comparison = stage === 'checkout'
-        ? snapshot.images.map(image => compareViews(record.checkin.images.find(prior => prior.angle === image.angle), image)) : [];
-      const data = { [stage]: snapshot, confirmations, reviewStatus: 'AWAITING_REVIEW', comparison };
+        ? snapshot.images.map(image => compareViews(ownPickup.images.find(prior => prior.angle === image.angle), image)) : [];
+      const submittedSnapshot = { ...snapshot, comparison };
+      const partySnapshots = { ...snapshots, [stage]: { ...snapshots[stage], [actor.id]: submittedSnapshot } };
+      const confirmations = { ...(record?.confirmations || {}), [stage]: { ...(record?.confirmations?.[stage] || {}), [actor.id]: { at: completedAt, comment: 'Submitted evidence' } } };
+      const data = { partySnapshots, confirmations, reviewStatus: 'AWAITING_REVIEW' };
       record = record ? await tx.rentalInspection.update({ where: { id: record.id }, data: { ...data, version: { increment: 1 } } })
         : await tx.rentalInspection.create({ data: { bookingId, vehicleId, ...data } });
       await tx.inspectionImage.createMany({ data: prepared.map(item => ({ id: item.metadata.id, inspectionId: record.id,
-        stage, angle: item.metadata.angle, sha256: item.metadata.sha256, original: item.original, display: item.display })) });
+        stage, submittedBy: actor.id, angle: item.metadata.angle, sha256: item.metadata.sha256, original: item.original, display: item.display })) });
       await tx.hostEarning.updateMany({ where: { bookingId, status: 'PENDING' }, data: { status: 'ON_HOLD', note: 'Inspection awaiting review' } });
-      await event(tx, record, actor, `SUBMIT_${stage.toUpperCase()}`, { imageHashes: snapshot.images.map(({angle,sha256}) => ({angle,sha256})), odometer, fuelPercent });
+      await event(tx, record, actor, `SUBMIT_${stage.toUpperCase()}`, { submittedBy: actor.id, imageHashes: snapshot.images.map(({angle,sha256}) => ({angle,sha256})), odometer, fuelPercent });
     });
     return getReport(bookingId, actor);
   }
@@ -81,12 +98,22 @@ export function createInspectionWorkflow({ db, prepareEvidence }) {
     await locked(bookingId, actor, async (tx, booking) => {
       party(booking, actor);
       const record = await tx.rentalInspection.findUnique({ where: { bookingId } });
-      if (!record?.[payload.stage]) fail('Evidence has not been submitted for this stage.', 409);
-      if (record.confirmations?.[payload.stage]?.[actor.id]) return;
+      const snapshots = partySnapshotsFor(record, booking);
+      const submittedBy = payload.submittedBy || Object.keys(snapshots[payload.stage] || {}).find(id => id !== actor.id);
+      if (!submittedBy || submittedBy === actor.id || submittedBy !== otherParty(booking, actor.id) || !snapshots[payload.stage]?.[submittedBy]) {
+        fail('Choose evidence submitted by the other booking party to confirm.', 409);
+      }
+      if (record.partyConfirmations?.[payload.stage]?.[submittedBy]?.[actor.id]) return;
+      const partyConfirmations = { ...(record.partyConfirmations || {}), [payload.stage]: {
+        ...(record.partyConfirmations?.[payload.stage] || {}), [submittedBy]: {
+          ...(record.partyConfirmations?.[payload.stage]?.[submittedBy] || {}),
+          [actor.id]: { at: new Date().toISOString(), comment: payload.comment?.trim() || '' },
+        },
+      } };
       const confirmations = { ...record.confirmations, [payload.stage]: { ...record.confirmations[payload.stage],
         [actor.id]: { at: new Date().toISOString(), comment: payload.comment?.trim() || '' } } };
-      await tx.rentalInspection.update({ where: { id: record.id }, data: { confirmations, version: { increment: 1 } } });
-      await event(tx, record, actor, 'CONFIRM', { stage: payload.stage, comment: payload.comment || '' });
+      await tx.rentalInspection.update({ where: { id: record.id }, data: { partyConfirmations, confirmations, version: { increment: 1 } } });
+      await event(tx, record, actor, 'CONFIRM', { stage: payload.stage, submittedBy, comment: payload.comment || '' });
     });
     return getReport(bookingId, actor);
   }
@@ -131,9 +158,19 @@ export function createInspectionWorkflow({ db, prepareEvidence }) {
     await locked(bookingId, actor, async (tx, booking) => {
       if ([booking.renterId,booking.listing.hostId].includes(actor.id)) fail('An independent admin must review their own rental.', 403);
       const record = await tx.rentalInspection.findUnique({ where: { bookingId } });
-      if (!record?.checkout) fail('Return evidence is required for a decision.', 409);
+      const snapshots = partySnapshotsFor(record, booking);
+      if (!Object.keys(snapshots.checkout).length) fail('Return evidence is required for a decision.', 409);
       if (record.version !== payload.expectedVersion) fail('Inspection changed while you reviewed it. Refresh and review again.', 409);
-      if (payload.decision === 'PASSED' && !stages.every(stage => [booking.renterId,booking.listing.hostId].every(id => record.confirmations?.[stage]?.[id]))) fail('Host and renter must confirm both stages before a pass.', 409);
+      if (payload.decision === 'PASSED') {
+        const parties = [booking.renterId, booking.listing.hostId];
+        const hasBilateralSubmissions = Object.values(record.partySnapshots || {}).some(byParty => Object.keys(byParty || {}).length > 0);
+        const complete = hasBilateralSubmissions
+          ? stages.every(stage => parties.every(owner => snapshots[stage]?.[owner]
+            && record.partyConfirmations?.[stage]?.[owner]?.[otherParty(booking, owner)]))
+          : Boolean(Object.keys(snapshots.checkin).length && Object.keys(snapshots.checkout).length
+            && stages.every(stage => parties.every(id => record.confirmations?.[stage]?.[id])));
+        if (!complete) fail('Host and renter must submit and confirm both pickup and return evidence before a pass.', 409);
+      }
       if (payload.decision !== 'DAMAGE_CONFIRMED' && quote) fail('Only a confirmed-damage decision may record a repair quote.');
       const review = { status: payload.decision, reason, quote, by: actor.id, at: new Date().toISOString() };
       let reportId = record.reportId;
@@ -158,16 +195,30 @@ export function createInspectionWorkflow({ db, prepareEvidence }) {
     const base = actor.role === 'ADMIN' ? `/admin/inspections/${bookingId}/images` : `/rentals/bookings/${bookingId}/inspection/images`;
     function publicSnapshot(snapshot) {
       if (!snapshot) return null;
-      return { ...snapshot, images: snapshot.images.map(({ descriptor, ...image }) => ({ ...image, url: `${base}/${image.id}` })) };
+      return { ...snapshot, images: (snapshot.images || []).map(({ descriptor, ...image }) => ({ ...image, url: `${base}/${image.id}` })) };
     }
-    const prior = record?.checkin?.damages || [];
-    const newDamages = (record?.checkout?.damages || []).filter(damage => {
-      const old = prior.filter(item => item.part === damage.part && item.type === damage.type);
-      return !old.length || severity[damage.severity] > Math.max(...old.map(item => severity[item.severity]));
-    });
-    return { bookingId, hasCheckin: Boolean(record?.checkin), hasCheckout: Boolean(record?.checkout),
-      checkin: publicSnapshot(record?.checkin), checkout: publicSnapshot(record?.checkout), comparison: record?.comparison || [],
-      confirmations: record?.confirmations || {}, review: record?.review || { status: record?.reviewStatus || 'NOT_STARTED' },
+    const snapshots = partySnapshotsFor(record, booking);
+    const exposedSnapshots = Object.fromEntries(stages.map(stage => [stage,
+      Object.fromEntries(Object.entries(snapshots[stage]).map(([userId, snapshot]) => [userId, publicSnapshot(snapshot)])),
+    ]));
+    const primary = stage => snapshots[stage][booking.renterId]
+      || snapshots[stage][booking.listing.hostId]
+      || Object.values(snapshots[stage])[0]
+      || null;
+    const newDamages = [];
+    for (const userId of [booking.renterId, booking.listing.hostId]) {
+      const prior = snapshots.checkin[userId]?.damages || [];
+      for (const damage of snapshots.checkout[userId]?.damages || []) {
+        const old = prior.filter(item => item.part === damage.part && item.type === damage.type);
+        if (!old.length || severity[damage.severity] > Math.max(...old.map(item => severity[item.severity]))) {
+          newDamages.push({ ...damage, submittedBy: userId });
+        }
+      }
+    }
+    return { bookingId, viewerId: actor.id, hasCheckin: Object.keys(snapshots.checkin).length > 0, hasCheckout: Object.keys(snapshots.checkout).length > 0,
+      checkin: publicSnapshot(primary('checkin')), checkout: publicSnapshot(primary('checkout')), partySnapshots: exposedSnapshots,
+      comparison: record?.comparison || [], comparisonByParty: Object.fromEntries(Object.entries(snapshots.checkout).map(([id, snapshot]) => [id, snapshot.comparison || []])),
+      confirmations: record?.confirmations || {}, partyConfirmations: record?.partyConfirmations || {}, review: record?.review || { status: record?.reviewStatus || 'NOT_STARTED' },
       reviewStatus: record?.reviewStatus || 'NOT_STARTED', events: record?.events || [], version: record?.version || 0,
       reportId: record?.reportId || null, newDamages, estimate: { status: 'quote_required', binding: false }, claim: null,
       summary: { status: record?.reviewStatus || 'NOT_STARTED', damageCount: newDamages.length, claimStatus: 'disabled' },

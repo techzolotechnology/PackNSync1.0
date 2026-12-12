@@ -5,6 +5,7 @@ import { useHost } from '../data';
 import { hostAmount, money, shortDate, vehicleName } from '../model';
 import { Badge, Body, Button, c, Card, Chips, Empty, Field, Label, Notice, Row, Section, Sheet, Title } from '../ui';
 import CharterInquiries from './CharterInquiries';
+import BookingInspectionPanel from './BookingInspectionPanel';
 
 export default function BookingsScreen({ initialMode = 'rentals' }) {
   const [mode, setMode] = useState(initialMode);
@@ -15,6 +16,7 @@ export default function BookingsScreen({ initialMode = 'rentals' }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [inspectionOpenId, setInspectionOpenId] = useState(null);
   const bookings = resources.bookings?.data || [];
   const visible = bookings.filter((b) => (filter === 'all' || b.status === filter) && `${vehicleName(b.listing.vehicle)} ${b.renter?.name || ''} ${b.id}`.toLowerCase().includes(search.toLowerCase()));
   const decide = async () => {
@@ -25,6 +27,9 @@ export default function BookingsScreen({ initialMode = 'rentals' }) {
       setDecision(null);
       await refresh();
     } catch (err) { setError(err.message); await refresh(); } finally { setBusy(false); }
+  };
+  const openInspection = async (booking) => {
+    setInspectionOpenId((current) => current === booking.id ? null : booking.id);
   };
   return <View>
     <Section title="Bookings & requests" /><Body style={{ marginBottom: 20 }}>Review every journey before handing over your keys.</Body>
@@ -41,6 +46,12 @@ export default function BookingsScreen({ initialMode = 'rentals' }) {
       {booking.status === 'PENDING' && <Row style={{ marginTop: 17 }}><Button secondary style={{ flex: 1 }} onPress={() => { setDecision({ booking, status: 'REJECTED' }); setError(''); }}>Decline</Button><Button style={{ flex: 1 }} icon="checkmark" onPress={() => { setDecision({ booking, status: 'CONFIRMED' }); setError(''); }}>Accept</Button></Row>}
       {booking.status === 'CONFIRMED' && <Body style={{ marginTop: 12, color: c.amber }}>Accepted · Waiting for guest payment before pickup.</Body>}
       {booking.status === 'PAID' && <Body style={{ marginTop: 12, color: c.green }}>Paid · Check your earnings for release status.</Body>}
+      {booking.status === 'PAID' && <View style={{ marginTop: 12 }}>
+        <Button secondary icon="camera-outline" onPress={() => openInspection(booking)}>
+          {inspectionOpenId === booking.id ? 'Hide pickup / return evidence' : 'Review pickup / return evidence'}
+        </Button>
+        {inspectionOpenId === booking.id && <View style={{ marginTop: 12 }}><BookingInspectionPanel booking={booking} /></View>}
+      </View>}
     </Card>)}
     {!visible.length && !resources.bookings?.error && <Empty icon="file-tray-outline" title="You’re all caught up" text="Bookings matching this view will appear here. Pull down to refresh whenever you need." />}
     {decision && <Sheet visible title={decision.status === 'CONFIRMED' ? 'Accept this request?' : 'Decline this request?'} onClose={() => { if (!busy) setDecision(null); }}>
@@ -52,4 +63,5 @@ export default function BookingsScreen({ initialMode = 'rentals' }) {
     </>}
   </View>;
 }
+
 export const statusLabel = (status) => ({ PENDING: 'Request', CONFIRMED: 'Accepted', PAID: 'Paid', CANCELLED: 'Cancelled', REJECTED: 'Declined' }[status] || status);

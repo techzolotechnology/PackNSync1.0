@@ -41,7 +41,14 @@ function AdminInspectionReview({ booking, onClose, onSaved }) {
     }).catch(failure => { if (active) setError(errorMessage(failure)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [base, revision]);
-  const bothConfirmed = report && ['checkin', 'checkout'].every(stage => [report.renter?.id, report.host?.id].every(id => id && report.confirmations?.[stage]?.[id]));
+  const bothConfirmed = report && (() => {
+    const parties = [report.renter?.id, report.host?.id].filter(Boolean);
+    const snapshots = report.partySnapshots || {};
+    const hasBilateral = Object.values(snapshots).some(stage => Object.keys(stage || {}).length > 0);
+    return parties.length === 2 && ['checkin', 'checkout'].every(stage => hasBilateral
+      ? parties.every(owner => snapshots[stage]?.[owner] && report.partyConfirmations?.[stage]?.[owner]?.[parties.find(id => id !== owner)])
+      : parties.every(id => report.confirmations?.[stage]?.[id]));
+  })();
   const reasonValid = reason.trim().length >= 10 && reason.trim().length <= 2000;
   const decisionValid = Number.isInteger(report?.version) && report?.hasCheckout && (decision !== 'PASSED' || bothConfirmed);
   const quoteValid = !includeQuote || workshop.trim() && reference.trim() && total.trim() !== '' && Number.isFinite(Number(total)) && Number(total) > 0 && Number(total) <= 10000000 && Math.abs(Math.round(Number(total) * 100) - Number(total) * 100) < 0.000001;

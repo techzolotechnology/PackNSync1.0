@@ -75,9 +75,20 @@ export const getTrips = async (req, res) => {
         prisma.trip.count({ where }),
     ]);
 
+    const joinedTripIds = req.user && trips.length
+        ? new Set((await prisma.tripMember.findMany({
+            where: { userId: req.user.id, status: 'APPROVED', tripId: { in: trips.map((trip) => trip.id) } },
+            select: { tripId: true },
+        })).map((member) => member.tripId))
+        : new Set();
+    const data = trips.map((trip) => ({
+        ...trip,
+        canCheckBudget: Boolean(req.user && (trip.organizerId === req.user.id || joinedTripIds.has(trip.id))),
+    }));
+
     res.json({
         success: true,
-        data: trips,
+        data,
         pagination: { page: Number(page), limit: Number(limit), total, pages: Math.ceil(total / limit) },
     });
 };

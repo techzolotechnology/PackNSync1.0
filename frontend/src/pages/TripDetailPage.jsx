@@ -93,6 +93,10 @@ export default function TripDetailPage() {
     const [isEditing, setIsEditing] = useState(false);
     const [editForm, setEditForm] = useState(emptyEditForm);
     const [savingTrip, setSavingTrip] = useState(false);
+    const [budgetReadiness, setBudgetReadiness] = useState(null);
+    const [budgetCeiling, setBudgetCeiling] = useState('');
+    const [savingReadiness, setSavingReadiness] = useState(false);
+    const [readinessError, setReadinessError] = useState('');
 
     const refreshTrip = async () => {
         const res = await tripsApi.getById(id, inviteCode ? { invite: inviteCode } : undefined);
@@ -162,6 +166,42 @@ export default function TripDetailPage() {
         [trip, user]
     );
 
+    const isBudgetParticipant = Boolean(user && (user.id === trip?.organizerId || myMembership?.status === 'APPROVED'));
+    useEffect(() => {
+        let current = true;
+        if (!trip?.id || !isBudgetParticipant || !trip.budgetEstimate) {
+            setBudgetReadiness(null);
+            return () => { current = false; };
+        }
+        tripsApi.getBudgetReadiness(trip.id).then((res) => {
+            if (!current) return;
+            const summary = res.data.data;
+            setBudgetReadiness(summary);
+            setBudgetCeiling(summary.yourBudgetCeiling == null ? '' : String(summary.yourBudgetCeiling));
+            trackWebsiteEvent('budget_readiness_opened');
+        }).catch(() => { if (current) setReadinessError('Could not load private budget readiness. Try again.'); });
+        return () => { current = false; };
+    }, [trip?.id, trip?.budgetEstimate, isBudgetParticipant]);
+
+    const saveBudgetCeiling = async (event) => {
+        event.preventDefault();
+        const value = Number(budgetCeiling);
+        if (!Number.isSafeInteger(value) || value < 1 || value > 100000000) {
+            setReadinessError('Enter a whole-number amount from ₹1 to ₹10 crore.');
+            return;
+        }
+        setSavingReadiness(true);
+        setReadinessError('');
+        try {
+            const res = await tripsApi.saveBudgetReadiness(id, value);
+            setBudgetReadiness(res.data.data);
+            trackWebsiteEvent('budget_readiness_saved');
+            toast.success('Your private budget fit was saved.');
+        } catch (err) {
+            setReadinessError(err.response?.data?.message || 'Could not save your budget fit.');
+        } finally { setSavingReadiness(false); }
+    };
+
     // Finish a join that started before the visitor signed in.
     useEffect(() => {
         if (!user || !trip) return;
@@ -230,6 +270,7 @@ export default function TripDetailPage() {
         setIsJoining(true);
         try {
             const res = await tripsApi.join(id, trip?.viaInvite && inviteCode ? { inviteCode } : {});
+            if (res.data?.approved) trackWebsiteEvent('trip_join_completed');
             if (trip?.viaInvite && res.data?.approved) trackWebsiteEvent('invite_accepted');
             const fresh = await refreshTrip();
             if (res.data?.approved) {
@@ -618,6 +659,28 @@ export default function TripDetailPage() {
                             </p>
                         )}
                     </div>
+
+                    {isBudgetParticipant && trip.budgetEstimate > 0 && (
+                        <section className="card sidebar-card" aria-labelledby="budget-readiness-title">
+                            <h3 id="budget-readiness-title">Check your budget fit</h3>
+                            <p className="text-muted" style={{ fontSize: '0.88rem' }}>
+                                Your limit stays private. The group sees only an aggregate after at least three people respond.
+                            </p>
+                            {budgetReadiness && (
+                                <p role="status" className="text-muted" style={{ fontSize: '0.88rem' }}>
+                                    {budgetReadiness.readyCount == null
+                                        ? `${budgetReadiness.responseCount} response${budgetReadiness.responseCount === 1 ? '' : 's'} · ${budgetReadiness.remainingResponses} more needed for a group summary.`
+                                        : `${budgetReadiness.readyCount} of ${budgetReadiness.responseCount} respondents are within the ~₹${Number(trip.budgetEstimate).toLocaleString('en-IN')} estimate.`}
+                                </p>
+                            )}
+                            <form onSubmit={saveBudgetCeiling} style={{ display: 'grid', gap: 10 }}>
+                                <label htmlFor="budget-readiness-limit">Maximum comfortable trip spend (₹)</label>
+                                <input id="budget-readiness-limit" type="number" min="1" max="100000000" step="1" inputMode="numeric" value={budgetCeiling} onChange={(event) => setBudgetCeiling(event.target.value)} required />
+                                <button className="btn btn-primary" type="submit" disabled={savingReadiness}>{savingReadiness ? 'Saving…' : 'Save private budget fit'}</button>
+                            </form>
+                            {readinessError && <p role="alert" className="text-danger">{readinessError}</p>}
+                        </section>
+                    )}
 
                     {joinedUnverified && (
                         <div className="card sidebar-card">
