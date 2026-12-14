@@ -23,11 +23,13 @@ jobs:
       EXPO_PUBLIC_API_URL: https://api.pickandsync.com/api
       EXPO_NO_TELEMETRY: '1'
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # Compile the exact source the user reviewed.
-          ref: 2645fd7a5400651ced652ba70590319890f31559
-          persist-credentials: false
+      - name: Fetch the reviewed source
+        run: |
+          git init
+          git remote add origin https://github.com/techzolotechnology/PackNSync1.0.git
+          git fetch --depth=1 origin 2645fd7a5400651ced652ba70590319890f31559
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = 2645fd7a5400651ced652ba70590319890f31559
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
