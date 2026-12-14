@@ -1,53 +1,53 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 const gift = require('../mobile/assets/icons-3d/gift.png');
 const dateFormat = new Intl.DateTimeFormat('en-IN', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata',
 });
 
-export default function OfferPopup({ api, enabled }) {
+export default function OfferPopup({ api, ready, userId, onSignIn }) {
+  const [guestDismissed, setGuestDismissed] = useState(false);
+
+  useEffect(() => {
+    if (userId) setGuestDismissed(true);
+  }, [userId]);
+
+  if (!ready || (!userId && guestDismissed)) return null;
+
+  return <LaunchOffers key={userId ? 'account:' + userId : 'guest'} api={api} signedIn={Boolean(userId)}
+    onSignIn={onSignIn} onDismiss={userId ? undefined : () => setGuestDismissed(true)} />;
+}
+
+function LaunchOffers({ api, signedIn, onSignIn, onDismiss }) {
   const { height } = useWindowDimensions();
   const [offers, setOffers] = useState([]);
   const [claimed, setClaimed] = useState({});
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
-  const [open, setOpen] = useState(false);
-  const dismissed = useRef(new Set());
+  const [open, setOpen] = useState(true);
+  const [loadState, setLoadState] = useState('loading');
+  const [retry, setRetry] = useState(0);
   const claiming = useRef(false);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!signedIn || !open) return;
     let current = true;
-    let loading = false;
-    async function load() {
-      if (loading || claiming.current) return;
-      loading = true;
-      try {
-        const result = await api.get('/offers/popup');
-        if (!current) return;
-        const unseen = (result.data || []).filter(offer => !dismissed.current.has(offer.id));
-        setOffers(unseen);
-        setClaimed({});
-        setError(null);
-        setOpen(unseen.length > 0);
-      } catch {
-        // An optional offer should never block the dashboard.
-      } finally {
-        loading = false;
-      }
-    }
-    load();
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') load();
+    setLoadState('loading');
+    api.get('/offers/popup').then(result => {
+      if (!current) return;
+      setOffers(result.data || []);
+      setLoadState('ready');
+    }).catch(() => {
+      if (current) setLoadState('error');
     });
-    return () => { current = false; subscription.remove(); };
-  }, [api, enabled]);
+    return () => { current = false; };
+  }, [api, signedIn, open, retry]);
 
   const close = () => {
     if (claiming.current) return;
-    offers.forEach(offer => dismissed.current.add(offer.id));
     setOpen(false);
+    onDismiss?.();
   };
 
   const claim = async offer => {
@@ -57,7 +57,6 @@ export default function OfferPopup({ api, enabled }) {
     setError(null);
     try {
       const result = await api.post('/offers/' + encodeURIComponent(offer.id) + '/claim', {});
-      dismissed.current.add(offer.id);
       setClaimed(previous => ({ ...previous, [offer.id]: result.data.message }));
     } catch (err) {
       if (err.status === 404 || err.status === 409) {
@@ -71,7 +70,7 @@ export default function OfferPopup({ api, enabled }) {
     }
   };
 
-  if (!enabled || !open || !offers.length) return null;
+  if (!open) return null;
 
   return (
     <Modal transparent animationType="fade" visible onRequestClose={close}>
@@ -82,6 +81,23 @@ export default function OfferPopup({ api, enabled }) {
               <Image source={gift} style={styles.gift} resizeMode="contain" accessible={false} />
               <Text accessibilityRole="header" style={styles.title}>Your offers</Text>
             </View>
+            {!signedIn && <View style={styles.offer}>
+              <Text style={styles.body}>Sign in to see and claim offers available for your account.</Text>
+              <Pressable accessibilityRole="button" onPress={() => { close(); onSignIn?.(); }} style={styles.button}>
+                <Text style={styles.buttonText}>Continue to sign in</Text>
+              </Pressable>
+            </View>}
+            {signedIn && loadState === 'loading' && <View style={styles.offer}>
+              <ActivityIndicator color="#005ecb" accessibilityLabel="Loading offers" />
+              <Text accessibilityLiveRegion="polite" style={styles.body}>Checking your offers…</Text>
+            </View>}
+            {signedIn && loadState === 'error' && <View style={styles.offer}>
+              <Text accessibilityLiveRegion="polite" style={styles.body}>Your offers couldn’t load right now.</Text>
+              <Pressable accessibilityRole="button" onPress={() => setRetry(value => value + 1)} style={styles.button}>
+                <Text style={styles.buttonText}>Try again</Text>
+              </Pressable>
+            </View>}
+            {signedIn && loadState === 'ready' && !offers.length && <Text accessibilityLiveRegion="polite" style={styles.body}>You have no new offers right now.</Text>}
             {offers.map(offer => (
               <View key={offer.id} style={styles.offer}>
                 <Text accessibilityRole="header" style={styles.offerTitle}>{offer.title}</Text>
@@ -99,7 +115,7 @@ export default function OfferPopup({ api, enabled }) {
               </View>
             ))}
             <Pressable accessibilityRole="button" disabled={Boolean(busy)} onPress={close} style={styles.close}>
-              <Text style={styles.closeText}>{Object.keys(claimed).length ? 'Close offers' : 'Maybe later'}</Text>
+              <Text style={styles.closeText}>{offers.length && !Object.keys(claimed).length ? 'Maybe later' : 'Close offers'}</Text>
             </Pressable>
           </ScrollView>
         </View>

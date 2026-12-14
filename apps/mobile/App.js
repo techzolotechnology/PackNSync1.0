@@ -206,7 +206,7 @@ export default function App() {
           </ScrollView>
         </KeyboardAvoidingView>
         <BottomNav activeTab={tab} setTab={setTab} layout={layout} />
-        {user && <OfferPopup key={user.id} api={api} enabled={tab === 'Home'} />}
+        <OfferPopup api={api} ready={!restoring} userId={user?.id} onSignIn={() => setTab('Account')} />
       </SafeAreaView>
     </View>
   );

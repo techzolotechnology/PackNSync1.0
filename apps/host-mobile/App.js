@@ -41,6 +41,7 @@ export default function App() {
   const signOut = async () => { setUser(null); setRestoreError(''); await api.signOut(); };
   return <SafeAreaProvider><SafeAreaView style={styles.safe}><StatusBar style="dark" />
     {booting || restoreError ? <SessionScreen error={restoreError} onRetry={restore} onSignOut={signOut} /> : user ? <HostData key={user.id}><HostShell user={user} updateUser={setUser} onSignOut={signOut} /></HostData> : <AuthScreen onSignedIn={setUser} />}
+    <OfferPopup api={api} ready={!booting && !restoreError} userId={user?.id} />
   </SafeAreaView></SafeAreaProvider>;
 }
 
@@ -113,7 +114,6 @@ function HostShell({ user, updateUser, onSignOut }) {
       {failures.length > 0 && <Notice error action="Try again" onAction={refresh}>{failures.length === 1 ? resources[failures[0]].error : 'Some account information could not load.'} {failures.some((key) => resources[key]?.loaded) ? 'Previously loaded information may be out of date.' : ''}</Notice>}
       {initial ? <View style={{ minHeight: 350, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={c.blue} size="large" /><Body style={{ marginTop: 15 }}>Loading your host dashboard…</Body></View> : <Screen key={tab} user={user} updateUser={updateUser} navigate={navigate} onSignOut={onSignOut} layout={layout} />}
     </ScrollView>
-    <OfferPopup key={user.id} api={api} enabled={tab === 'Home' && !initial} />
     <View style={styles.nav} accessibilityRole="tablist">{tabs.map((item) => {
       const active = item.key === activeTab;
       return <Pressable
