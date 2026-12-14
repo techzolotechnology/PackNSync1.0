@@ -1001,7 +1001,8 @@ model Offer {
 model OfferRecipient {
   offerId   String
   userId    String
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
+  claimedAt DateTime?
 
   offer Offer @relation(fields: [offerId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
