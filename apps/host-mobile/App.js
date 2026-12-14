@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import OfferPopup from '../shared/OfferPopup';
 import { api, setSessionEndHandler } from './src/api';
 import { HostData, useHost } from './src/data';
 import { Body, Button, c, Card, Icon, IconButton, Label, Logo, Notice, Row, Title } from './src/ui';
@@ -112,6 +113,7 @@ function HostShell({ user, updateUser, onSignOut }) {
       {failures.length > 0 && <Notice error action="Try again" onAction={refresh}>{failures.length === 1 ? resources[failures[0]].error : 'Some account information could not load.'} {failures.some((key) => resources[key]?.loaded) ? 'Previously loaded information may be out of date.' : ''}</Notice>}
       {initial ? <View style={{ minHeight: 350, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={c.blue} size="large" /><Body style={{ marginTop: 15 }}>Loading your host dashboard…</Body></View> : <Screen key={tab} user={user} updateUser={updateUser} navigate={navigate} onSignOut={onSignOut} layout={layout} />}
     </ScrollView>
+    <OfferPopup key={user.id} api={api} enabled={tab === 'Home' && !initial} />
     <View style={styles.nav} accessibilityRole="tablist">{tabs.map((item) => {
       const active = item.key === activeTab;
       return <Pressable

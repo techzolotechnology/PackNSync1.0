@@ -1,8 +1,9 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('./prisma.js', () => ({ prisma: {} }));
+const db = vi.hoisted(() => ({ offerRecipient: { findMany: vi.fn(), updateMany: vi.fn() }, $transaction: vi.fn() }));
+vi.mock('./prisma.js', () => ({ prisma: db }));
 
-const { readOfferInput, discountFor, vehicleKind, describeDiscount } = await import('./offers.js');
+const { readOfferInput, discountFor, vehicleKind, describeDiscount, claimAssignedOffer, myOfferPopups } = await import('./offers.js');
 
 const NOW = new Date('2026-10-10T06:00:00Z');
 const base = { title: 'Diwali rides', message: 'Celebrate with a cheaper trip.', audience: 'ALL' };
@@ -70,5 +71,48 @@ describe('offer helpers', () => {
             .toBe('20% off bikes and scooters, up to ₹500');
         expect(describeDiscount({ discountType: 'FLAT', discountValue: 300, minBookingAmount: 2000, appliesTo: 'ALL' }))
             .toBe('₹300 off any car or bike, on bookings of ₹2,000+');
+    });
+});
+
+describe('in-app offer claims', () => {
+    const discount = {
+        id: 'discount', kind: 'DISCOUNT', title: 'Weekend rental', message: 'Book a weekend trip.',
+        discountType: 'FLAT', discountValue: 200, appliesTo: 'ALL', usesPerUser: 1,
+        grants: [], _count: { redemptions: 0 },
+    };
+    const credit = {
+        ...discount, id: 'credit', kind: 'CREDIT', grants: [{ remaining: 100, expiresAt: null }],
+    };
+
+    beforeEach(() => {
+        vi.resetAllMocks();
+        db.$transaction.mockImplementation(callback => callback(db));
+    });
+
+    it('shows only assigned, unclaimed offers with a remaining benefit', async () => {
+        db.offerRecipient.findMany.mockResolvedValue([
+            { offer: discount }, { offer: credit },
+            { offer: { ...discount, id: 'used', _count: { redemptions: 1 } } },
+        ]);
+        const offers = await myOfferPopups('member');
+        expect(offers.map(offer => offer.id)).toEqual(['discount', 'credit']);
+        expect(db.offerRecipient.findMany.mock.calls[0][0].where).toMatchObject({ userId: 'member', claimedAt: null, offer: { status: 'ACTIVE' } });
+    });
+
+    it('records a credit claim once without issuing wallet credit again', async () => {
+        db.offerRecipient.findMany
+            .mockResolvedValueOnce([{ offer: credit, claimedAt: null }])
+            .mockResolvedValueOnce([{ offer: credit, claimedAt: NOW }]);
+        db.offerRecipient.updateMany.mockResolvedValue({ count: 1 });
+        await expect(claimAssignedOffer('member', 'credit')).resolves.toContain('existing promo credit');
+        await expect(claimAssignedOffer('member', 'credit')).resolves.toContain('Offer claimed');
+        expect(db.offerRecipient.updateMany).toHaveBeenCalledTimes(1);
+        expect(db.offerRecipient.updateMany.mock.calls[0][0].where).toMatchObject({ userId: 'member', offerId: 'credit', claimedAt: null });
+    });
+
+    it('rejects an offer without an eligible recipient', async () => {
+        db.offerRecipient.findMany.mockResolvedValue([]);
+        await expect(claimAssignedOffer('member', 'other-offer')).rejects.toMatchObject({ statusCode: 404 });
+        expect(db.offerRecipient.updateMany).not.toHaveBeenCalled();
     });
 });

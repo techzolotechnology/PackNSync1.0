@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, AppState, BackHandler, KeyboardAvoidingView, Linking, Platform, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import OfferPopup from '../shared/OfferPopup';
 
 import AnimatedSplash from './components/AnimatedSplash';
 import AppHeader from './src/components/AppHeader';
@@ -205,6 +206,7 @@ export default function App() {
           </ScrollView>
         </KeyboardAvoidingView>
         <BottomNav activeTab={tab} setTab={setTab} layout={layout} />
+        {user && <OfferPopup key={user.id} api={api} enabled={tab === 'Home'} />}
       </SafeAreaView>
     </View>
   );

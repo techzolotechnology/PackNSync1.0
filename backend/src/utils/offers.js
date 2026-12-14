@@ -186,3 +186,72 @@ export async function myAvailableDiscounts(userId, now = new Date()) {
         }))
         .filter((o) => o.usesLeft > 0);
 }
+
+/** Find account offers that still have a benefit the user can use. */
+async function popupOffers(userId, { offerId, now = new Date(), client = prisma } = {}) {
+    const activeGrant = {
+        userId, remaining: { gt: 0 }, expiredAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+    };
+    const recipients = await client.offerRecipient.findMany({
+        where: {
+            userId,
+            ...(offerId ? { offerId } : { claimedAt: null }),
+            offer: {
+                status: 'ACTIVE',
+                OR: [
+                    { kind: 'DISCOUNT', OR: [{ validUntil: null }, { validUntil: { gt: now } }] },
+                    { kind: 'CREDIT', grants: { some: activeGrant } },
+                ],
+            },
+        },
+        orderBy: [{ createdAt: 'desc' }, { offerId: 'asc' }],
+        select: {
+            claimedAt: true,
+            offer: {
+                include: {
+                    grants: { where: activeGrant, take: 1, select: { remaining: true, expiresAt: true } },
+                    _count: { select: { redemptions: { where: { userId } } } },
+                },
+            },
+        },
+    });
+    return recipients.flatMap(({ offer, claimedAt }) => {
+        const { id, kind, title, message } = offer;
+        const grant = offer.grants[0];
+        if (kind === 'DISCOUNT' && offer._count.redemptions >= offer.usesPerUser) return [];
+        if (kind === 'CREDIT' && !grant) return [];
+        return [{
+            id, kind, title, message, claimedAt,
+            summary: grant ? '₹' + Number(grant.remaining).toLocaleString('en-IN') + ' promo credit in your wallet' : describeDiscount(offer),
+            validUntil: grant ? grant.expiresAt : offer.validUntil,
+        }];
+    });
+}
+
+export async function myOfferPopups(userId) {
+    const offers = await popupOffers(userId);
+    return offers.slice(0, 8).map(({ claimedAt, ...offer }) => offer);
+}
+
+/** Acknowledging an assigned offer never creates another wallet grant or records a rental redemption. */
+export async function claimAssignedOffer(userId, offerId) {
+    return prisma.$transaction(async (tx) => {
+        const now = new Date();
+        const [offer] = await popupOffers(userId, { offerId, now, client: tx });
+        if (!offer) throw new AppError('This offer is no longer available.', 404);
+        if (!offer.claimedAt) {
+            const update = await tx.offerRecipient.updateMany({
+                where: { userId, offerId, claimedAt: null, offer: { status: 'ACTIVE' } },
+                data: { claimedAt: now },
+            });
+            if (!update.count) {
+                const [existing] = await popupOffers(userId, { offerId, now, client: tx });
+                if (!existing?.claimedAt) throw new AppError('This offer is no longer available.', 409);
+            }
+        }
+        return offer.kind === 'CREDIT'
+            ? 'Offer claimed. Your existing promo credit is available for eligible rentals.'
+            : 'Offer claimed. Your discount applies automatically when you pay for an eligible rental.';
+    });
+}
