@@ -22,6 +22,12 @@
     }
   },
   "submit": {
+    "production-draft": {
+      "android": {
+        "track": "production",
+        "releaseStatus": "draft"
+      }
+    },
     "closed-testing": {
       "android": {
         "track": "alpha",
