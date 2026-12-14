@@ -38,6 +38,7 @@ import { prisma } from './utils/prisma.js';
 import { prepareWebsiteGrowth } from './utils/prepareWebsiteGrowth.js';
 import { prepareExploreAiChat } from './utils/prepareExploreAiChat.js';
 import { prepareTravelBlog } from './utils/prepareTravelBlog.js';
+import { prepareOfferClaims } from './utils/prepareOfferClaims.js';
 import { reconcileHostRefreshMigration } from './utils/reconcileHostRefreshMigration.js';
 import { releaseDueEarnings } from './utils/hostEarnings.js';
 import { expireDuePromoGrants, remindExpiringPromoGrants } from './utils/promoGrants.js';
@@ -274,6 +275,8 @@ if (process.env.NODE_ENV !== 'test' && process.env.DISABLE_SWEEPS !== 'true') {
 
 if (process.env.NODE_ENV === 'production') {
   assertProductionSecrets();
+  // Render starts Node directly. Finish the offer migration before serving requests.
+  await prepareOfferClaims(prisma);
   reconcileHostRefreshMigration({ liveClient: prisma, databaseUrl: process.env.DATABASE_URL })
     .then(() => { hostSessionMigration = 'clear'; })
     .catch((error) => {
