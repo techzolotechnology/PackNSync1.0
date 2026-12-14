@@ -381,18 +381,22 @@ export default function WalletPage() {
                         ) : (
                             <ul className="wallet-tx-list">
                                 {txs.map((tx) => {
+                                    const failed = tx.status === 'FAILED';
                                     const out = ['SPEND', 'WITHDRAW', 'EXPIRE'].includes(tx.type);
                                     return (
-                                        <li key={tx.id}>
+                                        <li key={tx.id} className={failed ? 'wallet-tx-failed' : undefined}>
                                             <div>
-                                                <strong>{txLabel(tx)}</strong>
+                                                <strong>
+                                                    {failed && <span className="wallet-tx-failed-icon" aria-hidden="true">×</span>}
+                                                    {txLabel(tx)}
+                                                </strong>
                                                 <span>{tx.description || tx.referenceId || '—'}</span>
                                                 <small>
                                                     {format(new Date(tx.createdAt), 'MMM d, yyyy · h:mm a')} · {tx.status}
                                                 </small>
                                             </div>
                                             <em className={out ? 'out' : 'in'}>
-                                                {out ? '−' : '+'}₹{Number(tx.amount).toLocaleString('en-IN')}
+                                                {failed ? '' : out ? '−' : '+'}₹{Number(tx.amount).toLocaleString('en-IN')}
                                             </em>
                                         </li>
                                     );

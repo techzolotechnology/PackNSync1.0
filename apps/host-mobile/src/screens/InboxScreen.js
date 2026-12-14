@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { api } from '../api';
 import { useHost } from '../data';
 import { money, shortDate } from '../model';
-import { Badge, Body, Button, Card, Chips, Empty, IconBadge, Label, Notice, PageIntro, Row, Section, Title } from '../ui';
+import { Badge, Body, Button, c, Card, Chips, Empty, Icon, IconBadge, Label, Notice, PageIntro, Row, Section, Title } from '../ui';
 
 export default function InboxScreen({ navigate, layout }) {
   const { resources, refresh } = useHost();
@@ -38,13 +38,20 @@ export default function InboxScreen({ navigate, layout }) {
     </> : <>
       <Section title="Recent transactions" />
       {resources.transactions?.error && <Notice error>{resources.transactions.error}</Notice>}
-      {(resources.transactions?.data || []).map((tx) => <Card key={tx.id}>
-        <Row style={styles.transaction}>
-          <View style={styles.copy}><Label>{tx.description || tx.type}</Label><Body>{shortDate(tx.createdAt)} · {tx.type}</Body></View>
-          <Title style={styles.amount}>{money(tx.amount, resources.wallet?.data?.currency)}</Title>
-        </Row>
-        <Badge tone={tx.status === 'SUCCESS' ? 'green' : tx.status === 'FAILED' ? 'red' : 'amber'}>{tx.status}</Badge>
-      </Card>)}
+      {(resources.transactions?.data || []).map((tx) => {
+        const failed = tx.status === 'FAILED';
+        return <Card key={tx.id}>
+          <Row style={styles.transaction}>
+            {failed && <Icon name="close-circle" color={c.red} />}
+            <View style={styles.copy}>
+              <Label style={failed && styles.failed}>{tx.description || tx.type}</Label>
+              <Body>{shortDate(tx.createdAt)} · {tx.type}</Body>
+            </View>
+            <Title style={[styles.amount, failed && styles.failed]}>{money(tx.amount, resources.wallet?.data?.currency)}</Title>
+          </Row>
+          <Badge tone={failed ? 'red' : tx.status === 'SUCCESS' ? 'green' : 'amber'}>{tx.status}</Badge>
+        </Card>;
+      })}
       {!resources.transactions?.data?.length && !resources.transactions?.error && <Empty icon="3d-wallet" title="No wallet activity yet" text="Released earnings, withdrawals and other wallet activity appear here." />}
     </>}
   </View>;
@@ -57,4 +64,5 @@ const styles = StyleSheet.create({
   date: { fontSize: 12 },
   transaction: { justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 },
   amount: { fontSize: 20, flexShrink: 1 },
+  failed: { color: c.red },
 });

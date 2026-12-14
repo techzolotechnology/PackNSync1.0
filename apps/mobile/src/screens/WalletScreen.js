@@ -221,7 +221,8 @@ export default function WalletScreen({ user, setTab, layout, deepLinkOrderId, cl
         ) : txs.length === 0 ? (
           <EmptyState icon="receipt-outline" title="No transactions yet" text="Money you add, spend or earn shows up here." />
         ) : txs.map((tx, index) => {
-          const look = txStyle(tx);
+          const failed = tx.status === 'FAILED';
+          const look = failed ? { label: 'Failed transaction', icon: 'close-circle', tone: 'red' } : txStyle(tx);
           const out = txOut(tx);
           return (
             <ListRow
@@ -232,7 +233,7 @@ export default function WalletScreen({ user, setTab, layout, deepLinkOrderId, cl
               subtitle={tx.description || '—'}
               caption={`${shortDate(tx.createdAt)}${tx.status !== 'SUCCESS' ? ` · ${tx.status.toLowerCase()}` : ''}`}
               last={index === txs.length - 1}
-              right={<Text style={[styles.amount, out ? styles.amountOut : styles.amountIn]}>{out ? '−' : '+'}{rupees(tx.amount)}</Text>}
+              right={<Text style={[styles.amount, failed || out ? styles.amountOut : styles.amountIn]}>{failed ? '' : out ? '−' : '+'}{rupees(tx.amount)}</Text>}
             />
           );
         })}

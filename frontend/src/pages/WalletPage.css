@@ -209,6 +209,26 @@
     color: #9b3b3b;
 }
 
+.wallet-tx-list .wallet-tx-failed strong,
+.wallet-tx-list .wallet-tx-failed small,
+.wallet-tx-list .wallet-tx-failed em,
+.wallet-tx-list .wallet-tx-failed .wallet-tx-failed-icon {
+    color: #ae3539;
+}
+
+.wallet-tx-list .wallet-tx-failed-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.2em;
+    height: 1.2em;
+    margin-inline-end: 0.4em;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    font-size: inherit;
+    line-height: 1;
+}
+
 .wallet-linkish {
     background: none;
     border: none;
