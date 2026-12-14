@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, AppState, BackHandler, KeyboardAvoidingView, Linking, Platform, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
@@ -8,17 +8,17 @@ import BottomNav from './src/components/BottomNav';
 import { api } from './src/api';
 import { loadRefreshToken, saveRefreshToken } from './src/session';
 import { addNotificationResponseListener, registerForPush } from './src/push';
-import { AccountScreen, BookingsScreen, GuestSplitterScreen, HomeScreen, RentalsScreen, TripsScreen, WalletScreen } from './src/screens';
+import { AccountScreen, BookingsScreen, HomeScreen, MapScreen, RentalsScreen, TripsScreen, WalletScreen } from './src/screens';
 import { colors, createLayout } from './src/theme';
 
 const screens = {
   Home: HomeScreen,
   Trips: TripsScreen,
   Rentals: RentalsScreen,
+  Map: MapScreen,
   Bookings: BookingsScreen,
   Wallet: WalletScreen,
   Account: AccountScreen,
-  Split: GuestSplitterScreen,
 };
 const signedInScreens = ['Bookings', 'Wallet', 'Account'];
 
@@ -31,47 +31,46 @@ function readAppLink(url) {
 }
 
 export default function App() {
-  const { width, height } = useWindowDimensions();
-  const layout = useMemo(() => createLayout(width, height), [width, height]);
+  const { width, height, fontScale } = useWindowDimensions();
+  const layout = useMemo(() => createLayout(width, height, fontScale), [width, height, fontScale]);
   const [tab, setTabState] = useState('Home');
+  const [pickupCity, setPickupCity] = useState('');
   const [user, setUser] = useState(null);
   const [restoring, setRestoring] = useState(true);
   const [booted, setBooted] = useState(false);
   const finishBoot = useCallback(() => setBooted(true), []);
   const [deepLinkOrderId, setDeepLinkOrderId] = useState(null);
-  const [splitDraft, setSplitDraft] = useState(null);
   const tabRef = useRef('Home');
   const history = useRef([]);
   const scrollRef = useRef(null);
   const userRef = useRef(null);
   userRef.current = user;
 
-  const setTab = useCallback((next) => {
+  const setTab = useCallback((next, rentalPickup = '') => {
     if (!screens[next]) return;
     // Tapping the tab you are on scrolls back to the top.
     if (next === tabRef.current) {
       scrollRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
+    if (next === 'Rentals') setPickupCity(rentalPickup);
     history.current = [...history.current.slice(-19), tabRef.current];
     tabRef.current = next;
     setTabState(next);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, []);
 
-  const goBack = useCallback(() => {
-    const previous = history.current.pop();
-    if (!previous) return false;
-    tabRef.current = previous;
-    setTabState(previous);
-    return true;
-  }, []);
-
-  // Android back goes to the previous screen, then leaves the app.
+  // Android back goes to the previous tab, then leaves the app.
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', goBack);
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const previous = history.current.pop();
+      if (!previous) return false;
+      tabRef.current = previous;
+      setTabState(previous);
+      return true;
+    });
     return () => sub.remove();
-  }, [goBack]);
+  }, []);
 
   // Stay signed in: the refresh token lives in secure storage and is swapped on every refresh.
   // One attempt at a time: two refreshes with the same token would end the session.
@@ -155,16 +154,20 @@ export default function App() {
 
   const clearDeepLink = useCallback(() => setDeepLinkOrderId(null), []);
   const Screen = screens[tab];
-  const navigationTab = tab === 'Split' ? history.current.at(-1) ?? 'Home' : tab;
   const waitingForSession = restoring && !user && signedInScreens.includes(tab);
 
   if (!booted) return <AnimatedSplash onDone={finishBoot} />;
 
   return (
     <View style={styles.root}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <View style={styles.skyGlow} />
+        <View style={styles.roadLoop} />
+        <View style={styles.routeMarker} />
+      </View>
       <SafeAreaView style={styles.safeArea}>
         <StatusBar style="dark" />
-        <AppHeader activeTab={navigationTab} setTab={setTab} layout={layout} user={user} />
+        <AppHeader activeTab={tab} setTab={setTab} layout={layout} user={user} />
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView
             ref={scrollRef}
@@ -191,24 +194,28 @@ export default function App() {
                   setUser={setUser}
                   setTab={setTab}
                   layout={layout}
+                  initialPickupCity={pickupCity}
+                  onChoosePickup={(city) => setTab('Rentals', city)}
                   deepLinkOrderId={deepLinkOrderId}
                   clearDeepLink={clearDeepLink}
                   registerRefresh={registerRefresh}
-                  {...(tab === 'Split' && { splitDraft, setSplitDraft, goBack })}
                 />
               )}
             </Animated.View>
           </ScrollView>
         </KeyboardAvoidingView>
-        <BottomNav activeTab={navigationTab} setTab={setTab} layout={layout} />
+        <BottomNav activeTab={tab} setTab={setTab} layout={layout} />
       </SafeAreaView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bluePale },
-  safeArea: { flex: 1, backgroundColor: colors.bluePale },
+  root: { flex: 1, backgroundColor: colors.bluePale, overflow: 'hidden' },
+  safeArea: { flex: 1, backgroundColor: 'transparent' },
+  skyGlow: { position: 'absolute', top: -170, right: -120, width: 360, height: 360, borderRadius: 180, backgroundColor: 'rgba(255,255,255,0.72)' },
+  roadLoop: { position: 'absolute', left: -180, bottom: 70, width: 430, height: 230, borderRadius: 180, borderWidth: 22, borderColor: 'rgba(0,123,255,0.035)', transform: [{ rotate: '-18deg' }] },
+  routeMarker: { position: 'absolute', left: 48, bottom: 156, width: 18, height: 18, borderRadius: 9, backgroundColor: 'rgba(255,200,75,0.5)', borderWidth: 4, borderColor: 'rgba(255,255,255,0.82)' },
   flex: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   content: { width: '100%', alignSelf: 'center' },

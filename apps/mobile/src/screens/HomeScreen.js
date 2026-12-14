@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Image, ImageBackground, Linking, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Image, ImageBackground, Linking, StyleSheet, Text, View } from 'react-native';
 
 import { api, rupees } from '../api';
 import { colors } from '../theme';
@@ -7,17 +7,16 @@ import { AppButton, Icon, IconCircle, ResponsiveGrid, Surface } from '../compone
 import { openHostApp } from '../utils/hostApp';
 
 const quickActions = [
-  { tab: 'Rentals', icon: 'car-sport', tone: 'blue', title: 'Find a ride', caption: 'Cars & bikes near you' },
-  { tab: 'Trips', icon: 'people', tone: 'green', title: 'Group trips', caption: 'Join or start one' },
-  { tab: 'Split', icon: 'git-compare-outline', tone: 'green', title: 'Split expenses', caption: 'No sign-in needed' },
-  { tab: 'Wallet', icon: 'wallet', tone: 'gold', title: 'Wallet', caption: 'Pay & add money' },
+  { tab: 'Rentals', icon: '3d-car', tone: 'blue', title: 'Find a ride', caption: 'Cars, bikes & scooters' },
+  { tab: 'Trips', icon: '3d-trips', tone: 'green', title: 'Group trips', caption: 'Join or start one' },
+  { tab: 'Wallet', icon: '3d-wallet', tone: 'gold', title: 'Wallet', caption: 'Pay & add money' },
   { onPress: openHostApp, icon: 'key', tone: 'blue', title: 'Host a vehicle', caption: 'Open Host app' },
 ];
 
 const featureCards = [
-  ['people-circle', 'Travel Together', 'Join group trips and keep every shared expense clear from the first plan to the final split.'],
-  ['car-sport', 'Cars & Bikes', 'Find community-hosted wheels with simple dates, transparent pricing, and one familiar flow.'],
-  ['shield-checkmark', 'Verified people', 'Hosts and renters verify their ID before booking, so you know who you are travelling with.'],
+  ['3d-trips', 'Travel Together', 'Join group trips and keep every shared expense clear from the first plan to the final split.'],
+  ['3d-car', 'Cars & Bikes', 'Find community-hosted wheels with simple dates, transparent pricing, and one familiar flow.'],
+  ['3d-identity', 'Verified people', 'Hosts and renters verify their ID before booking, so you know who you are travelling with.'],
 ];
 
 const highlights = [
@@ -34,12 +33,8 @@ function greeting() {
 }
 
 export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
-  const { fontScale } = useWindowDimensions();
   const [wallet, setWallet] = useState(null);
   const [premiumBannerPrice, setPremiumBannerPrice] = useState(null);
-  let shortcutColumns = 2;
-  if (layout.tablet) shortcutColumns = layout.width >= 1000 ? 5 : 3;
-  if (fontScale > 1.25) shortcutColumns = 1;
 
   const loadWallet = useCallback(async () => {
     if (!user) return setWallet(null);
@@ -82,7 +77,7 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
         </Text>
       </ImageBackground>
 
-      <ResponsiveGrid columns={shortcutColumns} gap={12}>
+      <ResponsiveGrid columns={layout.tablet ? 4 : 2} gap={12}>
         {quickActions.map((action) => (
           <Surface key={action.title} onPress={action.onPress ?? (() => setTab(action.tab))} style={styles.tile}>
             <IconCircle name={action.icon} tone={action.tone} size={46} />
@@ -94,7 +89,7 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
 
       {user && wallet && (
         <Surface onPress={() => setTab('Wallet')} style={styles.walletStrip}>
-          <View style={styles.walletIcon}><Icon name="wallet" size={22} color={colors.white} /></View>
+          <View style={styles.walletIcon}><Icon name="3d-wallet" size={28} /></View>
           <View style={styles.flex}>
             <Text style={styles.walletLabel}>Wallet balance</Text>
             <Text style={styles.walletAmount}>{rupees(wallet.balance)}</Text>
@@ -116,7 +111,7 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
       {premiumBannerPrice !== null && (
         <Surface style={[styles.premiumBanner, layout.compact && styles.premiumBannerCompact]}>
           <View style={styles.premiumCopy}>
-            <Text style={styles.premiumEyebrow}>PREMIUM PLACEMENT</Text>
+            <View style={styles.premiumLabel}><Icon name="3d-premium" size={28} /><Text style={styles.premiumEyebrow}>PREMIUM PLACEMENT</Text></View>
             <Text style={styles.premiumTitle}>Feature your travel or rental offer</Text>
             <Text style={styles.premiumSubtitle}>₹5 for the first 30 days, then {rupees(premiumBannerPrice)}/month per banner. Auto-renews until cancelled.</Text>
           </View>
@@ -160,7 +155,7 @@ const styles = StyleSheet.create({
   title: { color: colors.white, fontWeight: '900', letterSpacing: -1.4, maxWidth: 850, textAlign: 'center' },
   subtitle: { color: '#f0f7ff', fontSize: 16, lineHeight: 23, maxWidth: 700, marginTop: 12, textAlign: 'center' },
   subtitleTablet: { fontSize: 18, lineHeight: 27 },
-  tile: { minHeight: 148, flexGrow: 1, padding: 16 },
+  tile: { minHeight: 148, padding: 16 },
   tileTitle: { color: colors.navy, fontSize: 16, fontWeight: '900', marginTop: 12 },
   tileCaption: { color: colors.muted, fontSize: 13, marginTop: 3, lineHeight: 18 },
   walletStrip: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.blueDark, borderColor: colors.blueDark },
@@ -174,6 +169,7 @@ const styles = StyleSheet.create({
   premiumBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, backgroundColor: colors.navy, borderColor: colors.navy },
   premiumBannerCompact: { flexDirection: 'column', alignItems: 'stretch' },
   premiumCopy: { flex: 1, minWidth: 0, gap: 5 },
+  premiumLabel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7 },
   premiumEyebrow: { color: '#ffd477', fontSize: 11, fontWeight: '900', letterSpacing: 1.1 },
   premiumTitle: { color: colors.white, fontSize: 17, fontWeight: '900' },
   premiumSubtitle: { color: '#d5e7f8', fontSize: 13, lineHeight: 18 },

@@ -79,6 +79,7 @@ const TAB_FOR_TYPE = {
  * Returns an unsubscribe function. `onOpen(tab)` is called with the target tab.
  */
 export function addNotificationResponseListener(onOpen) {
+  if (Platform.OS === 'web') return () => {};
   const handle = (response) => {
     const type = response?.notification?.request?.content?.data?.type;
     const tab = TAB_FOR_TYPE[type];
