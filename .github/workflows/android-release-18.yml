@@ -1,0 +1,58 @@
+name: Compile reviewed Android release 18
+
+on:
+  push:
+    branches: [ci/android-release-18]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: mobile
+            name: customer
+          - app: host-mobile
+            name: host
+    env:
+      EXPO_PUBLIC_API_URL: https://api.pickandsync.com/api
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Compile the exact source the user reviewed.
+          ref: 2645fd7a5400651ced652ba70590319890f31559
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --ignore-scripts
+      - name: Generate native Android project
+        working-directory: apps/${{ matrix.app }}
+        run: npx --offline expo prebuild --platform android --no-install
+      - name: Compile unsigned release bundle
+        working-directory: apps/${{ matrix.app }}/android
+        run: |
+          grep -q 'signingConfig signingConfigs.debug' app/build.gradle
+          sed -i '/^[[:space:]]*signingConfig signingConfigs.debug[[:space:]]*$/d' app/build.gradle
+          ./gradlew :app:bundleRelease --no-daemon --max-workers=2
+          unzip -Z1 app/build/outputs/bundle/release/app-release.aab > aab-entries.txt
+          if grep -Eiq '^META-INF/[^/]+\.(RSA|DSA|EC|SF)$' aab-entries.txt; then
+            echo 'Expected an unsigned Android app bundle.'
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pickandsync-${{ matrix.name }}-18-unsigned
+          path: apps/${{ matrix.app }}/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 1
