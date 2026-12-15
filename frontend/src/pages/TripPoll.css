@@ -1,0 +1,135 @@
+.pakki {
+    width: min(100% - 28px, 1050px);
+    margin: 24px auto 80px;
+    color: #102947;
+    overflow-wrap: anywhere;
+}
+.pakki :is(header, section, form) {
+    display: grid;
+    align-content: start;
+    gap: 14px;
+    min-width: 0;
+}
+.pakki > header,
+.pakki > form,
+.pakki section {
+    padding: clamp(16px, 3vw, 32px);
+    border-radius: 24px;
+    background: white;
+    box-shadow: 0 10px 35px #133f7414;
+    border: 1px solid #dae6f4;
+}
+.pakki > header {
+    background: linear-gradient(115deg, #06284b, #065fcd);
+    color: white;
+    margin-bottom: 16px;
+}
+.pakki header strong {
+    font-size: 12px;
+    color: #ffd974;
+    letter-spacing: 1.6px;
+}
+.pakki :is(h1, h2, h3, p) {
+    margin: 0;
+    color: inherit;
+    line-height: 1.4;
+}
+.pakki h1 {
+    font-size: clamp(30px, 5vw, 50px);
+}
+.pakki small {
+    color: #485f78;
+    line-height: 1.55;
+    font-size: 14px;
+}
+.pakki label {
+    display: grid;
+    gap: 6px;
+    font-weight: 600;
+    min-width: 0;
+}
+.pakki :is(input, select, button, a) {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 46px;
+    border-radius: 13px;
+    border: 1px solid #aabed7;
+    background: white;
+    color: inherit;
+    font: inherit;
+    padding: 10px 14px;
+}
+.pakki input:not([type='checkbox']) {
+    width: 100%;
+}
+.pakki :is(button, a) {
+    background: #005ec9;
+    color: white;
+    border: none;
+    font-weight: 700;
+    text-decoration: none;
+    text-align: center;
+    cursor: pointer;
+}
+.pakki .secondary {
+    background: #eaf3ff;
+    color: #064b99;
+}
+.pakki .whatsapp {
+    background: #067453;
+}
+.pakki button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+.pakki :is(button, a):hover {
+    filter: brightness(0.93);
+}
+.pakki progress {
+    accent-color: #0877ee;
+    width: 100%;
+    height: 16px;
+}
+.pk-grid,
+.pk-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+.pakki .pk-row,
+.pakki .pk-check {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+.pakki .pk-check {
+    justify-content: flex-start;
+}
+.pakki .pk-row input {
+    flex: 1 1 160px;
+}
+.pakki input[type='checkbox'] {
+    width: 22px;
+    accent-color: #006ce5;
+}
+.pakki [role] {
+    position: sticky;
+    bottom: 12px;
+    background: #e3f9ef;
+    color: #04573a;
+    padding: 16px;
+    border-radius: 14px;
+}
+.pakki [role='alert'] {
+    background: #ffebeb;
+    color: #971717;
+}
+@media (max-width: 760px) {
+    .pk-grid,
+    .pk-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

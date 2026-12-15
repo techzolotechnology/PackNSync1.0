@@ -10,18 +10,21 @@ import { ROUTE_SEO, TRIP_SPLITTER_EXAMPLE, TRIP_SPLITTER_HEADER } from '../seo/s
 import './Destinations.css';
 import './CostSplitterPage.css';
 
-const DRAFT_KEY = 'pns.splitter.v1';
+function draftKey() {
+    const id = new URLSearchParams(window.location.search).get('poll');
+    return /^[a-f0-9-]{36}$/.test(id) ? 'pns.splitter.poll.' + id : 'pns.splitter.v1';
+}
 let seq = 0;
 const uid = (prefix) => `${prefix}${Date.now().toString(36)}${(seq += 1)}`;
 
 function initialState() {
     const fromLink = window.location.hash.length > 1 ? decodeState(window.location.hash.slice(1)) : null;
-    if (fromLink) return fromLink;
+    if (fromLink && draftKey() === 'pns.splitter.v1') return fromLink;
     try {
-        const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+        const saved = JSON.parse(localStorage.getItem(draftKey()) || 'null');
         if (Array.isArray(saved?.people) && Array.isArray(saved?.expenses)) return saved;
     } catch { /* ignore */ }
-    return { people: [], expenses: [] };
+    return fromLink || { people: [], expenses: [] };
 }
 
 const emptyExpense = { title: '', amount: '', paidBy: '', splitAmong: [] };
@@ -42,7 +45,7 @@ export default function CostSplitterPage() {
 
     useEffect(() => {
         try {
-            localStorage.setItem(DRAFT_KEY, JSON.stringify({ people, expenses }));
+            localStorage.setItem(draftKey(), JSON.stringify({ people, expenses }));
         } catch { /* storage blocked */ }
     }, [people, expenses]);
 

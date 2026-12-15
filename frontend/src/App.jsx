@@ -51,6 +51,7 @@ const DestinationPage = lazy(loadDestination);
 const GuidesPage = lazy(loadGuides);
 const BlogPage = lazy(loadBlog);
 const GuidePage = lazy(loadGuide);
+const TripPoll = lazy(() => import('./pages/TripPoll.jsx'));
 const CostSplitterPage = lazy(loadCostSplitter);
 const ComparePage = lazy(loadCompare);
 const BecomeHostPage = lazy(loadBecomeHost);
@@ -250,6 +251,7 @@ export default function App() {
                     <Route path="/blog/:slug?" element={<BlockAdminFromApp><BlogPage /></BlockAdminFromApp>} />
                     <Route path="/guides" element={<BlockAdminFromApp><GuidesPage /></BlockAdminFromApp>} />
                     <Route path="/guides/:slug" element={<BlockAdminFromApp><GuidePage /></BlockAdminFromApp>} />
+                    <Route path="/tools/trip-pakki-hai" element={<TripPoll />} />
                     <Route path="/tools/trip-cost-splitter" element={<CostSplitterPage />} />
                     <Route path="/split-expenses-app" element={<BlockAdminFromApp><ComparePage /></BlockAdminFromApp>} />
                     <Route path="/become-a-host" element={<BlockAdminFromApp><BecomeHostPage /></BlockAdminFromApp>} />

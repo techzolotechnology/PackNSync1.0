@@ -280,6 +280,7 @@ export default function HomePage() {
                         <Link to="/trips/create" className="home-btn primary" onClick={() => trackWebsiteEvent('planner_opened')}>
                             Plan a group trip
                         </Link>
+                        <Link to="/tools/trip-pakki-hai/" className="home-btn soft">Trip Pakki Hai? Vote on dates</Link>
                         <Link to="/tools/trip-cost-splitter/" className="home-btn soft" onClick={() => trackWebsiteEvent('splitter_opened')}>
                             Split trip costs
                         </Link>
