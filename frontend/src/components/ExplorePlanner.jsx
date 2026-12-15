@@ -234,7 +234,10 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                     <p className="explore-planner-lead">
                         Destination, dates, pace, budget, and traveler type → ordered day plans.
                         {meta && (
-                            <span> · OpenAI {meta.openai ? 'on' : 'heuristic fallback'}</span>
+                            <span>
+                                {' '}· {meta.openai ? 'AI personalization' : 'template planning'}
+                                {meta.googlePlaces ? ' · Google Maps place matching when available' : ' · map place matching unavailable'}
+                            </span>
                         )}
                     </p>
 

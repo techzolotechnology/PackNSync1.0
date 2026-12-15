@@ -48,7 +48,7 @@ const typeForIntents = (intents = []) => {
 };
 
 const PLACE_FIELDS = [
-    'id', 'displayName', 'formattedAddress', 'location', 'types', 'priceLevel', 'rating', 'userRatingCount',
+    'id', 'displayName', 'formattedAddress', 'location', 'types', 'priceLevel', 'rating', 'userRatingCount', 'regularOpeningHours',
 ].map((field) => `places.${field}`).join(',');
 
 const PLACE_PRICES = {
@@ -57,6 +57,13 @@ const PLACE_PRICES = {
     PRICE_LEVEL_MODERATE: 2,
     PRICE_LEVEL_EXPENSIVE: 3,
     PRICE_LEVEL_VERY_EXPENSIVE: 4,
+};
+
+const normalizeOpeningTime = (value, fallback = null) => {
+    if (typeof value !== 'string') return fallback;
+    if (/^\d{2}:\d{2}$/.test(value)) return value;
+    if (/^\d{4}$/.test(value)) return `${value.slice(0, 2)}:${value.slice(2)}`;
+    return fallback;
 };
 
 async function newPlacesSearch({ key, query, lat, lng, radiusMeters, limit, signal }) {
@@ -85,6 +92,12 @@ async function newPlacesSearch({ key, query, lat, lng, radiusMeters, limit, sign
             priceLevel: PLACE_PRICES[p.priceLevel] ?? null,
             rating: p.rating ?? null,
             userRatingsTotal: p.userRatingCount ?? null,
+            openingPeriods: (p.regularOpeningHours?.periods || []).map((period) => ({
+                openDay: period.open?.day,
+                openTime: normalizeOpeningTime(period.open?.time),
+                closeDay: period.close?.day ?? period.open?.day,
+                closeTime: normalizeOpeningTime(period.close?.time, '23:59'),
+            })),
             vibeTags: (p.types || []).slice(0, 5),
             summary: p.types?.[0]?.replace(/_/g, ' ') || 'Google Place',
             source: 'google_places',
@@ -145,6 +158,12 @@ export async function googlePlacesTextSearch({
         priceLevel: r.price_level ?? null,
         rating: r.rating ?? null,
         userRatingsTotal: r.user_ratings_total ?? null,
+        openingPeriods: (r.opening_hours?.periods || []).map((period) => ({
+            openDay: period.open?.day,
+            openTime: normalizeOpeningTime(period.open?.time),
+            closeDay: period.close?.day ?? period.open?.day,
+            closeTime: normalizeOpeningTime(period.close?.time, '23:59'),
+        })),
         vibeTags: (r.types || []).slice(0, 5),
         hours: r.opening_hours?.open_now != null
             ? (r.opening_hours.open_now ? 'Open now' : 'Closed now')

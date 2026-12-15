@@ -4,10 +4,9 @@
  */
 
 import { isOpenAiConfigured } from './exploreLlm.js';
+import { googlePlacesTextSearch, isGooglePlacesConfigured } from './exploreGooglePlaces.js';
 
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
-const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
-const USER_AGENT = 'PickAndSync/1.0 (explore-planner; contact=dev@packandsync.local)';
 
 const PACE_STOPS = { relaxed: 3, balanced: 4, packed: 5 };
 const BUDGET_HINT = {
@@ -57,6 +56,7 @@ async function chatJson(system, user) {
                 { role: 'user', content: user },
             ],
         }),
+        signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
         const errText = await res.text().catch(() => '');
@@ -66,42 +66,30 @@ async function chatJson(system, user) {
     return JSON.parse(data.choices?.[0]?.message?.content || '{}');
 }
 
-async function geocodeOne(query) {
-    try {
-        const url = new URL(NOMINATIM);
-        url.searchParams.set('q', query);
-        url.searchParams.set('format', 'json');
-        url.searchParams.set('limit', '1');
-        const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
-        if (!res.ok) return null;
-        const rows = await res.json();
-        if (!rows?.[0]) return null;
-        return {
-            lat: Number(rows[0].lat),
-            lng: Number(rows[0].lon),
-            address: rows[0].display_name || query,
-        };
-    } catch {
-        return null;
-    }
-}
-
 function normalizeDay(src, dayNumber, prefs) {
     const stopsPerDay = PACE_STOPS[prefs.pace] || 4;
     const stopsSrc = Array.isArray(src?.stops) ? src.stops : [];
-    const stops = stopsSrc.slice(0, stopsPerDay + 1).map((s, idx) => ({
-        sortOrder: idx,
-        name: String(s.name || `Stop ${idx + 1}`).slice(0, 120),
-        address: s.address ? String(s.address).slice(0, 240) : null,
-        lat: typeof s.lat === 'number' ? s.lat : null,
-        lng: typeof s.lng === 'number' ? s.lng : null,
-        startTime: s.startTime ? String(s.startTime).slice(0, 8) : null,
-        endTime: s.endTime ? String(s.endTime).slice(0, 8) : null,
-        category: s.category ? String(s.category).slice(0, 40) : 'activity',
-        reason: s.reason ? String(s.reason).slice(0, 220) : null,
-        energy: ['low', 'medium', 'high'].includes(s.energy) ? s.energy : 'medium',
-        notes: s.notes ? String(s.notes).slice(0, 240) : null,
-    }));
+    const parseTime = (value) => /^\d{2}:\d{2}$/.test(String(value || ''))
+        && Number(value.slice(0, 2)) < 24 && Number(value.slice(3, 5)) < 60
+        ? String(value)
+        : null;
+    const stops = stopsSrc.slice(0, stopsPerDay).map((rawStop, idx) => {
+        const stop = rawStop && typeof rawStop === 'object' && !Array.isArray(rawStop) ? rawStop : {};
+        return {
+            sortOrder: idx,
+            name: String(stop.name || `Stop ${idx + 1}`).slice(0, 120),
+            address: stop.address ? String(stop.address).slice(0, 240) : null,
+            // Model supplied coordinates are untrusted; only Places results add map pins.
+            lat: null,
+            lng: null,
+            startTime: parseTime(stop.startTime),
+            endTime: parseTime(stop.endTime),
+            category: stop.category ? String(stop.category).slice(0, 40) : 'activity',
+            reason: stop.reason ? String(stop.reason).slice(0, 220) : null,
+            energy: ['low', 'medium', 'high'].includes(stop.energy) ? stop.energy : 'medium',
+            notes: stop.notes ? String(stop.notes).slice(0, 240) : null,
+        };
+    });
 
     while (stops.length < Math.min(2, stopsPerDay)) {
         stops.push({
@@ -134,7 +122,7 @@ function normalizePlanPayload(raw, prefs) {
     const days = [];
 
     for (let i = 0; i < daysWanted; i += 1) {
-        const src = daysIn.find((d) => Number(d.dayNumber) === i + 1) || daysIn[i] || {};
+        const src = daysIn.find((day) => Number(day?.dayNumber) === i + 1) || daysIn[i] || {};
         days.push(normalizeDay(src, i + 1, prefs));
     }
 
@@ -193,31 +181,90 @@ function heuristicPlan(prefs) {
     };
 }
 
-async function enrichStopsWithCoords(plan, destination) {
-    const days = [];
-    for (const day of plan.days) {
-        const stops = [];
-        for (const stop of day.stops) {
-            if (stop.lat != null && stop.lng != null) {
-                stops.push(stop);
-                continue;
-            }
-            const geo = await geocodeOne(`${stop.name}, ${destination}, India`);
-            // Keep unverified stops off the map instead of inventing coordinates.
-            if (geo) {
-                stops.push({
-                    ...stop,
-                    lat: geo.lat,
-                    lng: geo.lng,
-                    address: stop.address || geo.address,
-                });
-            } else {
-                stops.push(stop);
-            }
-        }
-        days.push({ ...day, stops });
+function weeklyPeriodsContain(periods, date, startTime, endTime) {
+    if (!Array.isArray(periods) || periods.length === 0 || !startTime || !endTime) return true;
+    const day = new Date(`${date}T12:00:00Z`).getUTCDay();
+    const toMinute = (value) => {
+        if (!/^\d{2}:\d{2}$/.test(value || '')) return null;
+        const [hour, minute] = value.split(':').map(Number);
+        return hour * 60 + minute;
+    };
+    const start = toMinute(startTime);
+    const end = toMinute(endTime);
+    if (start == null || end == null) return true;
+    return periods.some((period) => {
+        const open = toMinute(period.openTime);
+        const close = toMinute(period.closeTime);
+        if (period.openDay !== day || open == null || close == null) return false;
+        if (period.closeDay === day) return start >= open && end <= close;
+        return start >= open;
+    });
+}
+
+function categoryFits(stop, place) {
+    const types = (place.categories || []).join(' ').toLowerCase();
+    const category = String(stop.category || '').toLowerCase();
+    if (['food', 'cafe'].includes(category)) return /restaurant|cafe|bakery|food|meal_takeaway/.test(types);
+    if (category === 'outdoors') return /park|natural_feature|campground|beach/.test(types);
+    if (category === 'shopping') return /store|shopping_mall|market/.test(types);
+    if (category === 'nightlife') return /bar|night_club|restaurant/.test(types);
+    if (['sightseeing', 'culture', 'activity'].includes(category)) return /tourist_attraction|museum|art_gallery|church|hindu_temple|mosque|museum|point_of_interest/.test(types);
+    return true;
+}
+
+function budgetFits(place, budget) {
+    if (place.priceLevel == null) return true;
+    if (budget === 'budget') return place.priceLevel <= 1;
+    if (budget === 'mid') return place.priceLevel <= 2;
+    return true;
+}
+
+function distanceSquared(a, b) {
+    const latScale = Math.cos((a.lat * Math.PI) / 180);
+    return ((a.lat - b.lat) ** 2) + (((a.lng - b.lng) * latScale) ** 2);
+}
+
+async function enrichStopsWithPlaces(plan, prefs) {
+    if (!isGooglePlacesConfigured()) return plan;
+    try {
+        const query = `${prefs.destination} ${[...(prefs.interests || []), 'popular attractions', 'restaurants', 'cafes', 'parks'].join(' ')}`;
+        const places = await googlePlacesTextSearch({ query, limit: 20 });
+        if (!Array.isArray(places) || places.length === 0) return plan;
+        const unused = [...places];
+        const days = plan.days.map((day) => {
+            let previousPlace = null;
+            return {
+                ...day,
+                stops: day.stops.map((stop) => {
+                    const date = datePlus(prefs.startDate, day.dayNumber - 1);
+                    const eligible = unused.map((place, index) => ({ place, index }))
+                        .filter(({ place }) => categoryFits(stop, place)
+                            && budgetFits(place, prefs.budget)
+                            && weeklyPeriodsContain(place.openingPeriods, date, stop.startTime, stop.endTime));
+                    const index = eligible.length
+                        ? (previousPlace
+                            ? eligible.reduce((best, item) => distanceSquared(previousPlace, item.place) < distanceSquared(previousPlace, best.place) ? item : best).index
+                            : eligible[0].index)
+                        : -1;
+                    if (index < 0) return { ...stop, lat: null, lng: null };
+                    const [place] = unused.splice(index, 1);
+                    previousPlace = place;
+                    return {
+                        ...stop,
+                        name: place.name,
+                        address: place.address || null,
+                        lat: place.lat,
+                        lng: place.lng,
+                        reason: `Verified Google Maps place${place.rating ? ` · rated ${place.rating}/5` : ''}. Check current hours before visiting.`,
+                    };
+                }),
+            };
+        });
+        return { ...plan, days, source: `${plan.source || 'plan'}+google_places` };
+    } catch (error) {
+        console.warn('[explorePlanner] Google Places enrichment failed:', error.message);
+        return plan;
     }
-    return { ...plan, days };
 }
 
 /**
@@ -287,9 +334,9 @@ Notes: ${prefs.notes || '(none)'}`,
         raw = heuristicPlan(prefs);
     }
 
-    let plan = normalizePlanPayload(raw, prefs);
-    plan = await enrichStopsWithCoords(plan, prefs.destination);
-    return { ...plan, source, dayCount: daysWanted };
+    let plan = { ...normalizePlanPayload(raw, prefs), source };
+    plan = await enrichStopsWithPlaces(plan, prefs);
+    return { ...plan, source: plan.source || source, dayCount: daysWanted };
 }
 
 /**
@@ -310,7 +357,7 @@ export async function regenerateExploreItinerary(prefs, existingPlan, dayNumber 
                 : d)),
             source: 'heuristic',
         };
-        return enrichStopsWithCoords(merged, prefs.destination);
+        return enrichStopsWithPlaces(merged, prefs);
     }
 
     try {
@@ -342,7 +389,7 @@ Replace day ${dayNumber}.`,
             days: existingPlan.days.map((d) => (d.dayNumber === dayNumber ? fixed : d)),
             source: 'openai',
         };
-        return enrichStopsWithCoords(merged, prefs.destination);
+        return enrichStopsWithPlaces(merged, prefs);
     } catch (err) {
         console.warn('[explorePlanner] day regen failed:', err.message);
         const full = heuristicPlan(prefs);
@@ -355,7 +402,7 @@ Replace day ${dayNumber}.`,
                 : d)),
             source: 'heuristic',
         };
-        return enrichStopsWithCoords(merged, prefs.destination);
+        return enrichStopsWithPlaces(merged, prefs);
     }
 }
 

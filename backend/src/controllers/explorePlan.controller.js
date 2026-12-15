@@ -6,10 +6,12 @@ import {
     regenerateExploreItinerary,
 } from '../utils/explorePlanner.js';
 import { isOpenAiConfigured } from '../utils/exploreLlm.js';
+import { isGooglePlacesConfigured } from '../utils/exploreGooglePlaces.js';
 
 const PACES = new Set(['relaxed', 'balanced', 'packed']);
 const BUDGETS = new Set(['budget', 'mid', 'luxury']);
 const TRAVELERS = new Set(['solo', 'couple', 'family', 'friends', 'work', 'backpacker']);
+const MAX_STOPS_PER_DAY = 6;
 
 const planInclude = {
     days: {
@@ -28,15 +30,16 @@ function parsePrefs(body = {}) {
     const budget = String(body.budget || 'mid').toLowerCase();
     const travelerType = String(body.travelerType || 'solo').toLowerCase();
     const interests = Array.isArray(body.interests)
-        ? body.interests.map((i) => String(i).trim()).filter(Boolean).slice(0, 12)
+        ? body.interests.map((i) => String(i).trim().slice(0, 60)).filter(Boolean).slice(0, 12)
         : String(body.interests || '')
             .split(',')
-            .map((i) => i.trim())
+            .map((i) => i.trim().slice(0, 60))
             .filter(Boolean)
             .slice(0, 12);
     const notes = body.notes ? String(body.notes).trim().slice(0, 500) : null;
 
     if (!destination) throw new AppError('Destination is required.', 400);
+    if (destination.length > 120) throw new AppError('Destination must be 120 characters or fewer.', 400);
     if (!startDate || !endDate) throw new AppError('Start and end dates are required.', 400);
 
     const start = new Date(startDate);
@@ -61,6 +64,60 @@ function parsePrefs(body = {}) {
         travelerType,
         interests,
         notes,
+    };
+}
+
+function normalizePlanStop(stop, index) {
+    if (!stop || typeof stop !== 'object' || Array.isArray(stop)) {
+        throw new AppError('Each itinerary stop must be an object.', 400);
+    }
+    const name = String(stop.name || '').trim().slice(0, 120);
+    if (!name) throw new AppError('Stop name cannot be empty.', 400);
+
+    const lat = stop.lat == null || stop.lat === '' ? null : Number(stop.lat);
+    const lng = stop.lng == null || stop.lng === '' ? null : Number(stop.lng);
+    if ((lat == null) !== (lng == null)
+        || (lat != null && (!Number.isFinite(lat) || Math.abs(lat) > 90))
+        || (lng != null && (!Number.isFinite(lng) || Math.abs(lng) > 180))) {
+        throw new AppError('Stop coordinates must be a valid latitude/longitude pair.', 400);
+    }
+
+    const parseTime = (value, label) => {
+        if (value == null || value === '') return null;
+        const time = String(value).trim();
+        const match = /^(\d{2}):(\d{2})$/.exec(time);
+        if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) {
+            throw new AppError(`${label} must use 24-hour HH:MM format.`, 400);
+        }
+        return time;
+    };
+    const startTime = parseTime(stop.startTime, 'Start time');
+    const endTime = parseTime(stop.endTime, 'End time');
+    if (startTime && endTime && endTime <= startTime) {
+        throw new AppError('End time must be later than start time.', 400);
+    }
+
+    const sortOrder = stop.sortOrder == null ? index : Number(stop.sortOrder);
+    if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder >= MAX_STOPS_PER_DAY) {
+        throw new AppError(`Stop order must be a whole number from 0 to ${MAX_STOPS_PER_DAY - 1}.`, 400);
+    }
+    if (stop.energy != null && !['low', 'medium', 'high'].includes(String(stop.energy))) {
+        throw new AppError('Stop energy must be low, medium, or high.', 400);
+    }
+
+    const text = (value, max) => value == null || value === '' ? null : String(value).trim().slice(0, max) || null;
+    return {
+        sortOrder,
+        name,
+        address: text(stop.address, 240),
+        lat,
+        lng,
+        startTime,
+        endTime,
+        category: text(stop.category, 40),
+        reason: text(stop.reason, 220),
+        energy: stop.energy || null,
+        notes: text(stop.notes, 240),
     };
 }
 
@@ -215,7 +272,7 @@ export const updateExplorePlan = async (req, res) => {
     if (summary !== undefined) data.summary = summary ? String(summary).trim().slice(0, 400) : null;
     if (interests !== undefined) {
         data.interests = Array.isArray(interests)
-            ? interests.map((i) => String(i).trim()).filter(Boolean).slice(0, 12)
+            ? interests.map((i) => String(i).trim().slice(0, 60)).filter(Boolean).slice(0, 12)
             : existing.interests;
     }
     if (status != null) {
@@ -224,25 +281,37 @@ export const updateExplorePlan = async (req, res) => {
         data.status = s;
     }
 
-    const normalized = Array.isArray(days) ? days.map((d, i) => ({
-            dayNumber: Number(d.dayNumber) || i + 1,
-            title: String(d.title || `Day ${i + 1}`).slice(0, 120),
-            theme: d.theme ? String(d.theme).slice(0, 80) : null,
-            summary: d.summary ? String(d.summary).slice(0, 280) : null,
-            stops: (Array.isArray(d.stops) ? d.stops : []).map((s, idx) => ({
-                sortOrder: s.sortOrder ?? idx,
-                name: String(s.name || `Stop ${idx + 1}`).slice(0, 120),
-                address: s.address ? String(s.address).slice(0, 240) : null,
-                lat: typeof s.lat === 'number' ? s.lat : (s.lat != null ? Number(s.lat) : null),
-                lng: typeof s.lng === 'number' ? s.lng : (s.lng != null ? Number(s.lng) : null),
-                startTime: s.startTime || null,
-                endTime: s.endTime || null,
-                category: s.category || null,
-                reason: s.reason || null,
-                energy: s.energy || null,
-                notes: s.notes || null,
-            })),
-        })) : null;
+    let normalized = null;
+    if (Array.isArray(days)) {
+        const requiredDays = dayCount(existing.startDate, existing.endDate);
+        if (days.length !== requiredDays) {
+            throw new AppError(`This trip needs exactly ${requiredDays} itinerary days.`, 400);
+        }
+        normalized = days.map((day, index) => {
+            if (!day || typeof day !== 'object' || Array.isArray(day)) {
+                throw new AppError('Each itinerary day must be an object.', 400);
+            }
+            const dayNumber = Number(day.dayNumber ?? index + 1);
+            if (dayNumber !== index + 1) {
+                throw new AppError('Itinerary days must be numbered sequentially from 1.', 400);
+            }
+            if (!Array.isArray(day.stops) || day.stops.length > MAX_STOPS_PER_DAY) {
+                throw new AppError(`Each day must have at most ${MAX_STOPS_PER_DAY} stops.`, 400);
+            }
+            const stops = day.stops.map((stop, stopIndex) => normalizePlanStop(stop, stopIndex));
+            if (new Set(stops.map((stop) => stop.sortOrder)).size !== stops.length) {
+                throw new AppError('Stop order values must be unique within each day.', 400);
+            }
+            const title = String(day.title || '').trim().slice(0, 120);
+            return {
+                dayNumber,
+                title: title || `Day ${index + 1}`,
+                theme: day.theme ? String(day.theme).trim().slice(0, 80) : null,
+                summary: day.summary ? String(day.summary).trim().slice(0, 280) : null,
+                stops,
+            };
+        });
+    }
     await prisma.$transaction(async (tx) => {
         await tx.explorePlan.update({ where: { id: existing.id }, data });
         if (normalized) await replacePlanDays(existing.id, normalized, tx);
@@ -336,14 +405,13 @@ export const updateExplorePlanStop = async (req, res) => {
     if (!stop || stop.day.planId !== planId) throw new AppError('Stop not found.', 404);
 
     const allowed = ['name', 'address', 'lat', 'lng', 'startTime', 'endTime', 'category', 'reason', 'energy', 'notes', 'sortOrder'];
-    const data = {};
-    for (const key of allowed) {
-        if (req.body?.[key] !== undefined) data[key] = req.body[key];
+    if (!Object.keys(req.body || {}).some((key) => allowed.includes(key))) {
+        throw new AppError('Provide at least one stop field to update.', 400);
     }
-    if (data.name != null) {
-        data.name = String(data.name).trim().slice(0, 120);
-        if (!data.name) throw new AppError('Stop name cannot be empty.', 400);
-    }
+    const updated = normalizePlanStop({ ...stop, ...(req.body || {}) }, stop.sortOrder);
+    const data = Object.fromEntries(allowed
+        .filter((key) => req.body?.[key] !== undefined)
+        .map((key) => [key, updated[key]]));
 
     await prisma.explorePlanStop.update({ where: { id: stopId }, data });
     const full = await getOwnedPlan(planId, req.user.id);
@@ -368,6 +436,7 @@ export const getExplorePlannerMeta = async (_req, res) => {
         success: true,
         data: {
             openai: isOpenAiConfigured(),
+            googlePlaces: isGooglePlacesConfigured(),
             paces: [...PACES],
             budgets: [...BUDGETS],
             travelerTypes: [...TRAVELERS],

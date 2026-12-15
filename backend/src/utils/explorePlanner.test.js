@@ -22,27 +22,73 @@ describe('Explore itinerary planner', () => {
         expect(dayCount('2027-01-01', '2027-03-02')).toBe(61);
     });
 
-    it('does not invent map pins when stop geocoding fails', async () => {
+    it('leaves generic fallback recommendations unpinned when Places is unavailable', async () => {
         vi.stubEnv('OPENAI_API_KEY', '');
-        vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })));
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
+        vi.stubEnv('GOOGLE_MAPS_API_KEY', '');
+        const fetch = vi.fn();
+        vi.stubGlobal('fetch', fetch);
 
         const plan = await generateExploreItinerary(prefs);
 
         expect(plan.days).toHaveLength(2);
         expect(plan.days[0].stops.length).toBeGreaterThan(0);
         expect(plan.days.flatMap((day) => day.stops).every((stop) => stop.lat === null && stop.lng === null)).toBe(true);
+        expect(fetch).not.toHaveBeenCalled();
     });
 
-    it('keeps the planner’s scheduled order after real coordinates are found', async () => {
+    it('uses unique Google Places coordinates and preserves the suggested schedule', async () => {
         vi.stubEnv('OPENAI_API_KEY', '');
-        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([
-            { lat: '28.4595', lon: '77.0266', display_name: 'Verified place, Gurugram' },
-        ]), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', 'test-key');
+        const fetch = vi.fn(async () => new Response(JSON.stringify({
+            status: 'OK',
+            results: [
+                {
+                    place_id: 'cafe-1', name: 'Verified Cafe', formatted_address: 'Sector 29, Gurugram', types: ['cafe'],
+                    geometry: { location: { lat: 28.4595, lng: 77.0266 } },
+                    opening_hours: { periods: [{ open: { day: 5, time: '0800' }, close: { day: 5, time: '1800' } }] },
+                },
+                { place_id: 'museum-1', name: 'Verified Museum', formatted_address: 'Civil Lines, Gurugram', types: ['museum', 'tourist_attraction'], geometry: { location: { lat: 28.47, lng: 77.03 } } },
+            ],
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        vi.stubGlobal('fetch', fetch);
 
         const plan = await generateExploreItinerary(prefs);
         const stops = plan.days[0].stops;
 
         expect(stops.map((stop) => stop.startTime)).toEqual(['09:00', '11:00', '13:15', '15:00']);
-        expect(stops.every((stop) => stop.lat === 28.4595 && stop.lng === 77.0266)).toBe(true);
+        expect(stops[0]).toMatchObject({ name: 'Verified Cafe', lat: 28.4595, lng: 77.0266 });
+        expect(stops[1]).toMatchObject({ name: 'Verified Museum', lat: 28.47, lng: 77.03 });
+        expect(new Set(stops.filter((stop) => stop.lat != null).map((stop) => `${stop.lat},${stop.lng}`)).size).toBe(2);
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(plan.source).toBe('heuristic+google_places');
+    });
+
+    it('does not assign a mapped place when its known hours do not cover the planned visit', async () => {
+        vi.stubEnv('OPENAI_API_KEY', '');
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', 'test-key');
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+            status: 'OK',
+            results: [{
+                place_id: 'late-cafe', name: 'Late Cafe', types: ['cafe'],
+                geometry: { location: { lat: 28.4595, lng: 77.0266 } },
+                opening_hours: { periods: [{ open: { day: 5, time: '1000' }, close: { day: 5, time: '1800' } }] },
+            }],
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+
+        const plan = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
+        expect(plan.days[0].stops[0]).toMatchObject({ startTime: '09:00', lat: null, lng: null });
+    });
+
+    it('ignores model coordinates and rejects malformed model times', async () => {
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
+        vi.stubEnv('GOOGLE_MAPS_API_KEY', '');
+        vi.stubEnv('OPENAI_API_KEY', 'sk-test-key');
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+            choices: [{ message: { content: JSON.stringify({ days: [{ dayNumber: 1, stops: [{ name: 'Unverified place', lat: 40.7, lng: -74, startTime: '9am', endTime: 'later' }] }] }) } }],
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+
+        const plan = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
+        expect(plan.days[0].stops[0]).toMatchObject({ lat: null, lng: null, startTime: null, endTime: null });
     });
 });
