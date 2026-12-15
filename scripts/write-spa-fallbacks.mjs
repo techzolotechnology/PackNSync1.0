@@ -191,6 +191,9 @@ function withSeo(html, route) {
   out = replaceTag(out, /<meta property="og:url" content="[^"]*"\s*\/?>/, `<meta property="og:url" content="${url}" />`, route);
   out = replaceTag(out, /<meta name="twitter:title" content="[^"]*"\s*\/?>/, `<meta name="twitter:title" content="${t}" />`, route);
   out = replaceTag(out, /<meta name="twitter:description" content="[^"]*"\s*\/?>/, `<meta name="twitter:description" content="${d}" />`, route);
+  if (route === 'tools/trip-pakki-hai') {
+    out = replaceTag(out, /<div id="root"><\/div>/, `<div id="root"><main><h1>Trip Pakki Hai?</h1><p>${d}</p><a href="/tools/trip-cost-splitter/">Split group expenses</a></main></div>`, route);
+  }
   if (route === 'tools/trip-cost-splitter') {
     const { title, kicker, intro } = TRIP_SPLITTER_HEADER;
     const header = `<main class="container"><header class="dst-header">

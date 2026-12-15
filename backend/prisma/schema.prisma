@@ -1117,3 +1117,30 @@ model TravelBlogPost {
   @@index([status, createdAt, id])
   @@index([authorId, createdAt, id])
 }
+
+model TripPoll {
+  id String @id @default(uuid())
+  title String
+  dates String[]
+  fixed Int
+  individual Int
+  ceiling Int
+  target Int
+  deadline DateTime
+  votes TripPollVote[]
+  @@index([deadline])
+}
+
+model TripPollVote {
+  pollId String
+  key String
+  name String
+  choice String
+  dates String[]
+  budget Int
+  reminderUser String?
+  poll TripPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  @@id([pollId, key])
+  @@unique([pollId, name])
+  @@index([reminderUser])
+}

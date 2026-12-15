@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Image, ImageBackground, Linking, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Modal, Platform, SafeAreaView, Image, ImageBackground, Linking, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { WebView } from 'react-native-webview';
+import { WEBSITE_URL } from '../backendConfig';
 import { api, rupees } from '../api';
 import { colors } from '../theme';
 import { AppButton, Icon, IconCircle, ResponsiveGrid, Surface } from '../components/ui';
 import { openHostApp } from '../utils/hostApp';
 
 const quickActions = [
+  {
+    title: 'Trip Pakki Hai?', caption: 'Vote on dates & budget', icon: 'calendar-outline', tone: 'blue',
+    tab: 'Poll',
+  },
   { tab: 'Rentals', icon: 'car-sport', tone: 'blue', title: 'Find a ride', caption: 'Cars & bikes near you' },
   { tab: 'Trips', icon: 'people', tone: 'green', title: 'Group trips', caption: 'Join or start one' },
   { tab: 'Split', icon: 'git-compare-outline', tone: 'green', title: 'Split expenses', caption: 'No sign-in needed' },
@@ -35,6 +41,9 @@ function greeting() {
 
 export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
   const { fontScale } = useWindowDimensions();
+  const [showPoll, setShowPoll] = useState(false);
+  const planner = WEBSITE_URL + '/tools/trip-pakki-hai/?utm_source=android';
+  const openLink = url => Linking.openURL(url).catch(() => Alert.alert('Unable to open link', 'Please try again in your browser.'));
   const [wallet, setWallet] = useState(null);
   const [premiumBannerPrice, setPremiumBannerPrice] = useState(null);
   let shortcutColumns = 2;
@@ -82,9 +91,24 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
         </Text>
       </ImageBackground>
 
+      {showPoll && (
+        <Modal visible onRequestClose={() => setShowPoll(false)}>
+          <SafeAreaView style={{flex:1, backgroundColor:colors.white}}>
+            <AppButton onPress={() => setShowPoll(false)}>Back to Home</AppButton>
+            <WebView source={{uri:planner}} startInLoadingState setSupportMultipleWindows={false}
+              onShouldStartLoadWithRequest={({url}) => {
+                if (url.startsWith(WEBSITE_URL + '/')) return true;
+                if (url.startsWith('https://wa.me/') || url.startsWith('https://calendar.google.com/')) openLink(url);
+                return false;
+              }}
+              renderError={() => <AppButton onPress={() => openLink(planner)}>Open in browser</AppButton>}
+            />
+          </SafeAreaView>
+        </Modal>
+      )}
       <ResponsiveGrid columns={shortcutColumns} gap={12}>
         {quickActions.map((action) => (
-          <Surface key={action.title} onPress={action.onPress ?? (() => setTab(action.tab))} style={styles.tile}>
+          <Surface key={action.title} onPress={action.onPress ?? (() => action.tab === 'Poll' ? (Platform.OS === 'web' ? openLink(planner) : setShowPoll(true)) : setTab(action.tab))} style={styles.tile}>
             <IconCircle name={action.icon} tone={action.tone} size={46} />
             <Text style={styles.tileTitle}>{action.title}</Text>
             <Text style={styles.tileCaption}>{action.caption}</Text>

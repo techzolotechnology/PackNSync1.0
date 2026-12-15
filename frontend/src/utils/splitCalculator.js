@@ -5,6 +5,14 @@ export { computeSplit, splitEvenly } from '../../../shared/splitCalculator.mjs';
 const MAX_PEOPLE = 30;
 const MAX_EXPENSES = 200;
 
+export function rosterDifference(people, confirmed) {
+    const saved = new Set(people.map(p => p.name));
+    const current = new Set(confirmed.map(p => p.name));
+    const missing = [...current].filter(name => !saved.has(name));
+    const extra = [...saved].filter(name => !current.has(name));
+    return missing.length || extra.length ? { missing, extra } : null;
+}
+
 /** Compact, index-based encoding so shared links stay short. */
 export function encodeState(people, expenses) {
     const index = Object.fromEntries(people.map((p, i) => [p.id, i]));

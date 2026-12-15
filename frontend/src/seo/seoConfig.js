@@ -62,6 +62,11 @@ export const ROUTE_SEO = {
     guides: GUIDES_INDEX_SEO,
     blog: BLOG_INDEX,
     [SOLO_TRAVEL_POST.path.slice(1, -1)]: SOLO_TRAVEL_POST,
+    'tools/trip-pakki-hai': {
+        updated: '2026-12-15',
+        title: 'Trip Pakki Hai? Free Group Trip Date & Budget Poll | PickAndSync',
+        description: 'Find dates that work for friends, collect private budget votes and see how cancellations affect the cost per person. Share a free WhatsApp poll without signing up.',
+    },
     'tools/trip-cost-splitter': {
         updated: '2026-12-11',
         title: 'Free Trip Cost Splitter for Friends | PickAndSync',

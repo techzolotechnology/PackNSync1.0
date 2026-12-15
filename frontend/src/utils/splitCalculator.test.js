@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { computeSplit, decodeState, encodeState, splitEvenly } from './splitCalculator.js';
+import { rosterDifference, computeSplit, decodeState, encodeState, splitEvenly } from './splitCalculator.js';
 import { computeQuickSplit, parseSplitAmount } from '../../../shared/splitCalculator.mjs';
+
+it('reports changed confirmations without treating vote order as a change', () => {
+    const saved = [{name:'Mira'}, {name:'Jo'}];
+    expect(rosterDifference(saved, [...saved].reverse())).toBeNull();
+    expect(rosterDifference(saved, [{name:'Mira'}, {name:'Dev'}])).toEqual({missing:['Dev'], extra:['Jo']});
+    expect(rosterDifference(saved, [])).toEqual({missing:[], extra:['Mira','Jo']});
+});
 
 const people = [
     { id: 'a', name: 'Asha' },

@@ -1,6 +1,7 @@
 import 'express-async-errors';
 import express from 'express';
 import http from 'http';
+import { tripPollRouter, remindPolls } from './routes/tripPoll.routes.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -202,6 +203,7 @@ app.get('/', (_req, res) => {
 // API routes
 app.use('/api/auth', authRouter);
 app.use('/api/users', userRouter);
+app.use('/api/trips/polls', tripPollRouter);
 app.use('/api/trips', tripRouter);
 app.use('/api/trips', itineraryRouter);
 app.use('/api/trips', expenseRouter);
@@ -235,6 +237,7 @@ app.use(errorHandler);
  */
 const SWEEP_MS = 15 * 60 * 1000;
 async function runSweeps() {
+    remindPolls().catch(() => console.warn('[poll] Reminder sweep failed'));
     try {
         const earnings = await releaseDueEarnings();
         if (earnings.released) console.log(`[sweep] released ${earnings.released} host earning(s)`);
