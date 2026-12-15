@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, shadows } from '../theme';
 import { addDays, weekdayDate } from '../utils/dates';
 import { tapFeedback } from '../utils/haptics';
+import { hasIconArt, IconArt } from './iconArt';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -17,6 +18,7 @@ export const TONES = {
 };
 
 export function Icon({ name, size = 20, color = colors.navy, style }) {
+  if (hasIconArt(name)) return <IconArt name={name} size={size} style={style} />;
   return <Ionicons name={name} size={size} color={color} style={style} />;
 }
 
@@ -70,6 +72,7 @@ export function AppButton({ children, onPress, variant = 'primary', disabled, co
 
 export function IconButton({ icon, onPress, label, disabled, tone = 'blue', size = 40, style }) {
   const t = TONES[tone] || TONES.blue;
+  const targetSize = Math.max(size, 44);
   return (
     <PressableScale
       onPress={onPress}
@@ -77,8 +80,9 @@ export function IconButton({ icon, onPress, label, disabled, tone = 'blue', size
       accessibilityLabel={label}
       scaleTo={0.88}
       hitSlop={6}
-      style={[styles.iconButton, { width: size, height: size, borderRadius: size / 2, backgroundColor: t.bg }, disabled && styles.disabled, style]}
+      style={[styles.iconButton, { width: targetSize, height: targetSize, borderRadius: targetSize / 2, backgroundColor: t.bg, shadowColor: t.fg }, disabled && styles.disabled, style]}
     >
+      <View pointerEvents="none" style={styles.iconHighlight} />
       <Icon name={icon} size={Math.round(size * 0.5)} color={t.fg} />
     </PressableScale>
   );
@@ -88,7 +92,8 @@ export function IconCircle({ name, tone = 'blue', size = 42 }) {
   const t = TONES[tone] || TONES.blue;
   return (
     <View style={[styles.iconCircle, { width: size, height: size, borderRadius: size / 2, backgroundColor: t.bg, borderColor: 'rgba(255,255,255,0.9)', shadowColor: t.fg }]}>
-      <Icon name={name} size={Math.round(size * 0.5)} color={t.fg} />
+      <View pointerEvents="none" style={styles.iconHighlight} />
+      <Icon name={name} size={Math.round(size * (hasIconArt(name) ? 0.74 : 0.5))} color={t.fg} />
     </View>
   );
 }
@@ -215,6 +220,7 @@ export function OtpInput({ value, onChange, length = 6, autoFocus }) {
 
 export function SegmentedControl({ options, value, onChange }) {
   const [width, setWidth] = useState(0);
+  const illustrated = options.some((option) => hasIconArt(option.icon));
   const index = Math.max(0, options.findIndex((o) => o.key === value));
   const slide = useRef(new Animated.Value(index)).current;
   useEffect(() => {
@@ -237,10 +243,10 @@ export function SegmentedControl({ options, value, onChange }) {
             scaleTo={0.96}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            style={styles.segment}
+            style={[styles.segment, illustrated && styles.illustratedSegment]}
           >
-            {!!option.icon && <Icon name={option.icon} size={16} color={active ? colors.blue : colors.subtle} />}
-            <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{option.label}</Text>
+            {!!option.icon && <Icon name={option.icon} size={illustrated ? 27 : 16} color={active ? colors.blue : colors.subtle} />}
+            <Text style={[styles.segmentText, illustrated && styles.illustratedSegmentText, active && styles.segmentTextActive]}>{option.label}</Text>
           </PressableScale>
         );
       })}
@@ -354,7 +360,7 @@ export function PageIntro({ eyebrow, title, description, layout, icon }) {
     <View style={styles.pageIntro}>
       {!!eyebrow && (
         <View style={styles.eyebrowRow}>
-          {!!icon && <Icon name={icon} size={15} color={colors.blue} />}
+          {!!icon && <Icon name={icon} size={hasIconArt(icon) ? 36 : 15} color={colors.blue} />}
           <Text style={styles.eyebrow}>{eyebrow}</Text>
         </View>
       )}
@@ -410,8 +416,9 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   buttonText: { fontWeight: '800', fontSize: 15 },
   buttonTextCompact: { fontSize: 14 },
-  iconButton: { alignItems: 'center', justifyContent: 'center' },
-  iconCircle: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  iconButton: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3, overflow: 'hidden' },
+  iconCircle: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3, overflow: 'hidden' },
+  iconHighlight: { position: 'absolute', top: 1, left: 2, right: 2, height: '44%', borderTopLeftRadius: 40, borderTopRightRadius: 40, backgroundColor: 'rgba(255,255,255,0.38)' },
   pill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -486,7 +493,9 @@ const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', backgroundColor: '#e3f1fc', borderRadius: 16, padding: 4, marginBottom: 16 },
   segmentIndicator: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 12, backgroundColor: colors.white, ...shadows.card },
   segment: { flex: 1, minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  illustratedSegment: { minHeight: 62, minWidth: 0, flexDirection: 'column', gap: 2, paddingHorizontal: 2, paddingVertical: 4 },
   segmentText: { color: colors.subtle, fontWeight: '800', fontSize: 14 },
+  illustratedSegmentText: { fontSize: 12, textAlign: 'center', flexShrink: 1 },
   segmentTextActive: { color: colors.blue },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, marginBottom: 8 },
   surface: {
