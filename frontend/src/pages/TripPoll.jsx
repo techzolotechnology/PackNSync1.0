@@ -20,9 +20,13 @@ const day = (d) =>
         timeZone: 'Asia/Kolkata',
     });
 function track(event) {
-    if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
-        (window.dataLayer ||= []).push({ event: 'trip_poll_' + event });
-    }
+    if (navigator.globalPrivacyControl || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
+    // Never attach the invitation fragment, voter names or budget to analytics.
+    window.gtag?.('event', 'trip_poll_' + event, {
+        send_to: 'G-R5LE1NDMJW',
+        page_location: window.location.origin + '/' + path + '/',
+        page_referrer: '',
+    });
 }
 function calendarLink(deadline, link) {
     const end = Date.parse(deadline);
@@ -48,16 +52,16 @@ function browserKey(id) {
 }
 
 export default function TripPoll() {
-    const { hash } = useLocation();
+    const { hash, state } = useLocation();
     useSeo({ ...ROUTE_SEO[path], path });
     return (
         <div className="pakki">
-            <Planner key={hash} id={hash.slice(1)} />
+            <Planner key={hash} id={hash.slice(1)} createdHere={state?.createdHere} />
         </div>
     );
 }
 
-function Planner({ id }) {
+function Planner({ id, createdHere }) {
     const navigate = useNavigate();
     const user = useAuthStore((s) => s.user);
     const [poll, setPoll] = useState(null);
@@ -100,9 +104,15 @@ function Planner({ id }) {
         setDrop(1);
     }
     useEffect(() => {
-        if (id) request(() => load());
-        track(id ? 'invite_open' : 'open');
-    }, [id]);
+        if (!id) {
+            track('open');
+            return;
+        }
+        request(async () => {
+            await load();
+            if (!createdHere) track('invite_open');
+        });
+    }, [id, createdHere]);
 
     function submit(e) {
         e.preventDefault();
@@ -119,7 +129,7 @@ function Planner({ id }) {
                     ceiling: Number(form.get('ceiling')),
                 });
                 track('created');
-                navigate('/' + path + '/#' + data.id);
+                navigate('/' + path + '/#' + data.id, { state: { createdHere: true } });
             } else {
                 await load({
                     name: form.get('name'),
