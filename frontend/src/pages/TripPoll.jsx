@@ -19,14 +19,23 @@ const day = (d) =>
         year: 'numeric',
         timeZone: 'Asia/Kolkata',
     });
-function track(event) {
-    if (navigator.globalPrivacyControl || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
+function track(event, eventCallback) {
+    if (
+        navigator.globalPrivacyControl ||
+        navigator.doNotTrack === '1' ||
+        window.doNotTrack === '1' ||
+        typeof window.gtag !== 'function'
+    ) {
+        return false;
+    }
     // Never attach the invitation fragment, voter names or budget to analytics.
-    window.gtag?.('event', 'trip_poll_' + event, {
+    window.gtag('event', 'trip_poll_' + event, {
         send_to: 'G-R5LE1NDMJW',
         page_location: window.location.origin + '/' + path + '/',
         page_referrer: '',
+        ...(eventCallback ? { event_callback: eventCallback, event_timeout: 1000 } : {}),
     });
+    return true;
 }
 function calendarLink(deadline, link) {
     const end = Date.parse(deadline);
@@ -290,7 +299,18 @@ function Planner({ id, createdHere }) {
 
                                 <a
                                     className="secondary"
-                                    onClick={() => track('split')}
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        const href = e.currentTarget.getAttribute('href');
+                                        let opened = false;
+                                        const open = () => {
+                                            if (opened) return;
+                                            opened = true;
+                                            navigate(href);
+                                        };
+                                        if (track('split', open)) window.setTimeout(open, 1000);
+                                        else open();
+                                    }}
                                     href={
                                         '/tools/trip-cost-splitter/?poll=' +
                                         id +
