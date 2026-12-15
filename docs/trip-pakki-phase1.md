@@ -5,7 +5,7 @@
 1. Apply the additive Prisma migration 20261215120000_guest_trip_polls using the existing backend migration pipeline. Deploy the API before the site. Verify POST /api/trips/polls returns 201 with an id for a valid test poll.
 2. Enable the existing 15-minute sweeps and mail provider. Signed-in Maybe voters can opt into email in the final 24 hours. Guests can add a Google Calendar event. A forwarded WhatsApp link provides no list of recipients to contact.
 3. Publish the website including the SPA fallback and sitemap. Verify /tools/trip-pakki-hai/ opens directly and with a poll fragment. Keep invitation URLs out of analytics and logs.
-4. In GTM map the trip_poll_ events to GA4. Check open, created, invite_open, whatsapp, copy, voted, confirmed, updated, split in Preview and DebugView. These are actions, not proof of message delivery or completed travel.
+4. Poll events use the existing Google tag directly. Do not add a second GTM trigger for these events. Check open, created, invite_open, whatsapp, copy, voted, confirmed, updated, split in Preview and DebugView. These are actions, not proof of message delivery or completed travel.
 5. Test the customer Home shortcut on an Android development client. Verify back navigation, keyboard, WhatsApp handoff, clipboard, calendar and splitter. The app loads the website in a WebView. Its session and guest key are separate from Chrome. Follow AGENTS.md before any Android release.
 
 ## Local QA — 15 December 2026
