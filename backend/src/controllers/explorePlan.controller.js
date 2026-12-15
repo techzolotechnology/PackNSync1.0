@@ -270,7 +270,7 @@ export const updateExplorePlan = async (req, res) => {
     if (title != null) data.title = String(title).trim().slice(0, 140) || existing.title;
     if (notes !== undefined) data.notes = notes ? String(notes).trim().slice(0, 500) : null;
     if (summary !== undefined) data.summary = summary ? String(summary).trim().slice(0, 400) : null;
-        if (interests !== undefined) {
+    if (interests !== undefined) {
         data.interests = Array.isArray(interests)
             ? interests.map((i) => String(i).trim().slice(0, 60)).filter(Boolean).slice(0, 12)
             : existing.interests;
