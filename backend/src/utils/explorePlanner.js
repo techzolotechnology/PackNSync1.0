@@ -30,7 +30,7 @@ function dayCount(startDate, endDate) {
     start.setHours(12, 0, 0, 0);
     end.setHours(12, 0, 0, 0);
     const diff = Math.round((end - start) / 86400000) + 1;
-    return Math.min(14, Math.max(1, diff));
+    return Math.max(1, diff);
 }
 
 function datePlus(startDate, offsetDays) {
@@ -194,7 +194,6 @@ function heuristicPlan(prefs) {
 }
 
 async function enrichStopsWithCoords(plan, destination) {
-    const destGeo = await geocodeOne(`${destination}, India`);
     const days = [];
     for (const day of plan.days) {
         const stops = [];
@@ -204,7 +203,7 @@ async function enrichStopsWithCoords(plan, destination) {
                 continue;
             }
             const geo = await geocodeOne(`${stop.name}, ${destination}, India`);
-            // small delay-friendly: if fail, offset from destination
+            // Keep unverified stops off the map instead of inventing coordinates.
             if (geo) {
                 stops.push({
                     ...stop,
@@ -212,29 +211,9 @@ async function enrichStopsWithCoords(plan, destination) {
                     lng: geo.lng,
                     address: stop.address || geo.address,
                 });
-            } else if (destGeo) {
-                const jitter = (day.dayNumber * 0.01) + (stop.sortOrder * 0.004);
-                stops.push({
-                    ...stop,
-                    lat: destGeo.lat + jitter,
-                    lng: destGeo.lng + (stop.sortOrder * 0.003),
-                    address: stop.address || destGeo.address,
-                });
             } else {
                 stops.push(stop);
             }
-        }
-        // light geographic sort within day when coords exist
-        const withCoords = stops.filter((s) => s.lat != null && s.lng != null);
-        if (withCoords.length >= 2) {
-            const anchor = withCoords[0];
-            stops.sort((a, b) => {
-                if (a.lat == null || b.lat == null) return a.sortOrder - b.sortOrder;
-                const da = Math.hypot(a.lat - anchor.lat, a.lng - anchor.lng);
-                const db = Math.hypot(b.lat - anchor.lat, b.lng - anchor.lng);
-                return da - db;
-            });
-            stops.forEach((s, i) => { s.sortOrder = i; });
         }
         days.push({ ...day, stops });
     }

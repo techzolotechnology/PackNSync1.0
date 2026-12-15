@@ -367,6 +367,7 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                             <p className="explore-kicker">{plan.status} · {plan.source || 'plan'}</p>
                             <h2 className="font-display">{plan.title}</h2>
                             <p className="muted">{plan.summary}</p>
+                            <p className="muted">Schedule times are suggestions. Confirm venue hours and travel times before your trip.</p>
                             <p className="muted">
                                 {plan.destination} · {plan.travelerType} · {plan.pace} · {plan.budget}
                             </p>

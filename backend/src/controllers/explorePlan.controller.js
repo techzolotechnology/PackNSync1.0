@@ -64,10 +64,10 @@ function parsePrefs(body = {}) {
     };
 }
 
-async function replacePlanDays(planId, days) {
-    await prisma.explorePlanDay.deleteMany({ where: { planId } });
+async function replacePlanDays(planId, days, db = prisma) {
+    await db.explorePlanDay.deleteMany({ where: { planId } });
     for (const day of days) {
-        await prisma.explorePlanDay.create({
+        await db.explorePlanDay.create({
             data: {
                 planId,
                 dayNumber: day.dayNumber,
@@ -133,24 +133,26 @@ export const generateExplorePlan = async (req, res) => {
         endDate: prefs.endDate.toISOString().slice(0, 10),
     });
 
-    const plan = await prisma.explorePlan.create({
-        data: {
-            userId: req.user.id,
-            title: generated.title,
-            destination: prefs.destination,
-            startDate: prefs.startDate,
-            endDate: prefs.endDate,
-            pace: prefs.pace,
-            budget: prefs.budget,
-            travelerType: prefs.travelerType,
-            interests: prefs.interests,
-            notes: prefs.notes,
-            summary: generated.summary,
-            status: 'DRAFT',
-        },
+    const plan = await prisma.$transaction(async (tx) => {
+        const created = await tx.explorePlan.create({
+            data: {
+                userId: req.user.id,
+                title: generated.title,
+                destination: prefs.destination,
+                startDate: prefs.startDate,
+                endDate: prefs.endDate,
+                pace: prefs.pace,
+                budget: prefs.budget,
+                travelerType: prefs.travelerType,
+                interests: prefs.interests,
+                notes: prefs.notes,
+                summary: generated.summary,
+                status: 'DRAFT',
+            },
+        });
+        await replacePlanDays(created.id, generated.days, tx);
+        return created;
     });
-
-    await replacePlanDays(plan.id, generated.days);
     const full = await getOwnedPlan(plan.id, req.user.id);
 
     res.status(201).json({
@@ -222,13 +224,7 @@ export const updateExplorePlan = async (req, res) => {
         data.status = s;
     }
 
-    await prisma.explorePlan.update({
-        where: { id: existing.id },
-        data,
-    });
-
-    if (Array.isArray(days)) {
-        const normalized = days.map((d, i) => ({
+    const normalized = Array.isArray(days) ? days.map((d, i) => ({
             dayNumber: Number(d.dayNumber) || i + 1,
             title: String(d.title || `Day ${i + 1}`).slice(0, 120),
             theme: d.theme ? String(d.theme).slice(0, 80) : null,
@@ -246,9 +242,11 @@ export const updateExplorePlan = async (req, res) => {
                 energy: s.energy || null,
                 notes: s.notes || null,
             })),
-        }));
-        await replacePlanDays(existing.id, normalized);
-    }
+        })) : null;
+    await prisma.$transaction(async (tx) => {
+        await tx.explorePlan.update({ where: { id: existing.id }, data });
+        if (normalized) await replacePlanDays(existing.id, normalized, tx);
+    });
 
     const full = await getOwnedPlan(existing.id, req.user.id);
     res.json({ success: true, data: serializePlan(full), message: 'Plan updated.' });
@@ -258,8 +256,8 @@ export const updateExplorePlan = async (req, res) => {
 export const regenerateExplorePlan = async (req, res) => {
     const existing = await getOwnedPlan(req.params.id, req.user.id);
     const dayNumber = req.body?.dayNumber != null ? Number(req.body.dayNumber) : null;
-    if (dayNumber != null && (Number.isNaN(dayNumber) || dayNumber < 1)) {
-        throw new AppError('dayNumber must be a positive integer.', 400);
+    if (dayNumber != null && (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > existing.days.length)) {
+        throw new AppError(`dayNumber must be a whole number from 1 to ${existing.days.length}.`, 400);
     }
 
     const prefs = {
@@ -289,14 +287,16 @@ export const regenerateExplorePlan = async (req, res) => {
         dayNumber,
     );
 
-    await prisma.explorePlan.update({
-        where: { id: existing.id },
-        data: {
-            title: generated.title || existing.title,
-            summary: generated.summary || existing.summary,
-        },
+    await prisma.$transaction(async (tx) => {
+        await tx.explorePlan.update({
+            where: { id: existing.id },
+            data: {
+                title: generated.title || existing.title,
+                summary: generated.summary || existing.summary,
+            },
+        });
+        await replacePlanDays(existing.id, generated.days, tx);
     });
-    await replacePlanDays(existing.id, generated.days);
 
     const full = await getOwnedPlan(existing.id, req.user.id);
     res.json({
