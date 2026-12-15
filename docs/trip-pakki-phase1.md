@@ -20,3 +20,8 @@
 ## Boundaries
 
 Up to 30 responses and eight departure dates. The target is a planning goal. Confirmation is an RSVP, not a booking. Anyone with the link can participate. Browser storage identifies a vote and does not prove a unique person. Individual budgets are stored server-side. Only the voter sees their own number. Budget-fit counts appear from three confirmations. Polls are deleted by the sweep 30 days after closing. Splitter drafts are local to the browser.
+
+## Follow-up verification
+
+- Simulated a sixth confirmation after five friends opened the splitter. Chrome displayed the changed roster and accepted the new member into the empty split. After adding a ₹18,000 shared stay and withdrawing the new vote, the UI identified the extra member and preserved the expense. This comparison uses the poll snapshot at link creation. Refresh results and reopen from the poll to see newer replies.
+- Exercised signed-in opt-in and withdrawal through Express and PostgreSQL. Two concurrent sweeps plus a repeat sweep produced exactly one message to the isolated local SMTP inbox with the expected recipient and poll link. Production delivery remains unverified.

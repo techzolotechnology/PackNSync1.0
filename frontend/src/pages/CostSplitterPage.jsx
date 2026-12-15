@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatMoney } from '../config/markets.js';
 import CustomerAppLink from '../components/CustomerAppLink.jsx';
-import { computeSplit, decodeState, encodeState } from '../utils/splitCalculator.js';
+import { rosterDifference, computeSplit, decodeState, encodeState } from '../utils/splitCalculator.js';
 import { copyLink, whatsappUrl } from '../utils/share.js';
 import { trackWebsiteEvent } from '../utils/websiteGrowth.js';
 import useSeo from '../hooks/useSeo.js';
@@ -33,6 +33,9 @@ const emptyExpense = { title: '', amount: '', paidBy: '', splitAmong: [] };
 export default function CostSplitterPage() {
     useSeo({ ...ROUTE_SEO['tools/trip-cost-splitter'], path: 'tools/trip-cost-splitter' });
     const [{ people, expenses }, setState] = useState(initialState);
+    const [pollGroup] = useState(() => draftKey() === 'pns.splitter.v1'
+        ? null : decodeState(window.location.hash.slice(1))?.people);
+    const changes = pollGroup && rosterDifference(people, pollGroup);
     const [newName, setNewName] = useState('');
     const [form, setForm] = useState(emptyExpense);
     const [error, setError] = useState('');
@@ -169,6 +172,22 @@ export default function CostSplitterPage() {
                 <div className="splitter-grid">
                     <section className="splitter-panel">
                         <h2>1. Who&apos;s on the trip?</h2>
+                        {changes && (
+                            <div role="status">
+                                <strong>Your saved group differs from this poll link.</strong>
+                                {changes.missing.length > 0 && <p>Missing from this split: {changes.missing.join(', ')}</p>}
+                                {changes.extra.length > 0 && <p>Only in this split: {changes.extra.join(', ')}</p>}
+                                {expenses.length ? (
+                                    <p>Existing expenses are unchanged. Review participants before adding new costs.</p>
+                                ) : (
+                                    <button type="button" className="btn btn-primary" onClick={() => {
+                                        setState({ people: pollGroup, expenses: [] });
+                                        setForm(emptyExpense);
+                                        setError('');
+                                    }}>Use confirmed group</button>
+                                )}
+                            </div>
+                        )}
                         <form className="splitter-inline" onSubmit={addPerson}>
                             <input
                                 className="form-input"
