@@ -315,7 +315,7 @@ const reasonFor = (place, parsed) => {
         reasons.push('Beach feature on the map');
     }
     if (parsed.constraints.romantic && ['restaurant', 'bar', 'cafe'].includes(amenity)) {
-        reasons.push('Good candidate for a quieter date-night stop');
+        reasons.push(`Listed as a ${amenity}; it may suit a date-night stop`);
     }
     if (place.tags?.outdoor_seating === 'yes') reasons.push('Has outdoor seating');
     if (place.distanceKm != null) reasons.push(`${place.distanceKm} km from search center`);

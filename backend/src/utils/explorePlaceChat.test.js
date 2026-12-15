@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildExploreChatReply, searchExplore } from '../controllers/explore.controller.js';
-import { buildExploreFollowUp, parseExploreQuery } from './exploreSearch.js';
+import { buildExploreFollowUp, parseExploreQuery, searchExplorePlaces } from './exploreSearch.js';
 
 async function request(handler, body) {
     const res = { json: vi.fn() };
@@ -73,5 +73,30 @@ describe('Explore Place Chat', () => {
 
         const oneShot = await request(searchExplore, { query: 'coffee near Koramangala Bangalore' });
         expect(oneShot.data.fallbackUrl).toContain('maps/search');
+    });
+
+    it('does not claim a venue is quiet when map data only identifies its category', async () => {
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
+        vi.stubGlobal('fetch', vi.fn(async (input) => {
+            const url = String(input);
+            if (url.includes('nominatim.openstreetmap.org')) {
+                return Response.json([{
+                    lat: '12.978', lon: '77.640', display_name: 'Indiranagar, Bengaluru, India',
+                    address: { city: 'Bengaluru' },
+                }]);
+            }
+            if (url.includes('overpass-api.de')) {
+                return Response.json({ elements: [
+                    { type: 'node', id: 1, lat: 12.979, lon: 77.641, tags: { name: 'Example Bar', amenity: 'bar' } },
+                    { type: 'node', id: 2, lat: 12.980, lon: 77.642, tags: { name: 'Example Park', leisure: 'park' } },
+                ] });
+            }
+            throw new Error('Unexpected place provider');
+        }));
+
+        const found = await searchExplorePlaces('quiet romantic drinks in Indiranagar');
+        expect(found.results[0].name).toBe('Example Bar');
+        expect(found.results[0].reason).toContain('Listed as a bar');
+        expect(found.results[0].reason).not.toMatch(/quiet|quieter|peaceful/i);
     });
 });
