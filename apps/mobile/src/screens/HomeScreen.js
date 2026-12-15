@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Modal, Platform, SafeAreaView, Image, ImageBackground, Linking, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Platform, SafeAreaView, StatusBar, Image, ImageBackground, Linking, StyleSheet, Text, View } from 'react-native';
 
 import { WebView } from 'react-native-webview';
 import { WEBSITE_URL } from '../backendConfig';
@@ -93,7 +93,12 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
       {showPoll && (
         <Modal visible onRequestClose={() => setShowPoll(false)}>
           <SafeAreaView style={{flex:1, backgroundColor:colors.white}}>
-            <AppButton onPress={() => setShowPoll(false)}>Back to Home</AppButton>
+            <AppButton
+              onPress={() => setShowPoll(false)}
+              style={Platform.OS === 'android' ? { marginTop: StatusBar.currentHeight || 0 } : undefined}
+            >
+              Back to Home
+            </AppButton>
             <WebView source={{uri:planner}} startInLoadingState setSupportMultipleWindows={false}
               onShouldStartLoadWithRequest={({url}) => {
                 if (url.startsWith(WEBSITE_URL + '/')) return true;

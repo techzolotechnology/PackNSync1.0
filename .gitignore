@@ -6,6 +6,8 @@ release/
 dist-apk/
 graphify-out/
 apps/mobile/android/
+apps/mobile/credentials.json
+apps/mobile/credentials/
 apps/host-mobile/android/
 apps/host-mobile/ios/
 frontend/public/downloads/*.apk
