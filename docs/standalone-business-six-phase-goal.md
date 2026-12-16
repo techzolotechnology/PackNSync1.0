@@ -7,7 +7,7 @@
 - [x] Backend and website support manual Aadhaar/PAN sides, driver licence sides, and host RC review with private storage, consent, admin MFA, audit trail, and retention cleanup.
 - [x] Require at least three vehicle photos before RC approval/listing.
 - [x] App-originated trip links have a distinct Android App Link route and website fallback; website shares remain website URLs.
-- [ ] Deploy Cloudflare route and valid Android `assetlinks.json` using the Play App Signing SHA-256 certificate.
+- [ ] Deploy Cloudflare route and valid Android `assetlinks.json` using the Play App Signing SHA-256 certificate. The certificate is now configured in the Worker vars, but is not live.
 - [ ] Review all affected mobile screens with the owner; receive explicit approval before starting any Android build or Play submission.
 - [ ] Complete qualified privacy/legal review of Aadhaar collection, masking, retention, and reviewer access before production KYC rollout.
 - [ ] Verify document storage and deletion behavior against the production storage account, not only mocked tests.
@@ -52,8 +52,9 @@
 
 ## Current evidence and limits (17 Dec 2026)
 
-- Share-link code is in open draft PR [#72](https://github.com/techzolotechnology/PackNSync1.0/pull/72), head `78d7074`; local and CI checks passed for that revision.
-- The live share Worker and `assetlinks.json` are still not configured for Android App Links; no live deep-link success is claimed.
+- Share-link and manual-verification code is in open draft PR [#72](https://github.com/techzolotechnology/PackNSync1.0/pull/72), head `15be29d`; the latest GitHub Actions CI run passed.
+- Worker tests pass 10/10 and `wrangler deploy --dry-run` succeeds with the public Play App Signing certificate fingerprint configured.
+- Live `https://go.pickandsync.com/.well-known/assetlinks.json` returns `302` to the website root, and the app-share route also returns `302` to the root. Cloudflare sign-in is required to publish the Worker; deployment has not happened.
 - The connected Android app is older than this code and has no verified domain association. No new build has been started; owner screen review and explicit build approval are required first.
 - Manual verification code and UI exist, but production Aadhaar handling is gated on legal/privacy review and real storage/access/deletion verification.
 - Later phases need real groups, real pilot evidence, and production operational measurements. They cannot be marked complete from code inspection alone.
