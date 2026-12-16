@@ -94,6 +94,39 @@ describe('Explore itinerary planner', () => {
         expect(plan.days[0].stops[0]).toMatchObject({ startTime: '09:00', lat: null, lng: null });
     });
 
+    it('maps Places API (New) results when opening periods use hour and minute fields', async () => {
+        vi.stubEnv('OPENAI_API_KEY', '');
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', 'test-key');
+        const fetch = vi.fn()
+            .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'REQUEST_DENIED' }), {
+                status: 200, headers: { 'Content-Type': 'application/json' },
+            }))
+            .mockResolvedValueOnce(new Response(JSON.stringify({
+                places: [{
+                    id: 'new-cafe',
+                    displayName: { text: 'Verified New Cafe' },
+                    formattedAddress: 'Gurugram',
+                    types: ['cafe'],
+                    location: { latitude: 28.4595, longitude: 77.0266 },
+                    regularOpeningHours: { periods: [{
+                        open: { day: 5, hour: 8, minute: 0 },
+                        close: { day: 5, hour: 18, minute: 0 },
+                    }] },
+                }],
+            }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        vi.stubGlobal('fetch', fetch);
+
+        const plan = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
+
+        expect(plan.days[0].stops[0]).toMatchObject({
+            name: 'Verified New Cafe',
+            startTime: '09:00',
+            lat: 28.4595,
+            lng: 77.0266,
+        });
+        expect(plan.source).toBe('heuristic+google_places');
+    });
+
     it('ignores model coordinates and rejects malformed model times', async () => {
         vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
         vi.stubEnv('GOOGLE_MAPS_API_KEY', '');
