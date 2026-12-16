@@ -2,18 +2,23 @@ import { createHash } from 'node:crypto';
 import { prisma } from './prisma.js';
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const CACHE_SCHEMA_VERSION = 1;
 const CACHEABLE_INTERESTS = new Set([
     'food', 'coffee', 'nightlife', 'temples', 'nature', 'shopping',
     'beaches', 'history', 'photography', 'adventure', 'wellness',
 ]);
 
 export function explorePlanCacheKey(prefs) {
+    const destination = String(prefs.destination).trim().replace(/\s+/g, ' ');
     const interests = [...new Set((prefs.interests || []).map((value) => String(value).trim().toLowerCase()))].sort();
-    if (prefs.notes || interests.some((interest) => !CACHEABLE_INTERESTS.has(interest))) return null;
+    const includesPrivateDetail = /[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d[\d\s().-]{8,}\d)|\b-?\d{1,2}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}\b|\b\d{1,5}\s+[\w.-]+\s+(?:street|st\.?|road|rd\.?|lane|ln\.?|avenue|ave\.?|drive|dr\.?)\b/i.test(destination);
+    if (prefs.notes || includesPrivateDetail || interests.some((interest) => !CACHEABLE_INTERESTS.has(interest))) return null;
 
     const days = Math.round((new Date(prefs.endDate) - new Date(prefs.startDate)) / 86400000) + 1;
     const fingerprint = JSON.stringify([
-        String(prefs.destination).trim().replace(/\s+/g, ' ').toLowerCase(),
+        CACHE_SCHEMA_VERSION,
+        process.env.EXPLORE_OPENAI_MODEL || 'gpt-6-luna',
+        destination.toLowerCase(),
         days,
         prefs.pace,
         prefs.budget,
