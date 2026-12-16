@@ -32,7 +32,7 @@ export default function AccountScreen({ user, updateUser, onSignOut }) {
         ['Aadhaar front', 'AADHAAR_FRONT'], ['Aadhaar back', 'AADHAAR_BACK'],
         ['PAN front', 'PAN_FRONT'], ['PAN back', 'PAN_BACK'],
         ['Driving licence front', 'DL_FRONT'], ['Driving licence back', 'DL_BACK'],
-      ].map(([labelText, type]) => { const state = verification?.latestByType?.[type]?.status; return <Row key={type} style={{ justifyContent: 'space-between', marginVertical: 9 }}><Label>{labelText}</Label><Body>{resources.verification?.error ? 'Unavailable' : state === 'VERIFIED' ? 'Verified' : state === 'PENDING' ? 'In review' : state === 'REJECTED' ? 'Resubmission needed' : 'Not submitted'}</Body></Row>; })}
+      ].map(([labelText, type]) => { const state = verification?.latestByType?.[type]?.status; return <Row key={type} style={{ justifyContent: 'space-between', marginVertical: 9 }}><Label>{labelText}</Label><Body>{resources.verification?.error ? 'Unavailable' : state === 'VERIFIED' ? 'Verified' : state === 'PENDING' ? 'In review' : ['REJECTED', 'EXPIRED'].includes(state) ? 'Resubmission needed' : 'Not submitted'}</Body></Row>; })}
       {!verification?.isFullyVerified && <><Body style={{ marginVertical: 15 }}>Submit your identity documents on the PickAndSync website using this same email, then return here and refresh.</Body><WebsiteButton path="/verify">Open document verification</WebsiteButton></>}
       <Button secondary icon="refresh-outline" onPress={refresh} style={{ marginTop: 12 }}>Refresh status</Button>
     </Card>

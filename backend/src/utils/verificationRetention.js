@@ -46,7 +46,7 @@ export async function expirePendingVerificationDocuments(now = new Date(), batch
 
     const cleanup = await prisma.verification.findMany({
         where: { status: 'EXPIRED', OR: [{ digiLockerId: { not: null } }, { documentUrl: { not: null } }] },
-        orderBy: { createdAt: 'asc' }, take: batchSize,
+        orderBy: { createdAt: 'asc' },
         select: { id: true, documentUrl: true, digiLockerId: true },
     });
     let deleted = 0;

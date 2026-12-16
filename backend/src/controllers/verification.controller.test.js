@@ -48,7 +48,7 @@ describe('private identity document submission', () => {
         expect(prisma.verification.update.mock.calls[0][0].data.createdAt).toBeInstanceOf(Date);
         expect(notifyUser).toHaveBeenCalledOnce();
         expect(prisma.policyAcceptance.create).toHaveBeenCalledWith({
-            data: { userId: 'user-1', policyType: 'VERIFICATION_DOCUMENT_REVIEW', policyVersion: '1.0' },
+            data: { userId: 'user-1', policyType: 'VERIFICATION_DOCUMENT_REVIEW', policyVersion: '1.1' },
         });
     });
 
@@ -58,7 +58,7 @@ describe('private identity document submission', () => {
         const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
         await submitVerification(req, res);
         expect(prisma.policyAcceptance.findFirst).toHaveBeenCalledWith({
-            where: { userId: 'user-1', policyType: 'VERIFICATION_DOCUMENT_REVIEW', policyVersion: '1.0' },
+            where: { userId: 'user-1', policyType: 'VERIFICATION_DOCUMENT_REVIEW', policyVersion: '1.1' },
         });
         expect(prisma.policyAcceptance.create).not.toHaveBeenCalled();
     });

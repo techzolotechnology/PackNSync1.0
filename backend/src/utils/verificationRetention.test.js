@@ -89,4 +89,18 @@ describe('pending KYC document retention', () => {
         cloudinary.uploader.destroy.mockResolvedValue({ result: 'not found' });
         await expect(deletePrivateVerificationDocument({ digiLockerId: 'cloudinary://private/a' })).resolves.toBe(true);
     });
+
+    it('retries every expired file even when the pending-expiry batch is capped', async () => {
+        prisma.verification.findMany
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce(Array.from({ length: 55 }, (_, i) => ({
+                id: `doc-${i}`, digiLockerId: `cloudinary://private/${i}`, documentUrl: `/api/admin/verification-documents/${i}`,
+            })));
+
+        const result = await expirePendingVerificationDocuments(new Date(), 50);
+
+        expect(cloudinary.uploader.destroy).toHaveBeenCalledTimes(55);
+        expect(result).toEqual({ markedExpired: 0, deleted: 55, pendingDeletion: 0 });
+        expect(prisma.verification.findMany.mock.calls[1][0]).not.toHaveProperty('take');
+    });
 });
