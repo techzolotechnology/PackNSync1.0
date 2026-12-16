@@ -22,7 +22,7 @@
             {
               "scheme": "https",
               "host": "go.pickandsync.com",
-              "pathPrefix": "/t/"
+              "pathPrefix": "/a/t/"
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]

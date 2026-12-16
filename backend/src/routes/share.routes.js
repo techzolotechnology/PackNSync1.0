@@ -68,7 +68,7 @@ shareRouter.get('/trips/:id', async (req, res) => {
         const query = inviteCode ? `?invite=${encodeURIComponent(inviteCode)}` : '';
         const target = `${frontendBase()}/trips/${encodeURIComponent(req.params.id)}${query}`;
         if (req.query.openApp === '1' && /android/i.test(req.get('user-agent') || '')) {
-            const intent = `intent://go.pickandsync.com/t/${encodeURIComponent(req.params.id)}${query}#Intent;scheme=https;package=com.packandsync.app;S.browser_fallback_url=${encodeURIComponent(target)};end`;
+            const intent = `intent://go.pickandsync.com/a/t/${encodeURIComponent(req.params.id)}${query}#Intent;scheme=https;package=com.packandsync.app;S.browser_fallback_url=${encodeURIComponent(target)};end`;
             res.set('Cache-Control', 'no-store');
             return res.redirect(302, intent);
         }

@@ -27,10 +27,15 @@ test('people are redirected to the trip page without calling the API', () => wit
     },
 ));
 
-test('Android app-originated share opens the installed app with a website fallback', async () => {
-    const res = await worker.fetch(get('/t/t1?openApp=1&invite=ABC23', PHONE), env, ctx);
+test('Android app-originated share uses a distinct app link with a website fallback', async () => {
+    const res = await worker.fetch(get('/a/t/t1?invite=ABC23', PHONE), env, ctx);
     assert.equal(res.status, 302);
-    assert.equal(res.headers.get('location'), 'intent://go.pickandsync.com/t/t1?invite=ABC23#Intent;scheme=https;package=com.packandsync.app;S.browser_fallback_url=https%3A%2F%2Fpickandsync.com%2Ftrips%2Ft1%3Finvite%3DABC23;end');
+    assert.equal(res.headers.get('location'), 'intent://go.pickandsync.com/a/t/t1?invite=ABC23#Intent;scheme=https;package=com.packandsync.app;S.browser_fallback_url=https%3A%2F%2Fpickandsync.com%2Ftrips%2Ft1%3Finvite%3DABC23;end');
+});
+
+test('an app-originated share falls back to the website on non-Android devices', async () => {
+    const res = await worker.fetch(new Request('https://go.pickandsync.com/a/t/t1?invite=ABC23', { headers: { 'user-agent': 'iPhone Safari' } }), env, ctx);
+    assert.equal(res.headers.get('location'), 'https://pickandsync.com/trips/t1?invite=ABC23');
 });
 
 test('web-originated and non-Android links stay on the website', async () => {

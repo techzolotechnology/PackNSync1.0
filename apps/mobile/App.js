@@ -24,7 +24,7 @@ const signedInScreens = ['Bookings', 'Wallet', 'Account'];
 
 // The website sends people back after a top-up with packandsync://wallet?order_id=...
 function readAppLink(url) {
-  const trip = /^https:\/\/go\.pickandsync\.com\/t\/([A-Za-z0-9-]{1,64})\/?(?:\?(.*))?$/i.exec(String(url || ''));
+  const trip = /^https:\/\/go\.pickandsync\.com\/(?:a\/)?t\/([A-Za-z0-9-]{1,64})\/?(?:\?(.*))?$/i.exec(String(url || ''));
   if (trip) {
     const query = trip[2] || '';
     const invite = /(?:^|&)invite=([^&#]+)/.exec(query);

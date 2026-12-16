@@ -59,7 +59,7 @@ describe('GET /share/trips/:id', () => {
             .expect(302);
 
         const location = response.headers.location;
-        expect(location).toContain('intent://go.pickandsync.com/t/trip-42?invite=JOIN42');
+        expect(location).toContain('intent://go.pickandsync.com/a/t/trip-42?invite=JOIN42');
         expect(location).toContain('package=com.packandsync.app');
         expect(location).toContain('S.browser_fallback_url=https%3A%2F%2Fpickandsync.com%2Ftrips%2Ftrip-42%3Finvite%3DJOIN42');
         expect(response.headers['cache-control']).toBe('no-store');

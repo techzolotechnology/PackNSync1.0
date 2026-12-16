@@ -27,8 +27,8 @@ describe('trip invites', () => {
         process.env.API_PUBLIC_URL = 'https://api.pickandsync.com';
         process.env.SHARE_BASE_URL = 'https://go.pickandsync.com/';
         expect(shareTripUrl({}, 't1')).toBe('https://pickandsync.com/trips/t1');
-        expect(appShareTripUrl({}, 't1')).toBe('https://go.pickandsync.com/t/t1?openApp=1');
-        expect(appShareTripUrl({}, 't1', 'ABC')).toBe('https://go.pickandsync.com/t/t1?openApp=1&invite=ABC');
+        expect(appShareTripUrl({}, 't1')).toBe('https://go.pickandsync.com/a/t/t1');
+        expect(appShareTripUrl({}, 't1', 'ABC')).toBe('https://go.pickandsync.com/a/t/t1?invite=ABC');
         delete process.env.SHARE_BASE_URL;
         delete process.env.API_PUBLIC_URL;
     });

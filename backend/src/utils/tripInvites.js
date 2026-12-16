@@ -28,10 +28,11 @@ export function shareTripUrl(req, tripId, inviteCode = null) {
 }
 
 export function appShareTripUrl(req, tripId, inviteCode = null) {
-    const query = new URLSearchParams({ openApp: '1' });
-    if (inviteCode) query.set('invite', inviteCode);
+    const query = new URLSearchParams();
     const shareBase = (process.env.SHARE_BASE_URL || '').trim().replace(/\/+$/, '');
     const id = encodeURIComponent(tripId);
-    const base = shareBase ? `${shareBase}/t/${id}` : `${apiPublicBase(req)}/share/trips/${id}`;
-    return `${base}?${query.toString()}`;
+    const base = shareBase ? `${shareBase}/a/t/${id}` : `${apiPublicBase(req)}/share/trips/${id}`;
+    if (!shareBase) query.set('openApp', '1');
+    if (inviteCode) query.set('invite', inviteCode);
+    return `${base}${query.size ? `?${query.toString()}` : ''}`;
 }
