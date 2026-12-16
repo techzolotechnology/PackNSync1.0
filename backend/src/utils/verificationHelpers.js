@@ -29,7 +29,7 @@ export const buildVerificationState = (verifications = [], policies = []) => {
     const required = [...REQUIRED_IDENTITY_DOCUMENTS, ...REQUIRED_DRIVER_DOCUMENTS];
     const hasPendingKyc = required.some((type) => latestByType[type]?.status === 'PENDING');
     const hasMissingKyc = REQUIRED_IDENTITY_DOCUMENTS.some((type) => !latestByType[type]);
-    const hasRejectedKyc = required.some((type) => latestByType[type]?.status === 'REJECTED');
+    const hasRejectedKyc = required.some((type) => ['REJECTED', 'EXPIRED'].includes(latestByType[type]?.status));
     const policiesAccepted = {};
     for (const policy of policies) {
         policiesAccepted[policy.policyType] = policy;

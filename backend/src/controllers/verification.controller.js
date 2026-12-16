@@ -45,7 +45,7 @@ async function saveSubmission({ userId, documentType, filePath, documentNumber =
         if (previous?.status === 'VERIFIED') throw new AppError('This document side is already verified.', 409);
         const record = previous
             ? await prisma.verification.update({
-                where: { id: previous.id }, data: { documentNumber, documentUrl: `/api/admin/verification-documents/${previous.id}`, digiLockerId: privateRef, status: 'PENDING', verifiedAt: null, rejectionReason: null },
+                where: { id: previous.id }, data: { documentNumber, documentUrl: `/api/admin/verification-documents/${previous.id}`, digiLockerId: privateRef, status: 'PENDING', verifiedAt: null, rejectionReason: null, createdAt: new Date() },
             })
             : await prisma.verification.create({
                 data: { userId, documentType, documentNumber, documentUrl: null, digiLockerId: privateRef, status: 'PENDING' },

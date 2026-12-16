@@ -3,26 +3,8 @@ import { AppError } from '../utils/AppError.js';
 import { notifyUser } from '../utils/notify.js';
 import { logAdminAction } from '../utils/audit.js';
 import { assertRoadVehicle, ROAD_TYPES } from '../utils/vehicleCategories.js';
-import { removeVerificationUpload } from '../middleware/verificationUpload.middleware.js';
 import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
-
-async function destroyPrivateDocument(record) {
-    if (String(record.digiLockerId || '').startsWith('cloudinary://')) {
-        if (!isCloudinaryConfigured()) return false;
-        try {
-            const result = await cloudinary.uploader.destroy(record.digiLockerId.slice('cloudinary://'.length), {
-                resource_type: 'image', type: 'authenticated',
-            });
-            return result.result === 'ok' || result.result === 'not found';
-        } catch (error) {
-            console.error('[KYC] Private document deletion failed:', error.name);
-            return false;
-        }
-    } else {
-        if (!record.documentUrl && !record.digiLockerId) return true;
-        return removeVerificationUpload(record.documentUrl);
-    }
-}
+import { deletePrivateVerificationDocument } from '../utils/privateVerificationDocuments.js';
 
 // GET /api/admin/verifications
 export const listVerifications = async (req, res) => {
@@ -70,7 +52,7 @@ export const approveVerification = async (req, res) => {
             throw new AppError('This vehicle needs at least three clear photos before its RC can be approved.', 409);
         }
     }
-    if (!(await destroyPrivateDocument(verification))) throw new AppError('The private document could not be securely deleted, so no approval was recorded. Retry after storage is available.', 503);
+    if (!(await deletePrivateVerificationDocument(verification))) throw new AppError('The private document could not be securely deleted, so no approval was recorded. Retry after storage is available.', 503);
 
     const updated = await prisma.$transaction(async (db) => {
         const record = await db.verification.update({
@@ -103,7 +85,7 @@ export const rejectVerification = async (req, res) => {
     const verification = await prisma.verification.findUnique({ where: { id: req.params.id } });
     if (!verification) throw new AppError('Verification not found.', 404);
     if (verification.status !== 'PENDING') throw new AppError('Only pending documents can be rejected.', 409);
-    if (!(await destroyPrivateDocument(verification))) throw new AppError('The private document could not be securely deleted, so no rejection was recorded. Retry after storage is available.', 503);
+    if (!(await deletePrivateVerificationDocument(verification))) throw new AppError('The private document could not be securely deleted, so no rejection was recorded. Retry after storage is available.', 503);
 
     const updated = await prisma.$transaction(async (db) => {
         const record = await db.verification.update({

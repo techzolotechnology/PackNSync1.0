@@ -120,7 +120,7 @@ function RcEditor({ vehicle, onClose, onDone }) {
   return <Sheet visible title="Registration certificate" onClose={() => { if (!busy) onClose(); }}>
     <Title style={{ fontSize: 21 }}>{vehicleName(vehicle)}</Title><Body>{vehicle.licensePlate}</Body>
     <Notice>Upload a clear, readable RC photo showing the registration details. PickAndSync staff review it; upload alone does not mean approval.</Notice>
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: consent }} onPress={() => setConsent((value) => !value)} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8 }}><Icon name={consent ? 'checkbox' : 'square-outline'} color={consent ? c.blue : c.muted} /><Body style={{ flex: 1 }}>I consent to PickAndSync staff reviewing this RC image for vehicle ownership checks. It is stored privately and deleted after a review decision.</Body></Pressable>
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: consent }} onPress={() => setConsent((value) => !value)} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8 }}><Icon name={consent ? 'checkbox' : 'square-outline'} color={consent ? c.blue : c.muted} /><Body style={{ flex: 1 }}>I consent to PickAndSync staff reviewing this RC image for vehicle ownership checks. It is stored privately and deleted after a review decision or 30 days if still pending.</Body></Pressable>
     {error ? <Notice error>{error}</Notice> : null}
     {asset && <Image source={{ uri: asset.uri }} resizeMode="contain" style={{ width: '100%', height: 240, borderRadius: 12 }} />}
     <Button secondary disabled={busy} icon="images-outline" onPress={() => choose(false)}>Choose RC photo</Button>

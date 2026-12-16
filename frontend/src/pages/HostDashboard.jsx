@@ -529,7 +529,7 @@ export default function HostDashboard() {
                                 />
                             </label>
                             {rcFile && <p className="host-file-name">{rcFile.name}</p>}
-                            <label className="host-rc-consent"><input type="checkbox" checked={rcConsent} onChange={(event) => setRcConsent(event.target.checked)} />I consent to PickAndSync staff reviewing this RC image for vehicle ownership checks. It is stored privately and deleted after a review decision.</label>
+                            <label className="host-rc-consent"><input type="checkbox" checked={rcConsent} onChange={(event) => setRcConsent(event.target.checked)} />I consent to PickAndSync staff reviewing this RC image for vehicle ownership checks. It is stored privately and deleted after a review decision or 30 days if still pending.</label>
                             <p className="host-form-hint">PickAndSync staff review the RC photo. The vehicle stays unavailable until the RC and vehicle photos are approved.</p>
                             <div className="modal-btns">
                                 <button type="submit" className="save-btn" disabled={savingVehicle}>
@@ -560,7 +560,7 @@ export default function HostDashboard() {
                                 />
                             </label>
                             {rcFile && <p className="host-file-name">{rcFile.name}</p>}
-                            <label className="host-rc-consent"><input type="checkbox" checked={rcConsent} onChange={(event) => setRcConsent(event.target.checked)} />I consent to PickAndSync staff reviewing this RC image for vehicle ownership checks. It is stored privately and deleted after a review decision.</label>
+                            <label className="host-rc-consent"><input type="checkbox" checked={rcConsent} onChange={(event) => setRcConsent(event.target.checked)} />I consent to PickAndSync staff reviewing this RC image for vehicle ownership checks. It is stored privately and deleted after a review decision or 30 days if still pending.</label>
                             <div className="modal-btns">
                                 <button type="submit" className="save-btn" disabled={savingVehicle}>
                                     {savingVehicle ? 'Uploading…' : 'Submit RC'}

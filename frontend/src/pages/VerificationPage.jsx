@@ -14,7 +14,7 @@ const DOCUMENTS = [
 ];
 
 const label = (status) => ({
-    verified: ['Verified', 'ok'], pending: ['In review', 'warn'], rejected: ['Resubmit', 'bad'],
+    verified: ['Verified', 'ok'], pending: ['In review', 'warn'], rejected: ['Resubmit', 'bad'], expired: ['Resubmit', 'bad'],
 })[String(status || '').toLowerCase()] || ['Needed', 'mute'];
 
 export default function VerificationPage() {
@@ -120,7 +120,7 @@ export default function VerificationPage() {
                     </div>
                     <label className="verify-consent">
                         <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-                        I consent to PickAndSync securely reviewing these images for account, driver, or vehicle checks. Images are stored privately and deleted after a decision. I have masked Aadhaar numbers and QR codes.
+                        I consent to PickAndSync securely reviewing these images for account, driver, or vehicle checks. Images are stored privately and deleted after a review decision or 30 days if still pending. I have masked Aadhaar numbers and QR codes.
                     </label>
                     <ul className="verify-list">{DOCUMENTS.filter((item) => item.group === 'Identity').map(renderDocument)}</ul>
                 </section>
@@ -152,7 +152,7 @@ export default function VerificationPage() {
                             {rcFile?.name || 'Choose or capture the RC photo'}
                             <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(event) => setRcFile(event.target.files?.[0] || null)} required />
                         </label>
-                        <label className="verify-consent"><input type="checkbox" checked={rcConsent} onChange={(event) => setRcConsent(event.target.checked)} />I consent to PickAndSync staff reviewing this RC image for vehicle ownership checks. The image is stored privately and deleted after a review decision.</label>
+                        <label className="verify-consent"><input type="checkbox" checked={rcConsent} onChange={(event) => setRcConsent(event.target.checked)} />I consent to PickAndSync staff reviewing this RC image for vehicle ownership checks. It is stored privately and deleted after a review decision or 30 days if still pending.</label>
                         <button type="submit" className="btn btn-primary verify-rc-btn" disabled={Boolean(busyType)}>{busyType === 'RC' ? 'Submitting…' : 'Submit RC for review'}</button>
                     </form>
                 </section>

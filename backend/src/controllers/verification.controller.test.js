@@ -45,6 +45,7 @@ describe('private identity document submission', () => {
         expect(result).toMatchObject({ id: 'verification-1', documentType: 'PAN_FRONT', status: 'PENDING' });
         expect(result).not.toHaveProperty('digiLockerId');
         expect(result).not.toHaveProperty('documentUrl');
+        expect(prisma.verification.update.mock.calls[0][0].data.createdAt).toBeInstanceOf(Date);
         expect(notifyUser).toHaveBeenCalledOnce();
         expect(prisma.policyAcceptance.create).toHaveBeenCalledWith({
             data: { userId: 'user-1', policyType: 'VERIFICATION_DOCUMENT_REVIEW', policyVersion: '1.0' },
