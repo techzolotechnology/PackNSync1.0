@@ -94,6 +94,37 @@ describe('Explore itinerary planner', () => {
         expect(plan.days[0].stops[0]).toMatchObject({ lat: null, lng: null, startTime: null, endTime: null });
     });
 
+    it('uses the low-cost planner model with compact inputs and a date-sized output cap', async () => {
+        vi.stubEnv('OPENAI_API_KEY', 'sk-test-key');
+        vi.stubEnv('EXPLORE_OPENAI_MODEL', '');
+        vi.stubEnv('OPENAI_MODEL', 'gpt-4o-mini');
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
+        vi.stubEnv('GOOGLE_MAPS_API_KEY', '');
+        let request;
+        vi.stubGlobal('fetch', vi.fn(async (_url, options) => {
+            request = JSON.parse(options.body);
+            return new Response(JSON.stringify({
+                choices: [{ message: { content: JSON.stringify({ days: [{ dayNumber: 1, stops: [{ name: 'Park' }] }] }) } }],
+            }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }));
+
+        await generateExploreItinerary({
+            ...prefs,
+            endDate: prefs.startDate,
+            notes: 'x'.repeat(500),
+        });
+
+        expect(request.model).toBe('gpt-6-luna');
+        expect(request.reasoning_effort).toBe('none');
+        expect(request.max_completion_tokens).toBe(660);
+        expect(request.response_format).toEqual({ type: 'json_object' });
+        const compactInput = JSON.parse(request.messages[1].content);
+        expect(compactInput).toMatchObject({ destination: 'Gurugram', dates: ['2027-01-01', '2027-01-01'], pace: 'balanced' });
+        expect(compactInput.note).toHaveLength(240);
+        expect(request.messages[0].content).not.toContain('Dehradun');
+        expect(request.messages[0].content).not.toContain('Malaysia');
+    });
+
     it('labels provider failure as a starter plan instead of asking for an already configured key', async () => {
         vi.stubEnv('OPENAI_API_KEY', 'sk-test-key');
         vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
