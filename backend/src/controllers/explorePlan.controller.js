@@ -147,7 +147,8 @@ function normalizePlanDays(days, startDate, endDate) {
             dayNumber,
             title: title || `Day ${index + 1}`,
             theme: day.theme ? String(day.theme).trim().slice(0, 80) : null,
-            summary: day.summary ? String(day.summary).trim().slice(0, 280) : null,
+            summary: day.summary ? String(day.summary).trim().slice(0, 160) : null,
+            stayArea: day.stayArea ? String(day.stayArea).trim().slice(0, 80) : null,
             stops,
         };
     });
@@ -163,6 +164,7 @@ async function replacePlanDays(planId, days, db = prisma) {
                 title: day.title,
                 theme: day.theme || null,
                 summary: day.summary || null,
+                stayArea: day.stayArea || null,
                 stops: {
                     create: (day.stops || []).map((s, idx) => ({
                         sortOrder: s.sortOrder ?? idx,
@@ -424,6 +426,7 @@ export const regenerateExplorePlan = async (req, res) => {
                 title: d.title,
                 theme: d.theme,
                 summary: d.summary,
+                stayArea: d.stayArea,
                 stops: d.stops,
             })),
         },
