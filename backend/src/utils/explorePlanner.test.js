@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dayCount, generateExploreItinerary } from './explorePlanner.js';
+import { dayCount, generateExploreItinerary, getOpenAiPlannerStatus } from './explorePlanner.js';
 
 const prefs = {
     destination: 'Gurugram',
@@ -15,6 +15,7 @@ afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    vi.useRealTimers();
 });
 
 describe('Explore itinerary planner', () => {
@@ -107,5 +108,32 @@ describe('Explore itinerary planner', () => {
         expect(plan.source).toBe('heuristic');
         expect(plan.summary).toContain('AI planning is unavailable right now');
         expect(plan.summary).not.toContain('Add OpenAI key');
+    });
+
+    it('reports provider cooldown, avoids repeat calls, and recovers after cooldown', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(Date.now() + 6 * 60 * 1000));
+        vi.stubEnv('OPENAI_API_KEY', 'sk-test-key');
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
+        vi.stubEnv('GOOGLE_MAPS_API_KEY', '');
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const failedFetch = vi.fn(async () => new Response(JSON.stringify({
+            error: { message: 'You have no credits remaining.', type: 'insufficient_quota' },
+        }), { status: 429, headers: { 'Content-Type': 'application/json' } }));
+        vi.stubGlobal('fetch', failedFetch);
+
+        await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
+        expect(getOpenAiPlannerStatus()).toEqual({ configured: true, available: false });
+        await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
+        expect(failedFetch).toHaveBeenCalledOnce();
+
+        vi.setSystemTime(new Date(Date.now() + 6 * 60 * 1000));
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+            choices: [{ message: { content: JSON.stringify({ title: 'AI itinerary', days: [{ dayNumber: 1, stops: [{ name: 'Verified suggestion' }] }] }) } }],
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+
+        const recovered = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
+        expect(recovered.source).toBe('openai');
+        expect(getOpenAiPlannerStatus()).toEqual({ configured: true, available: true });
     });
 });
