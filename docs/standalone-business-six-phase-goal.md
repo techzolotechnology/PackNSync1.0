@@ -10,7 +10,7 @@
 - [x] Set the next Android release metadata above the installed production builds (version code 19; customer 1.1.3, host 1.2.3). This is config only; no build has started.
 - [ ] Deploy Cloudflare route and valid Android `assetlinks.json` using the Play App Signing SHA-256 certificate. The certificate is now configured in the Worker vars, but is not live.
 - [ ] Review all affected mobile screens with the owner; receive explicit approval before starting any Android build or Play submission.
-- [ ] Complete qualified privacy/legal review of Aadhaar collection, masking, retention, and reviewer access before production KYC rollout.
+- [ ] Complete qualified privacy/legal review of Aadhaar collection, masking, retention, and reviewer access before production KYC rollout, using the [production review checklist](./kyc-production-review-checklist.md).
 - [ ] Verify document storage and deletion behavior against the production storage account, not only mocked tests.
 
 ## Phase 1 — Production and release reliability
@@ -58,4 +58,5 @@
 - Live `https://go.pickandsync.com/.well-known/assetlinks.json` returns `302` to the website root, and the app-share route also returns `302` to the root. Cloudflare sign-in is required to publish the Worker; deployment has not happened.
 - ADB sees customer and host apps installed at Android version code 18 (customer 1.1.2; host 1.2.2). The customer app does not resolve `go.pickandsync.com` to the installed app yet. Both manifests now reserve version code 19 for the next build. No new build has been started; owner screen review and explicit build approval are required first.
 - Manual verification code and UI exist, but production Aadhaar handling is gated on legal/privacy review and real storage/access/deletion verification.
+- The reviewer handoff checklist is prepared at [kyc-production-review-checklist.md](./kyc-production-review-checklist.md); it records implementation facts and questions, not legal approval.
 - Later phases need real groups, real pilot evidence, and production operational measurements. They cannot be marked complete from code inspection alone.
