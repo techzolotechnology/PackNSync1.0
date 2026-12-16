@@ -181,6 +181,13 @@
     font-size: 1.05rem;
 }
 
+.explore-day-stops > summary {
+    margin-top: 0.65rem;
+    color: var(--clr-primary-700);
+    font-weight: 650;
+    cursor: pointer;
+}
+
 .explore-stop-list {
     list-style: none;
     margin: 0.5rem 0 0;

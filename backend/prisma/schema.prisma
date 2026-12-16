@@ -857,6 +857,7 @@ model ExplorePlanDay {
   title     String
   theme     String?
   summary   String?
+  stayArea  String?
 
   plan  ExplorePlan       @relation(fields: [planId], references: [id], onDelete: Cascade)
   stops ExplorePlanStop[]
@@ -884,6 +885,17 @@ model ExplorePlanStop {
 
   @@index([dayId, sortOrder])
   @@map("explore_plan_stops")
+}
+
+model ExplorePlanCache {
+  cacheKey  String   @id
+  payload   Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([expiresAt])
+  @@map("explore_plan_cache")
 }
 
 /// One block of promo credit. wallets.promoBalance is the spendable total;
