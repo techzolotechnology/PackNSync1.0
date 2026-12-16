@@ -115,6 +115,9 @@ model User {
   // Relations
   organizedTrips   Trip[]         @relation("Organizer")
   memberships      TripMember[]
+  tripPlaceIdeas   TripPlaceIdea[] @relation("TripPlaceIdeaAuthor")
+  tripPlaceIdeaVotes TripPlaceIdeaVote[]
+  tripPlaceIdeaComments TripPlaceIdeaComment[] @relation("TripPlaceIdeaCommentAuthor")
   messages         Message[]
   expensesPaid     Expense[]      @relation("Payer")
   expenseShares    ExpenseShare[]
@@ -177,6 +180,7 @@ model Trip {
   organizer        User           @relation("Organizer", fields: [organizerId], references: [id], onDelete: Cascade)
   members          TripMember[]
   itineraryItems   ItineraryItem[]
+  placeIdeas       TripPlaceIdea[]
   expenses         Expense[]
   messages         Message[]
   polls            Poll[]
@@ -363,6 +367,54 @@ model ItineraryItem {
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
   @@map("itinerary_items")
+}
+
+model TripPlaceIdea {
+  id          String   @id @default(uuid())
+  tripId      String
+  authorId    String
+  dayNumber   Int
+  title       String
+  location    String?
+  description String?
+  lat         Float?
+  lng         Float?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  trip     Trip                   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  author   User                   @relation("TripPlaceIdeaAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  votes    TripPlaceIdeaVote[]
+  comments TripPlaceIdeaComment[]
+
+  @@index([tripId, dayNumber, createdAt])
+  @@map("trip_place_ideas")
+}
+
+model TripPlaceIdeaVote {
+  ideaId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  idea TripPlaceIdea @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([ideaId, userId])
+  @@map("trip_place_idea_votes")
+}
+
+model TripPlaceIdeaComment {
+  id        String   @id @default(uuid())
+  ideaId    String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  idea   TripPlaceIdea @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  author User          @relation("TripPlaceIdeaCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([ideaId, createdAt])
+  @@map("trip_place_idea_comments")
 }
 
 model Expense {

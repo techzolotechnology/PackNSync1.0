@@ -3,6 +3,14 @@ import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { authenticate, optionalAuth } from '../middleware/auth.middleware.js';
 import { canViewTrip } from '../utils/tripAccess.js';
+import { paidApiLimiter } from '../middleware/rateLimit.middleware.js';
+import {
+    commentOnTripPlaceIdea,
+    createTripPlaceIdea,
+    deleteTripPlaceIdea,
+    listTripPlaceIdeas,
+    voteForTripPlaceIdea,
+} from '../controllers/tripPlaceBoard.controller.js';
 
 export const itineraryRouter = Router();
 
@@ -63,6 +71,12 @@ itineraryRouter.get('/:id/itinerary', optionalAuth, async (req, res) => {
     });
     res.json({ success: true, data: items });
 });
+
+itineraryRouter.get('/:id/place-ideas', optionalAuth, listTripPlaceIdeas);
+itineraryRouter.post('/:id/place-ideas', authenticate, paidApiLimiter, createTripPlaceIdea);
+itineraryRouter.delete('/:id/place-ideas/:ideaId', authenticate, deleteTripPlaceIdea);
+itineraryRouter.put('/:id/place-ideas/:ideaId/vote', authenticate, voteForTripPlaceIdea);
+itineraryRouter.post('/:id/place-ideas/:ideaId/comments', authenticate, paidApiLimiter, commentOnTripPlaceIdea);
 
 // POST /api/trips/:id/itinerary
 itineraryRouter.post('/:id/itinerary', authenticate, async (req, res) => {

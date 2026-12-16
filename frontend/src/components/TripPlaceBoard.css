@@ -1,0 +1,25 @@
+.trip-place-board{margin-top:28px;padding:22px;border:1px solid var(--border-color,#dce6f0);border-radius:20px;background:linear-gradient(145deg,#fff,#f5f9ff)}
+.trip-place-board-heading,.trip-place-idea-topline{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.trip-place-board-heading h3{margin:0;font-size:1.35rem}
+.trip-place-board-heading>span,.trip-place-idea-day{color:#1768b2;font-size:.82rem;font-weight:700}
+.trip-place-idea-form{display:grid;gap:14px;margin:20px 0;padding:18px;border-radius:16px;background:#f2f7fd}
+.trip-place-idea-form label{display:grid;gap:7px;font-weight:600}
+.trip-place-idea-form input,.trip-place-idea-form textarea,.trip-place-comments input{width:100%;min-width:0;padding:11px 13px;border:1px solid #d5e0ec;border-radius:11px;background:#fff;color:inherit;font:inherit}
+.trip-place-idea-form textarea{resize:vertical}
+.trip-place-idea-fields{display:grid;grid-template-columns:minmax(100px,.35fr) minmax(0,1fr);gap:14px}
+.trip-place-idea-form .location-autocomplete{width:100%}
+.trip-place-idea-form .location-autocomplete-input{min-height:44px;border-radius:11px}
+.trip-place-idea-list{display:grid;gap:14px;margin-top:18px}
+.trip-place-idea{margin:0;padding:18px}
+.trip-place-idea h4{margin:5px 0;font-size:1.08rem}
+.trip-place-idea-location,.trip-place-idea-author{margin:4px 0;color:#66788b;font-size:.9rem}
+.trip-place-idea-author{font-size:.82rem}
+.trip-place-vote{display:flex;align-items:center;gap:9px;padding:9px 13px;border:1px solid #a8c8e9;border-radius:999px;background:#eef6ff;color:#12589c;font:inherit;font-weight:700;cursor:pointer}
+.trip-place-vote.is-voted{border-color:#14765b;background:#e9f6ee;color:#14765b}
+.trip-place-idea-vote-count{white-space:nowrap;color:#526b81;font-size:.88rem;font-weight:700}
+.trip-place-comments{display:grid;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #e4ebf3}
+.trip-place-comments>strong{font-size:.9rem}
+.trip-place-comments p{margin:0;color:#506478;font-size:.9rem;overflow-wrap:anywhere}
+.trip-place-comments form{display:flex;align-items:center;gap:8px}
+.trip-place-board-join,.trip-place-board-empty{margin:16px 0 0;padding:15px;border-radius:12px;background:#f3f7fb;color:#66788b}
+@media(max-width:560px){.trip-place-board{padding:16px}.trip-place-idea-fields{grid-template-columns:1fr}.trip-place-idea-topline{gap:8px}.trip-place-comments form{align-items:stretch;flex-wrap:wrap}.trip-place-comments form input{flex:1 1 190px}}

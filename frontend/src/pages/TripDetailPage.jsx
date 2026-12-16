@@ -8,6 +8,7 @@ import LocationAutocomplete from '../components/LocationAutocomplete.jsx';
 import CoverImagePicker from '../components/CoverImagePicker.jsx';
 import TripCarSuggestions from '../components/TripCarSuggestions.jsx';
 import TripChat from '../components/TripChat.jsx';
+import TripPlaceBoard from '../components/TripPlaceBoard.jsx';
 import { useChatUnreadStore } from '../store/chatUnreadStore.js';
 import { displayName } from '../utils/displayName.js';
 import useSeo from '../hooks/useSeo.js';
@@ -965,6 +966,7 @@ export default function TripDetailPage() {
                                     </div>
                                 ))
                             }
+                            <TripPlaceBoard trip={trip} user={user} canParticipate={isApprovedMember} isOrganizer={isOrganizer} />
                         </div>
                     )}
 
