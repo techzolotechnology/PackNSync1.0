@@ -79,6 +79,9 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh, sha
   useEffect(() => {
     if (!sharedTripLink?.tripId) return;
     let active = true;
+    setExpenseTrip(null);
+    setLinkedTrip(null);
+    setMessage('');
     setMode('discover');
     setLoadingLinkedTrip(true);
     api.get(`/trips/${encodeURIComponent(sharedTripLink.tripId)}`, sharedTripLink.inviteCode ? { invite: sharedTripLink.inviteCode } : undefined)
