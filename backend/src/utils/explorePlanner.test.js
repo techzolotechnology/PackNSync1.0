@@ -135,7 +135,7 @@ describe('Explore itinerary planner', () => {
         expect(compactInput.note).toHaveLength(240);
         expect(request.messages[0].content).not.toContain('Dehradun');
         expect(request.messages[0].content).not.toContain('Malaysia');
-        expect(request.messages[0].content).toContain('one short sentence');
+        expect(request.messages[0].content).toContain('2-3 short points separated by newlines');
         expect(request.messages[0].content).toContain('stayArea');
         expect(request.messages[1].content).not.toContain('2027-01-01');
         expect(storeReusableExplorePlan).toHaveBeenCalledOnce();
@@ -150,7 +150,7 @@ describe('Explore itinerary planner', () => {
         getReusableExplorePlan.mockResolvedValue({
             title: 'Old title',
             summary: 'Old summary',
-            days: [{ dayNumber: 1, title: 'Day 1: local highlights', summary: 'Visit two nearby places at an easy pace.', stayArea: 'Old Town', stops: [{ name: 'Museum' }, { name: 'Garden' }] }],
+            days: [{ dayNumber: 1, title: 'Day 1: local highlights', summary: 'Morning: visit the museum.\nAfternoon: stroll the garden.', stayArea: 'Old Town', stops: [{ name: 'Museum' }, { name: 'Garden' }] }],
         });
 
         const plan = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
@@ -158,9 +158,26 @@ describe('Explore itinerary planner', () => {
         expect(fetch).not.toHaveBeenCalled();
         expect(plan.source).toBe('cached AI');
         expect(plan.title).toBe('Gurugram · 1-day plan');
-        expect(plan.days[0]).toMatchObject({ stayArea: 'Old Town', summary: 'Visit two nearby places at an easy pace.' });
+        expect(plan.days[0]).toMatchObject({ stayArea: 'Old Town', summary: 'Morning: visit the museum.\nAfternoon: stroll the garden.' });
         expect(plan.days[0].stops).toHaveLength(2);
         expect(storeReusableExplorePlan).not.toHaveBeenCalled();
+    });
+
+    it('turns older single-paragraph cached summaries into a few short points', async () => {
+        vi.stubEnv('OPENAI_API_KEY', 'sk-test-key');
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
+        vi.stubEnv('GOOGLE_MAPS_API_KEY', '');
+        getReusableExplorePlan.mockResolvedValue({
+            days: [{ dayNumber: 1, summary: 'Visit the museum. Walk the riverside. Have dinner nearby. Explore one more place.' }],
+        });
+
+        const plan = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
+
+        expect(plan.days[0].summary.split('\n')).toEqual([
+            'Visit the museum.',
+            'Walk the riverside.',
+            'Have dinner nearby.',
+        ]);
     });
 
     it('labels provider failure as a starter plan instead of asking for an already configured key', async () => {

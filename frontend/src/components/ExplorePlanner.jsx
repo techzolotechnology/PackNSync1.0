@@ -445,7 +445,13 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                             <div className="explore-day-panel-head">
                                 <div>
                                     <h3>{activeDayData.title}</h3>
-                                    {activeDayData.summary && <p className="muted">{activeDayData.summary}</p>}
+                                    {activeDayData.summary && (
+                                        <ul className="explore-day-summary">
+                                            {String(activeDayData.summary).split(/\r?\n|(?<=[.!?])\s+/).map((point) => point.replace(/^[-•*]\s*/, '').trim()).filter(Boolean).slice(0, 3).map((point, index) => (
+                                                <li key={`${index}-${point}`}>{point}</li>
+                                            ))}
+                                        </ul>
+                                    )}
                                     {activeDayData.stayArea && <p className="muted"><strong>Stay near:</strong> {activeDayData.stayArea}</p>}
                                 </div>
                                 <button

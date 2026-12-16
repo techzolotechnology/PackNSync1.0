@@ -151,7 +151,13 @@ function normalizeDay(src, dayNumber, prefs) {
         dayNumber,
         title: String(src?.title || `Day ${dayNumber} in ${prefs.destination}`).slice(0, 120),
         theme: src?.theme ? String(src.theme).slice(0, 80) : null,
-        summary: src?.summary ? String(src.summary).slice(0, 160) : null,
+        summary: src?.summary ? (String(src.summary)
+            .split(/\r?\n|(?<=[.!?])\s+/)
+            .map((point) => point.replace(/^[-•*]\s*/, '').trim())
+            .filter(Boolean)
+            .slice(0, 3)
+            .map((point) => point.slice(0, 70))
+            .join('\n') || null) : null,
         stayArea: src?.stayArea ? String(src.stayArea).slice(0, 80) : null,
         stops,
     };
@@ -331,7 +337,7 @@ export async function generateExploreItinerary(prefs) {
     if (canAttemptOpenAi()) {
         try {
             raw = await chatJson(
-                `Plan ${daysWanted} simple days. JSON only: {"title":"","summary":"max 100 chars","days":[{"dayNumber":1,"title":"max 50 chars","theme":"","summary":"one short sentence, max 140 chars","stayArea":"suggested overnight neighborhood, max 60 chars","stops":[{"name":"","address":"","startTime":"HH:MM","endTime":"HH:MM","category":"cafe|food|sightseeing|outdoors|shopping|nightlife|culture|activity","reason":"max 50 chars","energy":"low|medium|high"}]}]}. Give 2-${stopsPerDay} useful stops/day in geographic order. Say where to go and a practical area to stay; do not invent hotel bookings. Keep it plain, no dates, no coordinates, no extra fields.`,
+                `Plan ${daysWanted} simple days. JSON only: {"title":"","summary":"max 100 chars","days":[{"dayNumber":1,"title":"max 50 chars","theme":"","summary":"2-3 short points separated by newlines, max 160 chars total; each point <=70 chars","stayArea":"suggested overnight neighborhood, max 60 chars","stops":[{"name":"","address":"","startTime":"HH:MM","endTime":"HH:MM","category":"cafe|food|sightseeing|outdoors|shopping|nightlife|culture|activity","reason":"max 50 chars","energy":"low|medium|high"}]}]}. Make points practical and sequential, naming the morning/afternoon highlights or nearby places. Give 2-${stopsPerDay} useful stops/day in geographic order. Say where to go and a practical area to stay; do not invent hotel bookings. Keep it plain, no dates, no coordinates, no extra fields.`,
                 JSON.stringify({
                     destination: prefs.destination,
                     days: daysWanted,
@@ -386,7 +392,7 @@ export async function regenerateExploreItinerary(prefs, existingPlan, dayNumber 
 
     try {
         const raw = await chatJson(
-            `Replace only day ${dayNumber}. Return JSON {"day":{"dayNumber":${dayNumber},"title":"max 50 chars","theme":"","summary":"one short sentence, max 140 chars","stayArea":"suggested overnight area, max 60 chars","stops":[{"name":"","address":"","startTime":"HH:MM","endTime":"HH:MM","category":"","reason":"max 50 chars","energy":"low|medium|high"}]}}. Use 2-${PACE_STOPS[prefs.pace] || 3} stops, geographic order, and match constraints. Avoid listed stops.`,
+            `Replace only day ${dayNumber}. Return JSON {"day":{"dayNumber":${dayNumber},"title":"max 50 chars","theme":"","summary":"2-3 short practical points separated by newlines, max 160 chars total; each <=70 chars","stayArea":"suggested overnight area, max 60 chars","stops":[{"name":"","address":"","startTime":"HH:MM","endTime":"HH:MM","category":"","reason":"max 50 chars","energy":"low|medium|high"}]}}. Use sequential nearby places and say where to stay. Use 2-${PACE_STOPS[prefs.pace] || 3} stops, geographic order, and match constraints. Avoid listed stops.`,
             JSON.stringify({
                 destination: prefs.destination,
                 days: dayCount(prefs.startDate, prefs.endDate),
