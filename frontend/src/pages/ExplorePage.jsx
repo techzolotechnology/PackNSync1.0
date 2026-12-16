@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { exploreApi } from '../api/index.js';
+import { exploreApi, savedPlacesApi } from '../api/index.js';
 import ExploreMap from '../components/ExploreMap.jsx';
 import AiContactFields, { initialAiContact } from '../components/AiContactFields.jsx';
 import { useAuthStore } from '../store/authStore.js';
@@ -127,6 +127,29 @@ function ExploreChatPage({ user }) {
     useEffect(() => {
         exploreApi.getExamples().then((res) => setExamples(res.data.data || [])).catch(() => {});
     }, []);
+
+    useEffect(() => {
+        if (user?.id) {
+            let active = true;
+            const syncSavedPlaces = async () => {
+                try {
+                    const guestPlaces = JSON.parse(sessionStorage.getItem('pns.explore.saved-places') || '[]');
+                    if (Array.isArray(guestPlaces)) {
+                        for (const place of guestPlaces.slice(0, 100)) {
+                            const placeId = place?.placeId || place?.id;
+                            if (placeId && place.name) await savedPlacesApi.save({ ...place, placeId, source: 'EXPLORE' });
+                        }
+                        sessionStorage.removeItem('pns.explore.saved-places');
+                    }
+                    const { data } = await savedPlacesApi.list();
+                    if (active) setSaved(data.data || []);
+                } catch { /* Keep local guest saves if the account save cannot complete. */ }
+            };
+            syncSavedPlaces();
+            return () => { active = false; };
+        }
+        try { setSaved(JSON.parse(sessionStorage.getItem('pns.explore.saved-places') || '[]')); } catch { setSaved([]); }
+    }, [user?.id]);
 
     // Reuse an already-granted location so results are local without re-prompting.
     useEffect(() => {
@@ -325,12 +348,26 @@ function ExploreChatPage({ user }) {
         }
     };
 
-    const toggleSave = (place) => {
-        setSaved((prev) => (
-            prev.some((p) => p.id === place.id)
-                ? prev.filter((p) => p.id !== place.id)
-                : [...prev, place]
-        ));
+    const toggleSave = async (place) => {
+        const placeId = place.placeId || place.id;
+        const exists = saved.some((item) => item.placeId === placeId || item.id === placeId);
+        try {
+            if (user?.id) {
+                if (exists) {
+                    const existing = saved.find((item) => item.placeId === placeId || item.id === placeId);
+                    if (existing?.id && existing.userId) await savedPlacesApi.remove(existing.id);
+                    else toast('This place is already on your saved map.');
+                } else await savedPlacesApi.save({ ...place, placeId, source: 'EXPLORE' });
+                setSaved((await savedPlacesApi.list()).data.data || []);
+            } else {
+                const next = exists ? saved.filter((item) => (item.placeId || item.id) !== placeId) : [...saved.filter((item) => (item.placeId || item.id) !== placeId), { ...place, placeId }];
+                setSaved(next);
+                sessionStorage.setItem('pns.explore.saved-places', JSON.stringify(next));
+                if (!exists) toast('Saved in this browser. Sign in to keep it across devices.');
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Could not update your saved map.');
+        }
     };
 
     return (
@@ -368,9 +405,10 @@ function ExploreChatPage({ user }) {
                                     <p className="explore-kicker">Explore chat</p>
                                     <h1 className="font-display">Ask the map</h1>
                                 </div>
-                                <button type="button" className="explore-clear" onClick={clearChat} disabled={loading || !sessionId}>
-                                    New chat
-                                </button>
+                                <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center' }}>
+                                    <Link className="explore-clear" to="/saved-places">Saved places</Link>
+                                    <button type="button" className="explore-clear" onClick={clearChat} disabled={loading || !sessionId}>New chat</button>
+                                </div>
                             </div>
                             <p>
                                 Find places and refine your search by neighbourhood, budget, or vibe.
@@ -430,7 +468,7 @@ function ExploreChatPage({ user }) {
                                                             place={place}
                                                             index={index}
                                                             selected={selectedId === place.id}
-                                                            saved={saved.some((p) => p.id === place.id)}
+                                                            saved={saved.some((p) => (p.placeId || p.id) === (place.placeId || place.id))}
                                                             onSelect={(p) => setSelectedId(p.id)}
                                                             onToggleSave={toggleSave}
                                                         />
@@ -464,7 +502,7 @@ function ExploreChatPage({ user }) {
                                                 place={place}
                                                 index={index}
                                                 selected={selectedId === place.id}
-                                                saved={saved.some((p) => p.id === place.id)}
+                                                saved={saved.some((p) => (p.placeId || p.id) === (place.placeId || place.id))}
                                                 onSelect={(p) => setSelectedId(p.id)}
                                                 onToggleSave={toggleSave}
                                             />

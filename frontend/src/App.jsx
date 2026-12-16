@@ -23,6 +23,8 @@ import { rememberReferral } from './utils/referral.js';
 
 // Heavy routes are code-split so the initial bundle stays small.
 const loadExplore = () => import('./pages/ExplorePage.jsx');
+const WaitlistPage = lazy(() => import('./pages/WaitlistPage.jsx'));
+const SavedPlacesPage = lazy(() => import('./pages/SavedPlacesPage.jsx'));
 const loadRentals = () => import('./pages/RentalsPage.jsx');
 const loadTripDetail = () => import('./pages/TripDetailPage.jsx');
 const loadWallet = () => import('./pages/WalletPage.jsx');
@@ -259,6 +261,8 @@ export default function App() {
                     <Route path="/destinations" element={<BlockAdminFromApp><DestinationsPage /></BlockAdminFromApp>} />
                     <Route path="/destinations/:slug" element={<BlockAdminFromApp><DestinationPage /></BlockAdminFromApp>} />
                     <Route path="/explore" element={<BlockAdminFromApp><ExplorePage /></BlockAdminFromApp>} />
+                    <Route path="/waitlist" element={<BlockAdminFromApp><WaitlistPage /></BlockAdminFromApp>} />
+                    <Route path="/saved-places" element={<BlockAdminFromApp><SavedPlacesPage /></BlockAdminFromApp>} />
                     <Route path="/bookings" element={<BlockAdminFromApp><PrivateRoute><MyBookingsPage /></PrivateRoute></BlockAdminFromApp>} />
                     <Route path="/wallet" element={<BlockAdminFromApp><PrivateRoute><WalletPage /></PrivateRoute></BlockAdminFromApp>} />
                     <Route path="/premium" element={<BlockAdminFromApp><PrivateRoute><PremiumPage /></PrivateRoute></BlockAdminFromApp>} />
