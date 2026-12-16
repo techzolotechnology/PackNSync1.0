@@ -55,4 +55,13 @@ describe('Frontend API Mappings', () => {
         await tripsApi.join('trip_123', { inviteCode: 'CODE' });
         expect(api.post).toHaveBeenCalledWith('/trips/trip_123/join', { inviteCode: 'CODE' });
     });
+
+    it('maps admin waitlist pagination to the protected admin endpoint', async () => {
+        const { default: api, adminApi } = await import('./index.js');
+        api.get = vi.fn().mockResolvedValue({ data: { data: { signups: [], page: 2 } } });
+
+        await adminApi.getWaitlist(2);
+
+        expect(api.get).toHaveBeenCalledWith('/admin/waitlist', { params: { page: 2 } });
+    });
 });
