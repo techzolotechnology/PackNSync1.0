@@ -5,7 +5,7 @@ const { prisma, regenerateExploreItinerary, generateExploreItinerary, dayCount, 
     regenerateExploreItinerary: vi.fn(),
     generateExploreItinerary: vi.fn(),
     dayCount: vi.fn((start, end) => Math.round((new Date(end) - new Date(start)) / 86400000) + 1),
-    getOpenAiPlannerStatus: vi.fn(() => ({ configured: false, available: false })),
+    getOpenAiPlannerStatus: vi.fn(() => ({ configured: false, available: false, status: 'unconfigured' })),
 }));
 
 vi.mock('../utils/prisma.js', () => ({ prisma }));
@@ -200,13 +200,13 @@ describe('guest itinerary preview', () => {
 
 describe('planner provider status', () => {
     it('distinguishes a configured provider from one temporarily unavailable', async () => {
-        getOpenAiPlannerStatus.mockReturnValue({ configured: true, available: false });
+        getOpenAiPlannerStatus.mockReturnValue({ configured: true, available: false, status: 'unavailable' });
         const res = { json: vi.fn() };
 
         await getExplorePlannerMeta({}, res);
 
         expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-            data: expect.objectContaining({ openai: true, openaiAvailable: false }),
+            data: expect.objectContaining({ openai: true, openaiAvailable: false, openaiStatus: 'unavailable' }),
         }));
     });
 });

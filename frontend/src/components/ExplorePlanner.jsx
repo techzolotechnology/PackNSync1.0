@@ -85,7 +85,11 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
         setActiveDay(next?.days?.[0]?.dayNumber || 1);
         setView('plan');
         if (next?.source?.startsWith('openai') || next?.source?.startsWith('heuristic')) {
-            setMeta((current) => current && ({ ...current, openaiAvailable: next.source.startsWith('openai') }));
+            setMeta((current) => current && ({
+                ...current,
+                openaiAvailable: next.source.startsWith('openai'),
+                openaiStatus: next.source.startsWith('openai') ? 'available' : current.openai ? 'unavailable' : 'unconfigured',
+            }));
         }
         onPlanPlaces?.(next?.mapPlaces || []);
     };
@@ -262,9 +266,11 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                             <span>
                                 {' '}· {meta.openaiAvailable
                                     ? 'AI planning available'
-                                    : meta.openai
+                                    : meta.openaiStatus === 'unavailable'
                                         ? 'AI temporarily unavailable · starter suggestions shown'
-                                        : 'starter suggestions'}
+                                        : meta.openai
+                                            ? 'AI provider configured · availability not yet confirmed'
+                                            : 'starter suggestions'}
                                 {meta.googlePlaces ? ' · Google Maps place matching when available' : ' · map place matching unavailable'}
                             </span>
                         )}

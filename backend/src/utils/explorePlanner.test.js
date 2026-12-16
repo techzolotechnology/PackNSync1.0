@@ -116,6 +116,7 @@ describe('Explore itinerary planner', () => {
         vi.stubEnv('OPENAI_API_KEY', 'sk-test-key');
         vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
         vi.stubEnv('GOOGLE_MAPS_API_KEY', '');
+        expect(getOpenAiPlannerStatus()).toEqual({ configured: true, available: false, status: 'unknown' });
         vi.spyOn(console, 'warn').mockImplementation(() => {});
         const failedFetch = vi.fn(async () => new Response(JSON.stringify({
             error: { message: 'You have no credits remaining.', type: 'insufficient_quota' },
@@ -123,17 +124,18 @@ describe('Explore itinerary planner', () => {
         vi.stubGlobal('fetch', failedFetch);
 
         await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
-        expect(getOpenAiPlannerStatus()).toEqual({ configured: true, available: false });
+        expect(getOpenAiPlannerStatus()).toEqual({ configured: true, available: false, status: 'unavailable' });
         await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
         expect(failedFetch).toHaveBeenCalledOnce();
 
         vi.setSystemTime(new Date(Date.now() + 6 * 60 * 1000));
+        expect(getOpenAiPlannerStatus()).toEqual({ configured: true, available: false, status: 'unknown' });
         vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
             choices: [{ message: { content: JSON.stringify({ title: 'AI itinerary', days: [{ dayNumber: 1, stops: [{ name: 'Verified suggestion' }] }] }) } }],
         }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
 
         const recovered = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
         expect(recovered.source).toBe('openai');
-        expect(getOpenAiPlannerStatus()).toEqual({ configured: true, available: true });
+        expect(getOpenAiPlannerStatus()).toEqual({ configured: true, available: true, status: 'available' });
     });
 });
