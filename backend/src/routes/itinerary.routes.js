@@ -3,7 +3,7 @@ import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { authenticate, optionalAuth } from '../middleware/auth.middleware.js';
 import { canViewTrip } from '../utils/tripAccess.js';
-import { paidApiLimiter } from '../middleware/rateLimit.middleware.js';
+import { paidApiLimiter, tripMediaImportLimiter } from '../middleware/rateLimit.middleware.js';
 import {
     commentOnTripPlaceIdea,
     createTripPlaceIdea,
@@ -11,6 +11,7 @@ import {
     listTripPlaceIdeas,
     voteForTripPlaceIdea,
 } from '../controllers/tripPlaceBoard.controller.js';
+import { importTripSavedMedia, listTripSavedMedia, tripMediaUpload } from '../controllers/tripSavedMedia.controller.js';
 
 export const itineraryRouter = Router();
 
@@ -77,6 +78,8 @@ itineraryRouter.post('/:id/place-ideas', authenticate, paidApiLimiter, createTri
 itineraryRouter.delete('/:id/place-ideas/:ideaId', authenticate, deleteTripPlaceIdea);
 itineraryRouter.put('/:id/place-ideas/:ideaId/vote', authenticate, voteForTripPlaceIdea);
 itineraryRouter.post('/:id/place-ideas/:ideaId/comments', authenticate, paidApiLimiter, commentOnTripPlaceIdea);
+itineraryRouter.get('/:id/saved-media', authenticate, listTripSavedMedia);
+itineraryRouter.post('/:id/saved-media/import', authenticate, paidApiLimiter, tripMediaImportLimiter, tripMediaUpload.single('image'), importTripSavedMedia);
 
 // POST /api/trips/:id/itinerary
 itineraryRouter.post('/:id/itinerary', authenticate, async (req, res) => {

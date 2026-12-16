@@ -132,6 +132,11 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
     }
   };
 
+  const openGroupPlan = (trip) => {
+    const url = `${WEBSITE_URL}/trips/${trip.id}?tab=itinerary&utm_source=customer_app`;
+    Linking.openURL(url).catch(() => say('Could not open the shared trip plan. Try again in your browser.', 'error'));
+  };
+
   const joinTrip = async (trip) => {
     if (!user) {
       say('Sign in first, then you can join a trip.');
@@ -292,6 +297,7 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
                       </View>}
                     </View>}
                     <View style={styles.tripActions}>
+                      <AppButton compact variant="ghost" icon="map-outline" onPress={() => openGroupPlan(trip)} style={styles.flex}>Plan</AppButton>
                       {!mine && (
                         <AppButton compact icon={pendingJoinIds.has(trip.id) ? 'time-outline' : 'person-add-outline'} loading={busyId === trip.id} disabled={pendingJoinIds.has(trip.id)} onPress={() => joinTrip(trip)} style={styles.flex}>{pendingJoinIds.has(trip.id) ? 'Request pending' : 'Join'}</AppButton>
                       )}

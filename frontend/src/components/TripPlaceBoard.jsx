@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { tripPlaceBoardApi } from '../api/index.js';
 import { getTripSocket } from '../utils/tripSocket.js';
 import LocationAutocomplete from './LocationAutocomplete.jsx';
+import TripSavedMediaImport from './TripSavedMediaImport.jsx';
 import './TripPlaceBoard.css';
 
 const emptyDraft = { title: '', location: '', description: '', dayNumber: '1', lat: null, lng: null };
@@ -101,6 +102,11 @@ export default function TripPlaceBoard({ trip, user, canParticipate, isOrganizer
             <p className="text-muted">Suggest stops, discuss the details and vote for places the group wants to visit.</p>
 
             {canParticipate ? (
+                <>
+                <TripSavedMediaImport trip={trip} user={user} onAddPlace={async (place) => {
+                    await tripPlaceBoardApi.create(trip.id, place);
+                    await refresh();
+                }} />
                 <form className="trip-place-idea-form" onSubmit={submitIdea}>
                     <label>Place name<input maxLength="120" required value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="e.g. Robber’s Cave" /></label>
                     <label>Find a location
@@ -117,6 +123,7 @@ export default function TripPlaceBoard({ trip, user, canParticipate, isOrganizer
                     </div>
                     <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? 'Adding…' : 'Add place idea'}</button>
                 </form>
+                </>
             ) : (
                 <p className="trip-place-board-join">{user ? 'Join the trip and get approved to add ideas, comment and vote.' : 'Sign in and join this trip to add ideas, comment and vote.'}</p>
             )}

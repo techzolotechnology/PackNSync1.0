@@ -24,6 +24,16 @@ export const paidApiLimiter = rateLimit({
     message: limitMessage('Explore limit reached. Please try again later.'),
 });
 
+/** Screenshot OCR is CPU intensive; keep imports to a small per-account budget. */
+export const tripMediaImportLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 8,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => (req.user?.id ? `trip-media:${req.user.id}` : `ip:${req.ip}`),
+    message: limitMessage('You have reached the hourly travel-inspiration import limit. Try again later.'),
+});
+
 /** Guest planner previews are kept tighter because generation may call paid providers. */
 export const guestPlannerLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,

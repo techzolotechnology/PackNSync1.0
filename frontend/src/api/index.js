@@ -159,6 +159,8 @@ export const tripPlaceBoardApi = {
     remove: (tripId, ideaId) => api.delete(`/trips/${tripId}/place-ideas/${ideaId}`),
     vote: (tripId, ideaId, vote) => api.put(`/trips/${tripId}/place-ideas/${ideaId}/vote`, { vote }),
     comment: (tripId, ideaId, body) => api.post(`/trips/${tripId}/place-ideas/${ideaId}/comments`, { body }),
+    listImports: (tripId) => api.get(`/trips/${tripId}/saved-media`),
+    importMedia: (tripId, formData) => api.post(`/trips/${tripId}/saved-media/import`, formData),
 };
 
 export const expensesApi = {
