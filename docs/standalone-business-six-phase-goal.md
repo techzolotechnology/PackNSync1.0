@@ -53,7 +53,7 @@
 
 ## Current evidence and limits (17 Dec 2026)
 
-- Share-link and manual-verification code is in open draft PR [#72](https://github.com/techzolotechnology/PackNSync1.0/pull/72), head `6fbdd49`; latest GitHub Actions CI checks passed.
+- Share-link and manual-verification code is in open draft PR [#72](https://github.com/techzolotechnology/PackNSync1.0/pull/72). GitHub Actions passed for the app/config update; the latest documentation-only checklist update is awaiting CI.
 - Worker tests pass 10/10 and `wrangler deploy --dry-run` succeeds with the public Play App Signing certificate fingerprint configured.
 - Live `https://go.pickandsync.com/.well-known/assetlinks.json` returns `302` to the website root, and the app-share route also returns `302` to the root. Cloudflare sign-in is required to publish the Worker; deployment has not happened.
 - ADB sees customer and host apps installed at Android version code 18 (customer 1.1.2; host 1.2.2). The customer app does not resolve `go.pickandsync.com` to the installed app yet. Both manifests now reserve version code 19 for the next build. No new build has been started; owner screen review and explicit build approval are required first.
