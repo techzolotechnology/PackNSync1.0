@@ -512,6 +512,7 @@ export const getExplorePlannerMeta = async (_req, res) => {
         data: {
             openai: openAi.configured,
             openaiAvailable: openAi.available,
+            openaiStatus: openAi.status,
             googlePlaces: isGooglePlacesConfigured(),
             paces: [...PACES],
             budgets: [...BUDGETS],

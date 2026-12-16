@@ -9,6 +9,8 @@ import { googlePlacesTextSearch, isGooglePlacesConfigured } from './exploreGoogl
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
 const OPENAI_COOLDOWN_MS = 5 * 60 * 1000;
 let openAiCooldownUntil = 0;
+let openAiLastStatus = 'unknown';
+let openAiLastCheckedAt = 0;
 
 const PACE_STOPS = { relaxed: 3, balanced: 4, packed: 5 };
 const BUDGET_HINT = {
@@ -27,16 +29,34 @@ const TRAVELER_HINT = {
 
 export function getOpenAiPlannerStatus() {
     const configured = isOpenAiConfigured();
-    const available = configured && Date.now() >= openAiCooldownUntil;
-    return { configured, available };
+    const now = Date.now();
+    if (!configured) {
+        openAiCooldownUntil = 0;
+        openAiLastStatus = 'unknown';
+        openAiLastCheckedAt = 0;
+        return { configured, available: false, status: 'unconfigured' };
+    }
+    if (now < openAiCooldownUntil) return { configured, available: false, status: 'unavailable' };
+    const age = now - openAiLastCheckedAt;
+    const status = age >= 0 && age < OPENAI_COOLDOWN_MS ? openAiLastStatus : 'unknown';
+    return { configured, available: status === 'available', status };
+}
+
+function canAttemptOpenAi() {
+    const status = getOpenAiPlannerStatus();
+    return status.configured && status.status !== 'unavailable';
 }
 
 function markOpenAiFailure() {
-    openAiCooldownUntil = Date.now() + OPENAI_COOLDOWN_MS;
+    openAiLastCheckedAt = Date.now();
+    openAiLastStatus = 'unavailable';
+    openAiCooldownUntil = openAiLastCheckedAt + OPENAI_COOLDOWN_MS;
 }
 
 function markOpenAiSuccess() {
     openAiCooldownUntil = 0;
+    openAiLastStatus = 'available';
+    openAiLastCheckedAt = Date.now();
 }
 
 function dayCount(startDate, endDate) {
@@ -293,7 +313,7 @@ export async function generateExploreItinerary(prefs) {
     let raw;
     let source = 'heuristic';
 
-    if (getOpenAiPlannerStatus().available) {
+    if (canAttemptOpenAi()) {
         try {
             raw = await chatJson(
                 `You are PickAndSync trip planner for India.
@@ -365,7 +385,7 @@ export async function regenerateExploreItinerary(prefs, existingPlan, dayNumber 
         return generateExploreItinerary(prefs);
     }
 
-    if (!getOpenAiPlannerStatus().available) {
+    if (!canAttemptOpenAi()) {
         const full = heuristicPlan(prefs);
         const one = full.days.find((d) => d.dayNumber === dayNumber) || full.days[0];
         const merged = {
