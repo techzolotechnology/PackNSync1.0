@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { exploreApi } from '../api/index.js';
@@ -80,15 +79,16 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
 
     const generate = async (e) => {
         e?.preventDefault();
-        if (!user) return toast.error('Log in to generate and save plans.');
         if (!form.destination.trim()) return toast.error('Enter a destination.');
         setLoading(true);
         try {
             const res = await exploreApi.generatePlan(form);
             applyPlan(res.data.data);
             toast.success(res.data.message || 'Plan ready.');
-            const list = await exploreApi.listPlans();
-            setSavedList(list.data.data || []);
+            if (user) {
+                const list = await exploreApi.listPlans();
+                setSavedList(list.data.data || []);
+            }
         } catch (err) {
             toast.error(err.response?.data?.message || 'Could not generate plan.');
         } finally {
@@ -194,19 +194,6 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
             setLoading(false);
         }
     };
-
-    if (!user) {
-        return (
-            <div className="explore-planner locked">
-                <p className="explore-kicker">AI trip planner</p>
-                <h2 className="font-display">Plan days, not just places</h2>
-                <p>
-                    <Link to="/login">Log in</Link> to generate a day-by-day itinerary, edit stops,
-                    regenerate days, and save plans.
-                </p>
-            </div>
-        );
-    }
 
     return (
         <div className="explore-planner">
@@ -378,16 +365,16 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                     </header>
 
                     <div className="explore-planner-actions">
-                        <button type="button" className="btn btn-primary btn-sm" onClick={savePlan} disabled={loading || plan.status === 'SAVED'}>
-                            {plan.status === 'SAVED' ? 'Saved' : 'Save plan'}
+                        <button type="button" className="btn btn-primary btn-sm" onClick={user ? savePlan : () => { window.location.href = `/login?returnTo=${encodeURIComponent('/explore?mode=planner')}`; }} disabled={loading || plan.status === 'SAVED'}>
+                            {plan.status === 'SAVED' ? 'Saved' : (!user ? 'Sign in to save' : 'Save plan')}
                         </button>
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => regenerate()} disabled={loading}>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => regenerate()} disabled={loading || !plan.id}>
                             Regenerate all
                         </button>
                         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setView('form')} disabled={loading}>
                             New
                         </button>
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={deletePlan} disabled={loading}>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={deletePlan} disabled={loading || !plan.id}>
                             Delete
                         </button>
                     </div>
@@ -417,7 +404,7 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                                     type="button"
                                     className="btn btn-ghost btn-sm"
                                     onClick={() => regenerate(activeDayData.dayNumber)}
-                                    disabled={loading}
+                                    disabled={loading || !plan.id}
                                 >
                                     Regen day
                                 </button>
@@ -448,7 +435,7 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                                             </span>
                                         </button>
 
-                                        {editingStopId === stop.id ? (
+                                        {editingStopId === stop.id && stop.id ? (
                                             <div className="explore-stop-edit">
                                                 <input
                                                     value={editDraft.name}
@@ -483,8 +470,10 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                                             </div>
                                         ) : (
                                             <div className="explore-stop-actions">
-                                                <button type="button" onClick={() => beginEdit(stop)}>Edit</button>
-                                                <button type="button" onClick={() => removeStop(stop.id)}>Remove</button>
+                                                {user && plan.id && <>
+                                                    <button type="button" onClick={() => beginEdit(stop)}>Edit</button>
+                                                    <button type="button" onClick={() => removeStop(stop.id)}>Remove</button>
+                                                </>}
                                             </div>
                                         )}
                                     </li>

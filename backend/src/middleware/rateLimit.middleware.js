@@ -23,3 +23,13 @@ export const paidApiLimiter = rateLimit({
     keyGenerator: (req) => (req.user?.id ? `user:${req.user.id}` : `ip:${req.ip}`),
     message: limitMessage('Explore limit reached. Please try again later.'),
 });
+
+/** Guest planner previews are kept tighter because generation may call paid providers. */
+export const guestPlannerLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: (req) => Boolean(req.user),
+    message: limitMessage('Guest itinerary preview limit reached. Sign in to continue planning.'),
+});

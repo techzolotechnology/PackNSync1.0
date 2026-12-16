@@ -190,6 +190,39 @@ export const generateExplorePlan = async (req, res) => {
         endDate: prefs.endDate.toISOString().slice(0, 10),
     });
 
+    if (!req.user) {
+        return res.status(200).json({
+            success: true,
+            data: {
+                ...generated,
+                id: null,
+                status: 'PREVIEW',
+                destination: prefs.destination,
+                startDate: prefs.startDate,
+                endDate: prefs.endDate,
+                pace: prefs.pace,
+                budget: prefs.budget,
+                travelerType: prefs.travelerType,
+                interests: prefs.interests,
+                notes: prefs.notes,
+                days: generated.days.map((day) => ({ ...day, stops: day.stops.map((stop) => ({ ...stop, id: null })) })),
+                mapPlaces: generated.days.flatMap((day) => day.stops
+                    .filter((stop) => stop.lat != null && stop.lng != null)
+                    .map((stop, index) => ({
+                        id: `preview-${day.dayNumber}-${index}`,
+                        name: stop.name,
+                        address: stop.address,
+                        lat: stop.lat,
+                        lng: stop.lng,
+                        dayNumber: day.dayNumber,
+                        startTime: stop.startTime,
+                        reason: stop.reason,
+                    }))),
+            },
+            message: `Previewed a ${generated.dayCount}-day plan for ${prefs.destination}. Sign in to edit and save it.`,
+        });
+    }
+
     const plan = await prisma.$transaction(async (tx) => {
         const created = await tx.explorePlan.create({
             data: {

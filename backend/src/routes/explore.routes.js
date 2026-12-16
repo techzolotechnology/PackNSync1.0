@@ -23,7 +23,7 @@ import {
     updateExplorePlanStop,
 } from '../controllers/explorePlan.controller.js';
 import { authenticate, optionalAuth } from '../middleware/auth.middleware.js';
-import { paidApiLimiter } from '../middleware/rateLimit.middleware.js';
+import { guestPlannerLimiter, paidApiLimiter } from '../middleware/rateLimit.middleware.js';
 
 export const exploreRouter = Router();
 
@@ -39,7 +39,7 @@ exploreRouter.get('/chat/current', optionalAuth, getCurrentExploreChat);
 exploreRouter.get('/chat/:sessionId', optionalAuth, getExploreChat);
 
 exploreRouter.get('/plans', authenticate, listExplorePlans);
-exploreRouter.post('/plans/generate', authenticate, paidApiLimiter, generateExplorePlan);
+exploreRouter.post('/plans/generate', optionalAuth, guestPlannerLimiter, paidApiLimiter, generateExplorePlan);
 exploreRouter.get('/plans/:id', authenticate, getExplorePlan);
 exploreRouter.put('/plans/:id', authenticate, updateExplorePlan);
 exploreRouter.post('/plans/:id/regenerate', authenticate, paidApiLimiter, regenerateExplorePlan);
