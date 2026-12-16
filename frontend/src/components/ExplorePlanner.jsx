@@ -84,6 +84,9 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
         setPlan(next);
         setActiveDay(next?.days?.[0]?.dayNumber || 1);
         setView('plan');
+        if (next?.source?.startsWith('openai') || next?.source?.startsWith('heuristic')) {
+            setMeta((current) => current && ({ ...current, openaiAvailable: next.source.startsWith('openai') }));
+        }
         onPlanPlaces?.(next?.mapPlaces || []);
     };
 
@@ -257,7 +260,11 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                         Destination, dates, pace, budget, and traveler type → ordered day plans.
                         {meta && (
                             <span>
-                                {' '}· {meta.openai ? 'AI configured · may fall back to starter plans' : 'template planning'}
+                                {' '}· {meta.openaiAvailable
+                                    ? 'AI planning available'
+                                    : meta.openai
+                                        ? 'AI temporarily unavailable · starter suggestions shown'
+                                        : 'starter suggestions'}
                                 {meta.googlePlaces ? ' · Google Maps place matching when available' : ' · map place matching unavailable'}
                             </span>
                         )}

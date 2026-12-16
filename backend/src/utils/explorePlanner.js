@@ -7,6 +7,8 @@ import { isOpenAiConfigured } from './exploreLlm.js';
 import { googlePlacesTextSearch, isGooglePlacesConfigured } from './exploreGooglePlaces.js';
 
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
+const OPENAI_COOLDOWN_MS = 5 * 60 * 1000;
+let openAiCooldownUntil = 0;
 
 const PACE_STOPS = { relaxed: 3, balanced: 4, packed: 5 };
 const BUDGET_HINT = {
@@ -22,6 +24,20 @@ const TRAVELER_HINT = {
     work: 'cafes with Wi‑Fi, lighter evenings, efficient routing',
     backpacker: 'hostels areas, cheap eats, public transport friendly',
 };
+
+export function getOpenAiPlannerStatus() {
+    const configured = isOpenAiConfigured();
+    const available = configured && Date.now() >= openAiCooldownUntil;
+    return { configured, available };
+}
+
+function markOpenAiFailure() {
+    openAiCooldownUntil = Date.now() + OPENAI_COOLDOWN_MS;
+}
+
+function markOpenAiSuccess() {
+    openAiCooldownUntil = 0;
+}
 
 function dayCount(startDate, endDate) {
     const start = new Date(startDate);
@@ -277,7 +293,7 @@ export async function generateExploreItinerary(prefs) {
     let raw;
     let source = 'heuristic';
 
-    if (isOpenAiConfigured()) {
+    if (getOpenAiPlannerStatus().available) {
         try {
             raw = await chatJson(
                 `You are PickAndSync trip planner for India.
@@ -325,8 +341,10 @@ Interests: ${(prefs.interests || []).join(', ') || 'general'}
 Notes: ${prefs.notes || '(none)'}`,
             );
             source = 'openai';
+            markOpenAiSuccess();
         } catch (err) {
             console.warn('[explorePlanner] LLM failed, heuristic:', err.message);
+            markOpenAiFailure();
             raw = heuristicPlan(prefs);
             source = 'heuristic';
         }
@@ -347,7 +365,7 @@ export async function regenerateExploreItinerary(prefs, existingPlan, dayNumber 
         return generateExploreItinerary(prefs);
     }
 
-    if (!isOpenAiConfigured()) {
+    if (!getOpenAiPlannerStatus().available) {
         const full = heuristicPlan(prefs);
         const one = full.days.find((d) => d.dayNumber === dayNumber) || full.days[0];
         const merged = {
@@ -380,6 +398,7 @@ Other days: ${JSON.stringify(existingPlan.days.filter((d) => d.dayNumber !== day
             })))}
 Replace day ${dayNumber}.`,
         );
+        markOpenAiSuccess();
 
         const dayPayload = raw.day || raw;
         const fixed = normalizeDay(dayPayload, dayNumber, prefs);
@@ -392,6 +411,7 @@ Replace day ${dayNumber}.`,
         return enrichStopsWithPlaces(merged, prefs);
     } catch (err) {
         console.warn('[explorePlanner] day regen failed:', err.message);
+        markOpenAiFailure();
         const full = heuristicPlan(prefs);
         const one = full.days.find((d) => d.dayNumber === dayNumber) || full.days[0];
         const merged = {

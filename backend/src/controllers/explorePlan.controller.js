@@ -3,9 +3,9 @@ import { AppError } from '../utils/AppError.js';
 import {
     dayCount,
     generateExploreItinerary,
+    getOpenAiPlannerStatus,
     regenerateExploreItinerary,
 } from '../utils/explorePlanner.js';
-import { isOpenAiConfigured } from '../utils/exploreLlm.js';
 import { isGooglePlacesConfigured } from '../utils/exploreGooglePlaces.js';
 
 const PACES = new Set(['relaxed', 'balanced', 'packed']);
@@ -506,10 +506,12 @@ export const deleteExplorePlanStop = async (req, res) => {
 };
 
 export const getExplorePlannerMeta = async (_req, res) => {
+    const openAi = getOpenAiPlannerStatus();
     res.json({
         success: true,
         data: {
-            openai: isOpenAiConfigured(),
+            openai: openAi.configured,
+            openaiAvailable: openAi.available,
             googlePlaces: isGooglePlacesConfigured(),
             paces: [...PACES],
             budgets: [...BUDGETS],

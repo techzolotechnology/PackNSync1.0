@@ -1,22 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { prisma, regenerateExploreItinerary, generateExploreItinerary, dayCount } = vi.hoisted(() => ({
+const { prisma, regenerateExploreItinerary, generateExploreItinerary, dayCount, getOpenAiPlannerStatus } = vi.hoisted(() => ({
     prisma: { explorePlan: { findUnique: vi.fn() }, $transaction: vi.fn() },
     regenerateExploreItinerary: vi.fn(),
     generateExploreItinerary: vi.fn(),
     dayCount: vi.fn((start, end) => Math.round((new Date(end) - new Date(start)) / 86400000) + 1),
+    getOpenAiPlannerStatus: vi.fn(() => ({ configured: false, available: false })),
 }));
 
 vi.mock('../utils/prisma.js', () => ({ prisma }));
 vi.mock('../utils/explorePlanner.js', () => ({
     dayCount,
     generateExploreItinerary,
+    getOpenAiPlannerStatus,
     regenerateExploreItinerary,
 }));
-vi.mock('../utils/exploreLlm.js', () => ({ isOpenAiConfigured: vi.fn(() => false) }));
 
 import {
     generateExplorePlan,
+    getExplorePlannerMeta,
     regenerateExplorePlan,
     saveExplorePlanPreview,
     updateExplorePlan,
@@ -193,5 +195,18 @@ describe('guest itinerary preview', () => {
         }, res)).rejects.toMatchObject({ statusCode: 400 });
 
         expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+});
+
+describe('planner provider status', () => {
+    it('distinguishes a configured provider from one temporarily unavailable', async () => {
+        getOpenAiPlannerStatus.mockReturnValue({ configured: true, available: false });
+        const res = { json: vi.fn() };
+
+        await getExplorePlannerMeta({}, res);
+
+        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+            data: expect.objectContaining({ openai: true, openaiAvailable: false }),
+        }));
     });
 });
