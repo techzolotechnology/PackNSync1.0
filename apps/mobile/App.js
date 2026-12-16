@@ -10,6 +10,7 @@ import { loadRefreshToken, saveRefreshToken } from './src/session';
 import { addNotificationResponseListener, registerForPush } from './src/push';
 import { AccountScreen, BookingsScreen, GuestSplitterScreen, HomeScreen, RentalsScreen, TripsScreen, WalletScreen } from './src/screens';
 import { colors, createLayout } from './src/theme';
+import { readAppLink } from './src/deepLinks.mjs';
 
 const screens = {
   Home: HomeScreen,
@@ -21,20 +22,6 @@ const screens = {
   Split: GuestSplitterScreen,
 };
 const signedInScreens = ['Bookings', 'Wallet', 'Account'];
-
-// The website sends people back after a top-up with packandsync://wallet?order_id=...
-function readAppLink(url) {
-  const trip = /^https:\/\/go\.pickandsync\.com\/(?:a\/)?t\/([A-Za-z0-9-]{1,64})\/?(?:\?(.*))?$/i.exec(String(url || ''));
-  if (trip) {
-    const query = trip[2] || '';
-    const invite = /(?:^|&)invite=([^&#]+)/.exec(query);
-    return { screen: 'Trips', tripId: trip[1], inviteCode: invite ? decodeURIComponent(invite[1]) : null };
-  }
-  const match = /^packandsync:\/\/([a-z]+)\/?(?:\?(.*))?$/i.exec(String(url || ''));
-  if (!match) return null;
-  const orderId = /(?:^|&)order_id=([^&#]+)/.exec(match[2] || '');
-  return { screen: match[1].toLowerCase(), orderId: orderId ? decodeURIComponent(orderId[1]) : null };
-}
 
 export default function App() {
   const { width, height } = useWindowDimensions();
