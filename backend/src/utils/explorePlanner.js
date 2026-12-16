@@ -8,6 +8,7 @@ import { googlePlacesTextSearch, isGooglePlacesConfigured } from './exploreGoogl
 
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
 const OPENAI_COOLDOWN_MS = 5 * 60 * 1000;
+const DEFAULT_PLANNER_MODEL = 'gpt-6-luna';
 let openAiCooldownUntil = 0;
 let openAiLastStatus = 'unknown';
 let openAiLastCheckedAt = 0;
@@ -75,7 +76,7 @@ function datePlus(startDate, offsetDays) {
     return d.toISOString().slice(0, 10);
 }
 
-async function chatJson(system, user) {
+async function chatJson(system, user, maxCompletionTokens = 1000) {
     const key = process.env.OPENAI_API_KEY.trim();
     const res = await fetch(OPENAI_URL, {
         method: 'POST',
@@ -84,8 +85,10 @@ async function chatJson(system, user) {
             'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-            model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
-            temperature: 0.45,
+            model: process.env.EXPLORE_OPENAI_MODEL || DEFAULT_PLANNER_MODEL,
+            reasoning_effort: 'none',
+            temperature: 0.3,
+            max_completion_tokens: maxCompletionTokens,
             response_format: { type: 'json_object' },
             messages: [
                 { role: 'system', content: system },
@@ -316,49 +319,17 @@ export async function generateExploreItinerary(prefs) {
     if (canAttemptOpenAi()) {
         try {
             raw = await chatJson(
-                `You are PickAndSync trip planner for India.
-Return JSON only:
-{
-  "title": string,
-  "summary": string,
-  "days":[
-    {
-      "dayNumber": 1,
-      "title": string,
-      "theme": string,
-      "summary": string,
-      "stops":[
-        {
-          "name": "real or realistic place name",
-          "address": "area, city",
-          "lat": number|null,
-          "lng": number|null,
-          "startTime": "HH:MM",
-          "endTime": "HH:MM",
-          "category": "cafe|food|sightseeing|outdoors|shopping|nightlife|culture|activity",
-          "reason": "why it fits (max 140 chars)",
-          "energy": "low|medium|high",
-          "notes": "optional tip"
-        }
-      ]
-    }
-  ]
-}
-Rules:
-- Exactly ${daysWanted} days, about ${stopsPerDay} stops each.
-- Order stops by neighborhood flow (minimize zig-zag).
-- Match pace (${prefs.pace}): relaxed=lighter mornings/earlier nights; packed=more stops.
-- Match traveler (${prefs.travelerType}): ${TRAVELER_HINT[prefs.travelerType] || ''}.
-- Match budget (${prefs.budget}): ${BUDGET_HINT[prefs.budget] || ''}.
-- Vary energy across the day (not all high).
-- Prefer known areas/landmarks in the destination.`,
-                `Destination: ${prefs.destination}
-Dates: ${prefs.startDate} → ${prefs.endDate} (${daysWanted} days)
-Pace: ${prefs.pace}
-Budget: ${prefs.budget}
-Traveler: ${prefs.travelerType}
-Interests: ${(prefs.interests || []).join(', ') || 'general'}
-Notes: ${prefs.notes || '(none)'}`,
+                `Create a practical trip itinerary. Return JSON only: {"title":"","summary":"","days":[{"dayNumber":1,"title":"","theme":"","summary":"","stops":[{"name":"","address":"","startTime":"HH:MM","endTime":"HH:MM","category":"cafe|food|sightseeing|outdoors|shopping|nightlife|culture|activity","reason":"max 80 chars","energy":"low|medium|high","notes":""}]}]}. Make exactly ${daysWanted} days and at most ${stopsPerDay} concise stops/day. Keep realistic hours and geographic order. Fit supplied pace, budget and traveler; vary energy. No coordinates or extra fields.`,
+                JSON.stringify({
+                    destination: prefs.destination,
+                    dates: [prefs.startDate, prefs.endDate],
+                    pace: prefs.pace,
+                    budget: prefs.budget,
+                    traveler: prefs.travelerType,
+                    interests: (prefs.interests || []).slice(0, 8),
+                    ...(prefs.notes ? { note: prefs.notes.slice(0, 240) } : {}),
+                }),
+                300 + daysWanted * (100 + stopsPerDay * 65),
             );
             source = 'openai';
             markOpenAiSuccess();
@@ -400,23 +371,17 @@ export async function regenerateExploreItinerary(prefs, existingPlan, dayNumber 
 
     try {
         const raw = await chatJson(
-            `Regenerate ONLY day ${dayNumber} of an India trip plan. Return JSON:
-{"day":{"dayNumber":${dayNumber},"title":string,"theme":string,"summary":string,"stops":[...same stop shape...]}}
-Keep ~${PACE_STOPS[prefs.pace] || 4} stops, geographic flow, pace/budget/traveler fit.
-Do not repeat the same stops already used on other days if possible.`,
-            `Prefs: ${JSON.stringify({
+            `Replace only day ${dayNumber}. Return JSON {"day":{"dayNumber":${dayNumber},"title":"","theme":"","summary":"","stops":[{"name":"","address":"","startTime":"HH:MM","endTime":"HH:MM","category":"","reason":"max 80 chars","energy":"low|medium|high","notes":""}]}}. Use at most ${PACE_STOPS[prefs.pace] || 4} stops, geographic order, and match constraints. Avoid listed stops.`,
+            JSON.stringify({
                 destination: prefs.destination,
+                dates: [prefs.startDate, prefs.endDate],
                 pace: prefs.pace,
                 budget: prefs.budget,
                 travelerType: prefs.travelerType,
-                interests: prefs.interests,
-            })}
-Other days: ${JSON.stringify(existingPlan.days.filter((d) => d.dayNumber !== dayNumber).map((d) => ({
-                dayNumber: d.dayNumber,
-                title: d.title,
-                stops: d.stops.map((s) => s.name),
-            })))}
-Replace day ${dayNumber}.`,
+                interests: (prefs.interests || []).slice(0, 8),
+                avoid: existingPlan.days.filter((d) => d.dayNumber !== dayNumber).flatMap((d) => d.stops.map((s) => s.name)).slice(0, 30),
+            }),
+            1000,
         );
         markOpenAiSuccess();
 
