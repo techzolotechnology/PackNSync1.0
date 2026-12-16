@@ -1,0 +1,50 @@
+.trip-expenses, .trip-expense-entry, .trip-expense-row {
+    display: grid;
+    gap: .85rem;
+    min-width: 0;
+}
+
+.trip-expense-panel {
+    min-width: 0;
+    padding: clamp(.9rem, 2vw, 1.4rem);
+    overflow-wrap: anywhere;
+}
+
+.trip-expense-panel h3 { margin: 0 0 .8rem; }
+.trip-expense-panel p { margin: .35rem 0 .85rem; }
+.trip-expense-row {
+    border-top: 1px solid var(--clr-border);
+    margin-top: .9rem;
+    padding-top: .9rem;
+    scroll-margin-block: 6rem;
+}
+
+.trip-expense-fields, .trip-expense-actions, .trip-expense-people {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: .75rem;
+    min-width: 0;
+}
+
+.trip-expense-fields > label { flex: 1 1 9rem; }
+.trip-expense-actions > label { flex: 1 1 11rem; }
+.trip-expenses label { display: grid; gap: .3rem; font-weight: 600; min-width: 0; }
+.trip-expenses input:not([type=checkbox]), .trip-expenses select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    border: 1px solid var(--clr-border);
+    border-radius: var(--radius-md);
+    padding: .5rem .7rem;
+    background: var(--clr-bg-800);
+    color: var(--clr-text-primary);
+}
+
+.trip-expense-people { border: 1px solid var(--clr-border); border-radius: var(--radius-md); padding: .45rem .75rem; }
+.trip-expense-people label { display: flex; align-items: center; gap: .45rem; min-height: 44px; }
+.trip-expense-entry > button { justify-self: start; }
+.trip-expense-balances { list-style: none; margin: 0 0 1rem; padding: 0; }
+.trip-expense-balances li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding: .3rem 0; }
+.trip-expense-row summary { cursor: pointer; }
+.trip-expense-row img { display: block; max-width: 100%; height: auto; margin-top: .5rem; }

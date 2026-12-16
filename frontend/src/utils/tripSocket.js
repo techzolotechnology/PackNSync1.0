@@ -10,7 +10,7 @@ let sharedUserId = null;
 export function getTripSocket(userId) {
     if (!userId) return null;
 
-    if (sharedSocket && sharedUserId === userId && sharedSocket.connected) {
+    if (sharedSocket && sharedUserId === userId) {
         return sharedSocket;
     }
 
