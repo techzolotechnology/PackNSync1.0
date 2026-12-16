@@ -121,6 +121,38 @@ function normalizePlanStop(stop, index) {
     };
 }
 
+function normalizePlanDays(days, startDate, endDate) {
+    if (!Array.isArray(days)) throw new AppError('Itinerary days are required.', 400);
+    const requiredDays = dayCount(startDate, endDate);
+    if (days.length !== requiredDays) {
+        throw new AppError(`This trip needs exactly ${requiredDays} itinerary days.`, 400);
+    }
+    return days.map((day, index) => {
+        if (!day || typeof day !== 'object' || Array.isArray(day)) {
+            throw new AppError('Each itinerary day must be an object.', 400);
+        }
+        const dayNumber = Number(day.dayNumber ?? index + 1);
+        if (dayNumber !== index + 1) {
+            throw new AppError('Itinerary days must be numbered sequentially from 1.', 400);
+        }
+        if (!Array.isArray(day.stops) || day.stops.length > MAX_STOPS_PER_DAY) {
+            throw new AppError(`Each day must have at most ${MAX_STOPS_PER_DAY} stops.`, 400);
+        }
+        const stops = day.stops.map((stop, stopIndex) => normalizePlanStop(stop, stopIndex));
+        if (new Set(stops.map((stop) => stop.sortOrder)).size !== stops.length) {
+            throw new AppError('Stop order values must be unique within each day.', 400);
+        }
+        const title = String(day.title || '').trim().slice(0, 120);
+        return {
+            dayNumber,
+            title: title || `Day ${index + 1}`,
+            theme: day.theme ? String(day.theme).trim().slice(0, 80) : null,
+            summary: day.summary ? String(day.summary).trim().slice(0, 280) : null,
+            stops,
+        };
+    });
+}
+
 async function replacePlanDays(planId, days, db = prisma) {
     await db.explorePlanDay.deleteMany({ where: { planId } });
     for (const day of days) {
@@ -252,6 +284,43 @@ export const generateExplorePlan = async (req, res) => {
     });
 };
 
+// POST /api/explore/plans/save-preview — persist a guest preview after sign-in
+export const saveExplorePlanPreview = async (req, res) => {
+    const prefs = parsePrefs(req.body);
+    const title = String(req.body.title || '').trim().slice(0, 140);
+    if (!title) throw new AppError('Plan title is required.', 400);
+    const summary = req.body.summary == null ? null : String(req.body.summary).trim().slice(0, 400);
+    const days = normalizePlanDays(req.body.days, prefs.startDate, prefs.endDate);
+
+    const plan = await prisma.$transaction(async (tx) => {
+        const created = await tx.explorePlan.create({
+            data: {
+                userId: req.user.id,
+                title,
+                destination: prefs.destination,
+                startDate: prefs.startDate,
+                endDate: prefs.endDate,
+                pace: prefs.pace,
+                budget: prefs.budget,
+                travelerType: prefs.travelerType,
+                interests: prefs.interests,
+                notes: prefs.notes,
+                summary,
+                status: 'SAVED',
+            },
+        });
+        await replacePlanDays(created.id, days, tx);
+        return created;
+    });
+    const full = await getOwnedPlan(plan.id, req.user.id);
+
+    res.status(201).json({
+        success: true,
+        data: serializePlan(full, { source: 'guest-preview' }),
+        message: 'Plan saved.',
+    });
+};
+
 // GET /api/explore/plans
 export const listExplorePlans = async (req, res) => {
     const plans = await prisma.explorePlan.findMany({
@@ -314,37 +383,9 @@ export const updateExplorePlan = async (req, res) => {
         data.status = s;
     }
 
-    let normalized = null;
-    if (Array.isArray(days)) {
-        const requiredDays = dayCount(existing.startDate, existing.endDate);
-        if (days.length !== requiredDays) {
-            throw new AppError(`This trip needs exactly ${requiredDays} itinerary days.`, 400);
-        }
-        normalized = days.map((day, index) => {
-            if (!day || typeof day !== 'object' || Array.isArray(day)) {
-                throw new AppError('Each itinerary day must be an object.', 400);
-            }
-            const dayNumber = Number(day.dayNumber ?? index + 1);
-            if (dayNumber !== index + 1) {
-                throw new AppError('Itinerary days must be numbered sequentially from 1.', 400);
-            }
-            if (!Array.isArray(day.stops) || day.stops.length > MAX_STOPS_PER_DAY) {
-                throw new AppError(`Each day must have at most ${MAX_STOPS_PER_DAY} stops.`, 400);
-            }
-            const stops = day.stops.map((stop, stopIndex) => normalizePlanStop(stop, stopIndex));
-            if (new Set(stops.map((stop) => stop.sortOrder)).size !== stops.length) {
-                throw new AppError('Stop order values must be unique within each day.', 400);
-            }
-            const title = String(day.title || '').trim().slice(0, 120);
-            return {
-                dayNumber,
-                title: title || `Day ${index + 1}`,
-                theme: day.theme ? String(day.theme).trim().slice(0, 80) : null,
-                summary: day.summary ? String(day.summary).trim().slice(0, 280) : null,
-                stops,
-            };
-        });
-    }
+    const normalized = Array.isArray(days)
+        ? normalizePlanDays(days, existing.startDate, existing.endDate)
+        : null;
     await prisma.$transaction(async (tx) => {
         await tx.explorePlan.update({ where: { id: existing.id }, data });
         if (normalized) await replacePlanDays(existing.id, normalized, tx);

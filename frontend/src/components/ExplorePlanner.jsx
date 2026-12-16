@@ -5,6 +5,8 @@ import { exploreApi } from '../api/index.js';
 import { useAuthStore } from '../store/authStore.js';
 import './ExplorePlanner.css';
 
+const PREVIEW_SESSION_KEY = 'pns.explore.planner.preview-to-save';
+
 const emptyForm = () => {
     const start = new Date();
     start.setDate(start.getDate() + 7);
@@ -44,6 +46,26 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
             .then((res) => setSavedList(res.data.data || []))
             .catch(() => {});
     }, [user]);
+
+    useEffect(() => {
+        if (!user?.id) return;
+        try {
+            const pending = JSON.parse(sessionStorage.getItem(PREVIEW_SESSION_KEY) || 'null');
+            if (!pending || Date.now() - pending.savedAt > 24 * 60 * 60 * 1000
+                || !pending.form || typeof pending.form !== 'object'
+                || pending.plan?.status !== 'PREVIEW' || pending.plan?.id !== null) {
+                sessionStorage.removeItem(PREVIEW_SESSION_KEY);
+                return;
+            }
+            setForm(pending.form);
+            setPlan(pending.plan);
+            setActiveDay(pending.plan.days?.[0]?.dayNumber || 1);
+            setView('plan');
+            onPlanPlaces?.(pending.plan.mapPlaces || []);
+        } catch {
+            sessionStorage.removeItem(PREVIEW_SESSION_KEY);
+        }
+    }, [user?.id, onPlanPlaces]);
 
     useEffect(() => {
         onPlanPlaces?.(plan?.mapPlaces || []);
@@ -123,11 +145,24 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
     };
 
     const savePlan = async () => {
-        if (!plan?.id) return;
+        if (!plan) return;
+        if (!user) {
+            try {
+                sessionStorage.setItem(PREVIEW_SESSION_KEY, JSON.stringify({ form, plan, savedAt: Date.now() }));
+            } catch {
+                return toast.error('Could not keep this preview for sign-in. Copy the trip details and try again.');
+            }
+            const next = encodeURIComponent('/explore?mode=planner');
+            window.location.href = `/?auth=login&next=${next}`;
+            return;
+        }
         setLoading(true);
         try {
-            const res = await exploreApi.savePlan(plan.id);
+            const res = plan.id
+                ? await exploreApi.savePlan(plan.id)
+                : await exploreApi.savePlanPreview({ ...form, title: plan.title, summary: plan.summary, days: plan.days });
             setPlan(res.data.data);
+            sessionStorage.removeItem(PREVIEW_SESSION_KEY);
             toast.success('Plan saved.');
             const list = await exploreApi.listPlans();
             setSavedList(list.data.data || []);
@@ -222,7 +257,7 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                         Destination, dates, pace, budget, and traveler type → ordered day plans.
                         {meta && (
                             <span>
-                                {' '}· {meta.openai ? 'AI personalization' : 'template planning'}
+                                {' '}· {meta.openai ? 'AI configured · may fall back to starter plans' : 'template planning'}
                                 {meta.googlePlaces ? ' · Google Maps place matching when available' : ' · map place matching unavailable'}
                             </span>
                         )}
@@ -365,7 +400,7 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                     </header>
 
                     <div className="explore-planner-actions">
-                        <button type="button" className="btn btn-primary btn-sm" onClick={user ? savePlan : () => { window.location.href = `/login?returnTo=${encodeURIComponent('/explore?mode=planner')}`; }} disabled={loading || plan.status === 'SAVED'}>
+                        <button type="button" className="btn btn-primary btn-sm" onClick={savePlan} disabled={loading || plan.status === 'SAVED'}>
                             {plan.status === 'SAVED' ? 'Saved' : (!user ? 'Sign in to save' : 'Save plan')}
                         </button>
                         <button type="button" className="btn btn-ghost btn-sm" onClick={() => regenerate()} disabled={loading || !plan.id}>
@@ -470,6 +505,15 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                                             </div>
                                         ) : (
                                             <div className="explore-stop-actions">
+                                                {stop.lat == null && (
+                                                    <a
+                                                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${stop.name} ${stop.address || plan.destination}`)}`}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                    >
+                                                        Search in Maps ↗
+                                                    </a>
+                                                )}
                                                 {user && plan.id && <>
                                                     <button type="button" onClick={() => beginEdit(stop)}>Edit</button>
                                                     <button type="button" onClick={() => removeStop(stop.id)}>Remove</button>

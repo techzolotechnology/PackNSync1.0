@@ -18,6 +18,7 @@ import {
     getExplorePlannerMeta,
     listExplorePlans,
     regenerateExplorePlan,
+    saveExplorePlanPreview,
     saveExplorePlan,
     updateExplorePlan,
     updateExplorePlanStop,
@@ -40,6 +41,7 @@ exploreRouter.get('/chat/:sessionId', optionalAuth, getExploreChat);
 
 exploreRouter.get('/plans', authenticate, listExplorePlans);
 exploreRouter.post('/plans/generate', optionalAuth, guestPlannerLimiter, paidApiLimiter, generateExplorePlan);
+exploreRouter.post('/plans/save-preview', authenticate, saveExplorePlanPreview);
 exploreRouter.get('/plans/:id', authenticate, getExplorePlan);
 exploreRouter.put('/plans/:id', authenticate, updateExplorePlan);
 exploreRouter.post('/plans/:id/regenerate', authenticate, paidApiLimiter, regenerateExplorePlan);

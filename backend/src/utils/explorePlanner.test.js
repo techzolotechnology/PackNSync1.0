@@ -14,6 +14,7 @@ const prefs = {
 afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
 });
 
 describe('Explore itinerary planner', () => {
@@ -90,5 +91,21 @@ describe('Explore itinerary planner', () => {
 
         const plan = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
         expect(plan.days[0].stops[0]).toMatchObject({ lat: null, lng: null, startTime: null, endTime: null });
+    });
+
+    it('labels provider failure as a starter plan instead of asking for an already configured key', async () => {
+        vi.stubEnv('OPENAI_API_KEY', 'sk-test-key');
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
+        vi.stubEnv('GOOGLE_MAPS_API_KEY', '');
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+            error: { message: 'You have no credits remaining.', type: 'insufficient_quota' },
+        }), { status: 429, headers: { 'Content-Type': 'application/json' } })));
+
+        const plan = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
+
+        expect(plan.source).toBe('heuristic');
+        expect(plan.summary).toContain('AI planning is unavailable right now');
+        expect(plan.summary).not.toContain('Add OpenAI key');
     });
 });

@@ -250,6 +250,7 @@ export const exploreApi = {
     listPlans: () => api.get('/explore/plans'),
     // Itinerary generation chains an LLM call with geocoding lookups
     generatePlan: (data) => api.post('/explore/plans/generate', data, { timeout: 120000 }),
+    savePlanPreview: (data) => api.post('/explore/plans/save-preview', data),
     getPlan: (id) => api.get(`/explore/plans/${id}`),
     updatePlan: (id, data) => api.put(`/explore/plans/${id}`, data),
     regeneratePlan: (id, data) => api.post(`/explore/plans/${id}/regenerate`, data, { timeout: 120000 }),
