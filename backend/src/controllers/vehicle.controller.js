@@ -17,7 +17,7 @@ export const registerVehicle = async (req, res) => {
     await assertFullyVerified(req.user.id);
     await assertPolicyAccepted(req.user.id, 'LISTING_TERMS');
 
-    const { make, model, year, type, licensePlate, seats, fuelType, transmission, images, rcUrl } = req.body;
+    const { make, model, year, type, licensePlate, seats, fuelType, transmission, images } = req.body;
     const normalizedType = normalizeVehicleType(type);
     const isAircraft = normalizedType === 'HELICOPTER';
     const aircraft = isAircraft ? aircraftInput(req.body.aircraft) : null;
@@ -25,6 +25,8 @@ export const registerVehicle = async (req, res) => {
     if (!Number.isInteger(Number(year)) || Number(year) < 1900 || Number(year) > new Date().getFullYear() + 1) throw new AppError('Enter a valid manufacturing year.', 400);
     const resolvedSeats = seats === undefined ? (isTwoWheelerType(normalizedType) ? 2 : isAircraft ? 4 : 5) : Number(seats);
     if (!Number.isInteger(resolvedSeats) || resolvedSeats < 1 || resolvedSeats > (isTwoWheelerType(normalizedType) ? 2 : 60) || typeof seats === 'boolean') throw new AppError('Enter a valid seat count for this category.', 400);
+    const vehicleImages = Array.isArray(images) ? images.slice(0, 10).map((url) => String(url).slice(0, 500)) : [];
+    if (vehicleImages.length < 3) throw new AppError('Upload at least three vehicle photos before adding it to your fleet.', 400);
 
     const existing = await prisma.vehicle.findUnique({ where: { licensePlate } });
     if (existing) throw new AppError('A vehicle with this license plate already exists.', 400);
@@ -40,8 +42,7 @@ export const registerVehicle = async (req, res) => {
             seats: resolvedSeats,
             fuelType: isAircraft ? 'Aviation fuel' : fuelType,
             transmission: isAircraft ? 'Operator flown' : transmission,
-            images: images || [],
-            rcUrl,
+            images: vehicleImages,
             ...(aircraft ? { aircraftHosting: { create: aircraft } } : {}),
         },
     });
@@ -121,7 +122,11 @@ export const updateVehicle = async (req, res) => {
     }
     if (fuelType !== undefined) data.fuelType = String(fuelType).slice(0, 30);
     if (transmission !== undefined) data.transmission = String(transmission).slice(0, 30);
-    if (images !== undefined) data.images = Array.isArray(images) ? images.slice(0, 10).map((u) => String(u).slice(0, 500)) : [];
+    if (images !== undefined) {
+        const nextImages = Array.isArray(images) ? images.slice(0, 10).map((url) => String(url).slice(0, 500)) : [];
+        if (nextImages.length < 3) throw new AppError('Keep at least three vehicle photos on the listing.', 400);
+        data.images = nextImages;
+    }
 
     const updated = await prisma.vehicle.update({
         where: { id: req.params.id },

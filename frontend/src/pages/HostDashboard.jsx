@@ -151,6 +151,10 @@ export default function HostDashboard() {
 
     const handleAddVehicle = async (e) => {
         e.preventDefault();
+        if (vehicleImages.length < 3) {
+            toast.error('Add at least three clear vehicle photos: front, rear, and side or interior.');
+            return;
+        }
         if (!rcFile) {
             toast.error('Upload a clear photo of the vehicle RC.');
             return;
@@ -161,7 +165,7 @@ export default function HostDashboard() {
             try {
                 const plate = String(formData.licensePlate || '').trim().toUpperCase();
                 await vehiclesApi.create({ ...formData, licensePlate: plate, images: vehicleImages });
-                const rcRes = await verificationsApi.uploadRcOcr(plate, rcFile);
+                const rcRes = await verificationsApi.uploadRc(plate, rcFile);
                 toast.success(rcRes.data.message || 'Vehicle added and RC submitted for review.');
                 resetAddForm();
                 fetchDashboard();
@@ -183,7 +187,7 @@ export default function HostDashboard() {
         setSavingVehicle(true);
         setMessage('');
         try {
-            const res = await verificationsApi.uploadRcOcr(rcUploadTarget.licensePlate, rcFile);
+            const res = await verificationsApi.uploadRc(rcUploadTarget.licensePlate, rcFile);
             toast.success(res.data.message || 'RC submitted for review.');
             setRcUploadTarget(null);
             setRcFile(null);
@@ -492,7 +496,7 @@ export default function HostDashboard() {
                             </select>
                             <label className="vehicle-photo-label">
                                 Photos (up to 5)
-                                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleVehiclePhoto} disabled={uploadingImage || savingVehicle} />
+                                <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={handleVehiclePhoto} disabled={uploadingImage || savingVehicle} />
                             </label>
                             {vehicleImages.length > 0 && (
                                 <div className="vehicle-photo-preview">
@@ -506,13 +510,14 @@ export default function HostDashboard() {
                                 <input
                                     type="file"
                                     accept="image/jpeg,image/png,image/webp"
+                                    capture="environment"
                                     required
                                     disabled={savingVehicle}
                                     onChange={(e) => setRcFile(e.target.files?.[0] || null)}
                                 />
                             </label>
                             {rcFile && <p className="host-file-name">{rcFile.name}</p>}
-                            <p className="host-form-hint">We scan the RC against the plate and send it to admin for approval before listing.</p>
+                            <p className="host-form-hint">PickAndSync staff review the RC photo. The vehicle stays unavailable until the RC and vehicle photos are approved.</p>
                             <div className="modal-btns">
                                 <button type="submit" className="save-btn" disabled={savingVehicle}>
                                     {savingVehicle ? 'Saving…' : `Save ${typeLabel(formData.type).toLowerCase()}`}
@@ -535,6 +540,7 @@ export default function HostDashboard() {
                                 <input
                                     type="file"
                                     accept="image/jpeg,image/png,image/webp"
+                                    capture="environment"
                                     required
                                     disabled={savingVehicle}
                                     onChange={(e) => setRcFile(e.target.files?.[0] || null)}

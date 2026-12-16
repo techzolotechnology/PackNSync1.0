@@ -24,7 +24,14 @@ export function apiPublicBase(req) {
  */
 export function shareTripUrl(req, tripId, inviteCode = null) {
     const query = inviteCode ? `?invite=${encodeURIComponent(inviteCode)}` : '';
+    return `${(process.env.FRONTEND_URL || 'https://pickandsync.com').replace(/\/+$/, '')}/trips/${encodeURIComponent(tripId)}${query}`;
+}
+
+export function appShareTripUrl(req, tripId, inviteCode = null) {
+    const query = new URLSearchParams({ openApp: '1' });
+    if (inviteCode) query.set('invite', inviteCode);
     const shareBase = (process.env.SHARE_BASE_URL || '').trim().replace(/\/+$/, '');
-    if (shareBase) return `${shareBase}/t/${encodeURIComponent(tripId)}${query}`;
-    return `${apiPublicBase(req)}/share/trips/${tripId}${query}`;
+    const id = encodeURIComponent(tripId);
+    const base = shareBase ? `${shareBase}/t/${id}` : `${apiPublicBase(req)}/share/trips/${id}`;
+    return `${base}?${query.toString()}`;
 }

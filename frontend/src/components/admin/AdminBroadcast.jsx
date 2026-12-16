@@ -7,7 +7,7 @@ const AUDIENCES = [
     { id: 'ALL', label: 'Everyone', hint: 'All active users' },
     { id: 'HOSTS', label: 'Hosts', hint: 'Users with a vehicle listing' },
     { id: 'ORGANIZERS', label: 'Trip organizers', hint: 'Users who posted a trip' },
-    { id: 'VERIFIED', label: 'KYC verified', hint: 'Aadhaar + DL approved' },
+    { id: 'VERIFIED', label: 'Identity reviewed', hint: 'Aadhaar + PAN approved' },
     { id: 'CITY', label: 'By city', hint: 'Profile city or listing location' },
 ];
 

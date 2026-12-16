@@ -24,6 +24,12 @@ const signedInScreens = ['Bookings', 'Wallet', 'Account'];
 
 // The website sends people back after a top-up with packandsync://wallet?order_id=...
 function readAppLink(url) {
+  const trip = /^https:\/\/go\.pickandsync\.com\/t\/([A-Za-z0-9-]{1,64})\/?(?:\?(.*))?$/i.exec(String(url || ''));
+  if (trip) {
+    const query = trip[2] || '';
+    const invite = /(?:^|&)invite=([^&#]+)/.exec(query);
+    return { screen: 'Trips', tripId: trip[1], inviteCode: invite ? decodeURIComponent(invite[1]) : null };
+  }
   const match = /^packandsync:\/\/([a-z]+)\/?(?:\?(.*))?$/i.exec(String(url || ''));
   if (!match) return null;
   const orderId = /(?:^|&)order_id=([^&#]+)/.exec(match[2] || '');
@@ -39,6 +45,7 @@ export default function App() {
   const [booted, setBooted] = useState(false);
   const finishBoot = useCallback(() => setBooted(true), []);
   const [deepLinkOrderId, setDeepLinkOrderId] = useState(null);
+  const [sharedTripLink, setSharedTripLink] = useState(null);
   const [splitDraft, setSplitDraft] = useState(null);
   const tabRef = useRef('Home');
   const history = useRef([]);
@@ -106,9 +113,10 @@ export default function App() {
   useEffect(() => {
     const open = (url) => {
       const link = readAppLink(url);
-      if (link?.screen !== 'wallet') return;
-      setTab('Wallet');
-      if (link.orderId) setDeepLinkOrderId(link.orderId);
+      if (!link) return;
+      setTab(link.screen);
+      if (link.screen === 'wallet' && link.orderId) setDeepLinkOrderId(link.orderId);
+      if (link.screen === 'Trips' && link.tripId) setSharedTripLink({ tripId: link.tripId, inviteCode: link.inviteCode });
     };
     Linking.getInitialURL().then(open).catch(() => {});
     const sub = Linking.addEventListener('url', ({ url }) => open(url));
@@ -154,6 +162,7 @@ export default function App() {
   useEffect(() => addNotificationResponseListener((nextTab) => setTab(nextTab)), [setTab]);
 
   const clearDeepLink = useCallback(() => setDeepLinkOrderId(null), []);
+  const clearSharedTripLink = useCallback(() => setSharedTripLink(null), []);
   const Screen = screens[tab];
   const navigationTab = tab === 'Split' ? history.current.at(-1) ?? 'Home' : tab;
   const waitingForSession = restoring && !user && signedInScreens.includes(tab);
@@ -193,6 +202,8 @@ export default function App() {
                   layout={layout}
                   deepLinkOrderId={deepLinkOrderId}
                   clearDeepLink={clearDeepLink}
+                  sharedTripLink={tab === 'Trips' ? sharedTripLink : null}
+                  clearSharedTripLink={clearSharedTripLink}
                   registerRefresh={registerRefresh}
                   {...(tab === 'Split' && { splitDraft, setSplitDraft, goBack })}
                 />

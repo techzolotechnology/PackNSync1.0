@@ -3,10 +3,6 @@ import {
     submitVerification,
     getVerificationStatus,
     acceptPolicy,
-    connectDigiLocker,
-    syncCashfreeDigiLockerStatus,
-    verifyDrivingLicenseWithCashfree,
-    submitRcViaDigiLocker,
     getPolicyStatus,
     uploadRcForOcr,
 } from '../controllers/verification.controller.js';
@@ -17,10 +13,6 @@ import { verificationUpload } from '../middleware/verificationUpload.middleware.
 export const verificationRouter = Router();
 
 verificationRouter.post('/submit', authenticate, verificationUpload.single('document'), submitVerification);
-verificationRouter.post('/digilocker/connect', authenticate, connectDigiLocker);
-verificationRouter.post('/cashfree/digilocker/status', authenticate, syncCashfreeDigiLockerStatus);
-verificationRouter.post('/cashfree/driving-license', authenticate, verifyDrivingLicenseWithCashfree);
-verificationRouter.post('/digilocker/rc', authenticate, submitRcViaDigiLocker);
 verificationRouter.post('/rc/upload', authenticate, rcUpload.single('rcImage'), uploadRcForOcr);
 verificationRouter.get('/status', authenticate, getVerificationStatus);
 verificationRouter.get('/policies/status', authenticate, getPolicyStatus);

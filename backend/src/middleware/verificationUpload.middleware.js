@@ -42,7 +42,8 @@ export function removeVerificationUpload(url) {
     const filename = value.startsWith('/api/admin/verification-files/')
         ? value.slice('/api/admin/verification-files/'.length)
         : value;
-    if (!/^\d+_[a-f0-9]{32}\.jpg$/.test(filename)) return;
+    if (!/^\d+_[a-f0-9]{32}\.jpg$/.test(filename)) return false;
     const target = path.join(VERIFICATION_UPLOAD_DIR, filename);
     if (fs.existsSync(target)) fs.unlinkSync(target);
+    return !fs.existsSync(target);
 }

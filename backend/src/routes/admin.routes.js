@@ -29,6 +29,7 @@ import {
     listVerifications,
     approveVerification,
     rejectVerification,
+    getVerificationDocument,
     listVehiclesForReview,
     verifyVehicle,
     rejectVehicle,
@@ -778,6 +779,7 @@ adminRouter.get('/verification-files/:filename', async (req, res) => {
 
 // KYC + vehicles
 adminRouter.get('/verifications', listVerifications);
+adminRouter.get('/verification-documents/:id', getVerificationDocument);
 adminRouter.put('/verifications/:id/approve', approveVerification);
 adminRouter.put('/verifications/:id/reject', rejectVerification);
 adminRouter.get('/vehicles', listVehiclesForReview);

@@ -8,7 +8,7 @@ vi.mock('../utils/prisma.js', () => ({ prisma: {
     rentalBusinessProfile: { findUnique: vi.fn() },
     hostEarning: { findMany: vi.fn(), groupBy: vi.fn() },
 } }));
-vi.mock('../utils/verificationHelpers.js', () => ({ assertFullyVerified: vi.fn(), assertPolicyAccepted: vi.fn(), assertVehicleVerified: vi.fn() }));
+vi.mock('../utils/verificationHelpers.js', () => ({ assertFullyVerified: vi.fn(), assertDriverVerified: vi.fn(), assertPolicyAccepted: vi.fn(), assertVehicleVerified: vi.fn() }));
 vi.mock('../utils/notify.js', () => ({ notifyUser: vi.fn() }));
 vi.mock('../utils/bookingEmail.js', () => ({ sendRentalBookingRequestMail: vi.fn(), sendRentalBookingDecisionMail: vi.fn() }));
 const listing = { id: 'listing', hostId: 'host', vehicle: { make: 'Hyundai', model: 'i20', type: 'CAR' }, pricePerDay: 2000, isActive: true, availableFrom: new Date('2030-01-01'), availableTo: new Date('2030-12-31') };

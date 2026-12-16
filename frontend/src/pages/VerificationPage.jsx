@@ -1,229 +1,100 @@
-import { useCallback, useState, useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import './VerificationPage.css';
-import { verificationsApi } from '../api/index.js';
+import { verificationsApi, vehiclesApi } from '../api/index.js';
 
-const STEPS = [
-    { type: 'AADHAAR', title: 'Aadhaar', desc: 'Government ID for traveler KYC', required: true },
-    { type: 'DL', title: 'Driving License', desc: 'Required to rent or drive listed cars', required: true },
-    { type: 'RC', title: 'Vehicle RC', desc: 'Only if you host a car for rent', required: false },
+const DOCUMENTS = [
+    { type: 'AADHAAR_FRONT', title: 'Aadhaar · front', group: 'Identity' },
+    { type: 'AADHAAR_BACK', title: 'Aadhaar · back', group: 'Identity' },
+    { type: 'PAN_FRONT', title: 'PAN · front', group: 'Identity' },
+    { type: 'PAN_BACK', title: 'PAN · back', group: 'Identity' },
+    { type: 'DL_FRONT', title: 'Driving licence · front', group: 'Driver' },
+    { type: 'DL_BACK', title: 'Driving licence · back', group: 'Driver' },
 ];
 
-const docStatus = (records, type) => {
-    const record = records?.find((v) => v.documentType === type);
-    if (!record) return 'idle';
-    return record.status.toLowerCase();
-};
-
-const statusMeta = (status, required) => {
-    if (status === 'verified') return { label: 'Verified', tone: 'ok' };
-    if (status === 'pending') return { label: 'In review', tone: 'warn' };
-    if (status === 'processing') return { label: 'Checking', tone: 'warn' };
-    if (status === 'rejected') return { label: 'Rejected', tone: 'bad' };
-    if (!required) return { label: 'Optional', tone: 'mute' };
-    return { label: 'Needed', tone: 'mute' };
-};
-
-const overallMeta = (status) => {
-    if (status?.isFullyVerified) return { label: 'KYC approved', tone: 'ok', hint: 'You’re cleared for rentals and hosting.' };
-    if (Object.values(status?.latestByType || {}).some((record) => record?.status === 'PROCESSING')) return { label: 'Cashfree is checking', tone: 'warn', hint: 'Finish the secure provider step or return here to refresh your status.' };
-    if (status?.hasPendingKyc) return { label: 'Waiting on review', tone: 'warn', hint: 'Your documents are waiting for review.' };
-    if (status?.hasRejectedKyc) {
-        const reasons = Object.values(status.latestByType || {})
-            .filter((v) => v?.status === 'REJECTED' && v.rejectionReason)
-            .map((v) => `${v.documentType}: ${v.rejectionReason}`);
-        return {
-            label: 'Action needed',
-            tone: 'bad',
-            hint: reasons.length
-                ? `Rejected — ${reasons.join('; ')}. Fix this and submit again.`
-                : 'Something was rejected — submit again for Cashfree verification.',
-        };
-    }
-    return { label: 'Not started', tone: 'mute', hint: 'Verify Aadhaar with Cashfree and DigiLocker, then verify your driving licence.' };
-};
+const label = (status) => ({
+    verified: ['Verified', 'ok'], pending: ['In review', 'warn'], rejected: ['Resubmit', 'bad'],
+})[String(status || '').toLowerCase()] || ['Needed', 'mute'];
 
 export default function VerificationPage() {
     const [status, setStatus] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState('');
-    const [actionLoading, setActionLoading] = useState(false);
-    const [rcPlate, setRcPlate] = useState('');
+    const [busyType, setBusyType] = useState('');
+    const [files, setFiles] = useState({});
+    const [consent, setConsent] = useState(false);
+    const [plate, setPlate] = useState('');
     const [rcFile, setRcFile] = useState(null);
-    const [ocrResult, setOcrResult] = useState(null);
-    const [searchParams, setSearchParams] = useSearchParams();
-    const [licenseNumber, setLicenseNumber] = useState('');
-    const [licenseDob, setLicenseDob] = useState('');
-    const [manualFallbackOpen, setManualFallbackOpen] = useState(false);
-    const [manualDocType, setManualDocType] = useState('AADHAAR');
-    const [manualFile, setManualFile] = useState(null);
-    const [emergencyToken, setEmergencyToken] = useState('');
-
-    const openEmergencyReview = useCallback((err, documentType) => {
-        if (err.response?.status !== 503 || !err.response.data?.emergencyToken) return;
-        setManualDocType(documentType);
-        setEmergencyToken(err.response.data.emergencyToken);
-        setManualFallbackOpen(true);
-    }, []);
+    const [vehicles, setVehicles] = useState([]);
 
     const fetchStatus = useCallback(async () => {
         setLoading(true);
-        setLoadError('');
         try {
-            const res = await verificationsApi.getStatus();
-            setStatus(res.data.data);
-        } catch (err) {
-            const msg = err.response?.data?.message || 'Unable to load verification status.';
-            setLoadError(msg);
-            toast.error(msg);
-        } finally {
-            setLoading(false);
-        }
+            const [verification, fleet] = await Promise.all([
+                verificationsApi.getStatus(), vehiclesApi.getMine().catch(() => ({ data: { data: [] } })),
+            ]);
+            setStatus(verification.data.data);
+            setVehicles(fleet.data.data || []);
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Unable to load verification status.');
+        } finally { setLoading(false); }
     }, []);
+    useEffect(() => { fetchStatus(); }, [fetchStatus]);
 
-    const checkAadhaarStatus = useCallback(async (verificationId) => {
-        setActionLoading(true);
+    const latest = status?.latestByType || {};
+    const identityComplete = useMemo(() => ['AADHAAR_FRONT', 'AADHAAR_BACK', 'PAN_FRONT', 'PAN_BACK']
+        .every((type) => latest[type]?.status === 'VERIFIED'), [latest]);
+
+    const submit = async (type) => {
+        const file = files[type];
+        if (!file) return toast.error('Choose a photo or capture it with your camera.');
+        if (!consent) return toast.error('Review and accept the document privacy notice first.');
+        setBusyType(type);
         try {
-            const { data } = await verificationsApi.syncCashfreeDigiLockerStatus(verificationId);
-            if (data.data?.status === 'VERIFIED') toast.success(data.message);
-            else if (data.data?.status === 'REJECTED') toast.error(data.message);
-            else toast(data.message || 'Cashfree is still processing your verification.');
+            const response = await verificationsApi.submit(type, file, consent);
+            toast.success(response.data.message || 'Document submitted for review.');
+            setFiles((old) => ({ ...old, [type]: null }));
             await fetchStatus();
-        } catch (err) {
-            openEmergencyReview(err, 'AADHAAR');
-            toast.error(err.response?.data?.message || 'Unable to check Cashfree verification yet.');
-        } finally {
-            setActionLoading(false);
-        }
-    }, [fetchStatus, openEmergencyReview]);
-
-    useEffect(() => {
-        const verificationId = searchParams.get('cashfreeVerificationId') || searchParams.get('verification_id');
-        if (!verificationId) {
-            fetchStatus();
-            return;
-        }
-        checkAadhaarStatus(verificationId).finally(() => {
-            const next = new URLSearchParams(searchParams);
-            next.delete('cashfreeVerificationId');
-            next.delete('verification_id');
-            setSearchParams(next, { replace: true });
-        });
-    }, [checkAadhaarStatus, fetchStatus, searchParams, setSearchParams]);
-
-    const handleDigiLocker = async () => {
-        setActionLoading(true);
-        try {
-            const res = await verificationsApi.connectDigiLocker();
-            if (res.data.data?.status === 'VERIFIED') {
-                await fetchStatus();
-                return;
-            }
-            const redirectUrl = res.data.data?.redirectUrl;
-            if (!redirectUrl) throw new Error('Cashfree did not return a verification link.');
-            window.location.assign(redirectUrl);
-        } catch (err) {
-            openEmergencyReview(err, 'AADHAAR');
-            toast.error(err.response?.data?.message || err.message || 'Cashfree verification could not start.');
-        } finally {
-            setActionLoading(false);
-        }
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Document submission failed.');
+        } finally { setBusyType(''); }
     };
 
-    const handleDrivingLicense = async (event) => {
+    const submitRc = async (event) => {
         event.preventDefault();
-        setActionLoading(true);
+        if (!plate.trim() || !rcFile) return toast.error('Enter the vehicle registration and choose its RC photo.');
+        setBusyType('RC');
         try {
-            const res = await verificationsApi.verifyDrivingLicenseWithCashfree(licenseNumber, licenseDob);
-            if (res.data.data?.status === 'VERIFIED') toast.success(res.data.message);
-            else toast.error(res.data.message || 'Driving licence verification was unsuccessful.');
-            setLicenseNumber('');
-            setLicenseDob('');
+            const response = await verificationsApi.uploadRc(plate.trim(), rcFile);
+            toast.success(response.data.message || 'RC submitted for review.');
+            setPlate(''); setRcFile(null); event.currentTarget.reset();
             await fetchStatus();
-        } catch (err) {
-            openEmergencyReview(err, 'DL');
-            toast.error(err.response?.data?.message || 'Cashfree could not verify the driving licence.');
-        } finally {
-            setActionLoading(false);
-        }
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'RC submission failed.');
+        } finally { setBusyType(''); }
     };
 
-    const handleManualFallback = async (event) => {
-        event.preventDefault();
-        if (!manualFile) return toast.error('Choose the document image to submit.');
-        setActionLoading(true);
-        try {
-            const res = await verificationsApi.submit(manualDocType, manualFile, emergencyToken);
-            toast.success(res.data.message || 'Document sent for emergency review.');
-            setManualFile(null);
-            setEmergencyToken('');
-            setManualFallbackOpen(false);
-            event.currentTarget.reset();
-            await fetchStatus();
-        } catch (err) {
-            toast.error(err.response?.data?.message || 'Unable to submit the document for review.');
-        } finally {
-            setActionLoading(false);
-        }
-    };
+    if (loading) return <div className="verify-page"><div className="verify-shell"><p className="verify-loading">Checking your verification status…</p></div></div>;
 
-    const handleRcOcrUpload = async (e) => {
-        e.preventDefault();
-        if (!rcPlate.trim()) return toast.error('Enter the vehicle license plate.');
-        if (!rcFile) return toast.error('Choose a clear photo of the RC.');
-
-        setActionLoading(true);
-        setOcrResult(null);
-        try {
-            const res = await verificationsApi.uploadRcOcr(rcPlate.trim(), rcFile);
-            setOcrResult(res.data.data?.ocr || null);
-            toast.success(res.data.message || 'RC processed.');
-            setRcFile(null);
-            e.target.reset();
-            fetchStatus();
-        } catch (err) {
-            toast.error(err.response?.data?.message || 'RC OCR upload failed.');
-        } finally {
-            setActionLoading(false);
-        }
-    };
-
-    if (loading) {
+    const renderDocument = ({ type, title }) => {
+        const record = latest[type];
+        const [stateLabel, tone] = label(record?.status);
         return (
-            <div className="verify-page">
-                <div className="verify-shell">
-                    <p className="verify-loading">Checking your verification status…</p>
-                </div>
-            </div>
+            <li key={type} className={`verify-row tone-${tone}`}>
+                <div className="verify-row-copy"><strong>{title}</strong><span>{record?.rejectionReason || 'Upload a clear, readable photo.'}</span></div>
+                <span className={`verify-pill tone-${tone}`}>{stateLabel}</span>
+                {record?.status !== 'VERIFIED' && record?.status !== 'PENDING' && (
+                    <form className="verify-rc-form verify-document-upload" onSubmit={(event) => { event.preventDefault(); submit(type); }}>
+                        <label className="verify-file">
+                            {files[type]?.name || 'Choose photo or use camera'}
+                            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(event) => setFiles((old) => ({ ...old, [type]: event.target.files?.[0] || null }))} />
+                        </label>
+                        <button type="submit" className="btn btn-ghost verify-rc-btn" disabled={Boolean(busyType)}>{busyType === type ? 'Submitting…' : 'Submit'}</button>
+                    </form>
+                )}
+            </li>
         );
-    }
-
-    if (loadError || !status) {
-        return (
-            <div className="verify-page">
-                <div className="verify-shell">
-                    <header className="verify-hero">
-                        <p className="verify-kicker">Trust & safety</p>
-                        <h1 className="font-display">Identity verification</h1>
-                        <p>{loadError || 'Could not load your verification status.'}</p>
-                    </header>
-                    <button type="button" className="btn btn-primary verify-primary-btn" onClick={fetchStatus}>
-                        Try again
-                    </button>
-                    <p className="verify-foot">
-                        Session expired? <Link to="/login">Log in again</Link>
-                    </p>
-                </div>
-            </div>
-        );
-    }
-
-    const verifications = status.verifications || [];
-    const overall = overallMeta(status);
-    const aadhaar = status.latestByType?.AADHAAR;
-    const doneCount = STEPS.filter((s) => s.required && docStatus(verifications, s.type) === 'verified').length;
-    const requiredTotal = STEPS.filter((s) => s.required).length;
+    };
 
     return (
         <div className="verify-page page-enter">
@@ -233,162 +104,57 @@ export default function VerificationPage() {
                     <p className="verify-kicker">Trust & safety</p>
                     <div className="verify-hero-top">
                         <h1 className="font-display">Verify your identity</h1>
-                        <span className={`verify-chip tone-${overall.tone}`}>{overall.label}</span>
+                        <span className={`verify-chip tone-${identityComplete ? 'ok' : status?.hasPendingKyc ? 'warn' : 'mute'}`}>
+                            {identityComplete ? 'Identity approved' : status?.hasPendingKyc ? 'Waiting on review' : 'Documents needed'}
+                        </span>
                     </div>
-                    <p>{overall.hint}</p>
-                    <div className="verify-progress" aria-label="KYC progress">
-                        <div className="verify-progress-track">
-                            <div
-                                className="verify-progress-fill"
-                                style={{ width: `${(doneCount / requiredTotal) * 100}%` }}
-                            />
-                        </div>
-                        <span>{doneCount} of {requiredTotal} required docs verified</span>
-                    </div>
+                    <p>PickAndSync staff review your submitted images. This is a platform review, not government or UIDAI verification.</p>
                 </header>
 
                 <section className="verify-panel">
                     <div className="verify-panel-head">
-                        <h2>Required for rentals</h2>
-                        <p>Cashfree securely checks your Aadhaar through DigiLocker and validates your driving licence against official records.</p>
+                        <h2>Identity documents</h2>
+                        <p>Submit front and back photos of Aadhaar and PAN. Aadhaar numbers and QR codes must be covered or redacted before upload.</p>
                     </div>
-
-                    <ul className="verify-list">
-                        {STEPS.map((step) => {
-                            const s = docStatus(verifications, step.type);
-                            const meta = statusMeta(s, step.required);
-                            return (
-                                <li key={step.type} className={`verify-row tone-${meta.tone}`}>
-                                    <div className="verify-row-mark" aria-hidden="true">
-                                        {s === 'verified' ? '✓' : ['pending', 'processing'].includes(s) ? '…' : step.required ? '○' : '–'}
-                                    </div>
-                                    <div className="verify-row-copy">
-                                        <strong>{step.title}</strong>
-                                        <span>{step.desc}</span>
-                                    </div>
-                                    <span className={`verify-pill tone-${meta.tone}`}>{meta.label}</span>
-                                </li>
-                            );
-                        })}
-                    </ul>
-
-                    {aadhaar?.status === 'PROCESSING' && aadhaar.digiLockerId && (
-                        <button
-                            type="button"
-                            className="btn btn-ghost verify-primary-btn"
-                            onClick={() => checkAadhaarStatus(aadhaar.digiLockerId)}
-                            disabled={actionLoading}
-                        >
-                            Check Aadhaar status
-                        </button>
-                    )}
-                    {aadhaar?.status !== 'VERIFIED' ? (
-                        <button
-                            type="button"
-                            className="btn btn-primary verify-primary-btn"
-                            onClick={handleDigiLocker}
-                            disabled={actionLoading}
-                        >
-                            {actionLoading ? 'Checking with Cashfree…' : aadhaar?.status === 'PROCESSING' ? 'Start a new Cashfree session' : 'Verify Aadhaar with Cashfree'}
-                        </button>
-                    ) : (
-                        <div className="verify-success-banner">
-                            Aadhaar is verified.
-                        </div>
-                    )}
+                    <label className="verify-consent">
+                        <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
+                        I consent to PickAndSync securely reviewing these images for account safety. Images are stored privately and deleted after a decision. I have masked Aadhaar numbers and QR codes.
+                    </label>
+                    <ul className="verify-list">{DOCUMENTS.filter((item) => item.group === 'Identity').map(renderDocument)}</ul>
                 </section>
-
-                {manualFallbackOpen && (
-                    <section className="verify-panel verify-panel-secondary" role="region" aria-label="Emergency identity review">
-                        <div className="verify-panel-head">
-                            <h2>Cashfree is unavailable</h2>
-                            <p>Cashfree could not complete this check. As an emergency fallback, send a clear {manualDocType === 'AADHAAR' ? 'Aadhaar' : 'driving licence'} image to the PickAndSync review team. It will be stored privately and removed after the decision. Mask Aadhaar numbers before uploading.</p>
-                        </div>
-                        <form className="verify-rc-form verify-manual-form" onSubmit={handleManualFallback}>
-                            <label className="verify-file">
-                                Document image
-                                <span className="verify-file-box">{manualFile?.name || 'Choose JPG, PNG, or WEBP (up to 6 MB)'}</span>
-                                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setManualFile(e.target.files?.[0] || null)} required />
-                            </label>
-                            <button type="submit" className="btn btn-ghost verify-rc-btn" disabled={actionLoading}>
-                                {actionLoading ? 'Submitting…' : 'Send for emergency review'}
-                            </button>
-                        </form>
-                    </section>
-                )}
-
-                {docStatus(verifications, 'DL') !== 'verified' && (
-                    <section className="verify-panel verify-panel-secondary">
-                        <div className="verify-panel-head">
-                            <h2>Verify your driving licence</h2>
-                            <p>Cashfree checks the licence number and date of birth with official records. We do not save these details.</p>
-                        </div>
-                        <form className="verify-rc-form" onSubmit={handleDrivingLicense}>
-                            <label>
-                                Driving licence number
-                                <input type="text" autoComplete="off" maxLength={25} required value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value.toUpperCase())} placeholder="Enter licence number" />
-                            </label>
-                            <label>
-                                Date of birth
-                                <input type="date" required value={licenseDob} onChange={(e) => setLicenseDob(e.target.value)} />
-                            </label>
-                            <button type="submit" className="btn btn-primary verify-rc-btn" disabled={actionLoading}>
-                                {actionLoading ? 'Checking with Cashfree…' : 'Verify driving licence'}
-                            </button>
-                        </form>
-                    </section>
-                )}
 
                 <section className="verify-panel verify-panel-secondary">
                     <div className="verify-panel-head">
-                        <h2>For hosts — vehicle RC</h2>
-                        <p>Preferred: upload RC when adding a vehicle on Host. You can also scan an existing plate here.</p>
+                        <h2>For drivers</h2>
+                        <p>Both sides of your driving licence are required before you can book or drive a rental vehicle.</p>
                     </div>
-
-                    <form className="verify-rc-form" onSubmit={handleRcOcrUpload}>
-                        <label>
-                            License plate
-                            <input
-                                type="text"
-                                placeholder="KA01AB1234"
-                                value={rcPlate}
-                                onChange={(e) => setRcPlate(e.target.value.toUpperCase())}
-                            />
-                        </label>
-                        <label className="verify-file">
-                            RC photo
-                            <span className="verify-file-box">
-                                {rcFile ? rcFile.name : 'Choose JPG, PNG, or WEBP'}
-                            </span>
-                            <input
-                                type="file"
-                                accept="image/jpeg,image/png,image/webp"
-                                onChange={(e) => setRcFile(e.target.files?.[0] || null)}
-                            />
-                        </label>
-                        <button type="submit" className="btn btn-ghost verify-rc-btn" disabled={actionLoading}>
-                            {actionLoading ? 'Scanning…' : 'Upload & scan RC'}
-                        </button>
-                    </form>
-
-                    {ocrResult && (
-                        <div className={`ocr-result ${ocrResult.autoApproved ? 'ok' : 'warn'}`}>
-                            <strong>{ocrResult.autoApproved ? 'Auto-approved' : 'Needs admin review'}</strong>
-                            <ul>
-                                <li>Plate: {ocrResult.checks?.plate ? 'Match' : 'No match'} ({ocrResult.checks?.extractedPlate || 'not found'})</li>
-                                <li>Make: {ocrResult.checks?.make ? 'Match' : 'No match'}</li>
-                                <li>Model: {ocrResult.checks?.model ? 'Match' : 'No match'}</li>
-                                <li>Confidence: {Math.round(ocrResult.confidence || 0)}%</li>
-                            </ul>
-                        </div>
-                    )}
+                    <ul className="verify-list">{DOCUMENTS.filter((item) => item.group === 'Driver').map(renderDocument)}</ul>
                 </section>
 
-                <p className="verify-foot">
-                    Used only for KYC review. Read the <Link to="/privacy-policy">Privacy Policy</Link>.
-                    {' · '}
-                    <Link to="/host">Host dashboard</Link>
-                </p>
+                <section className="verify-panel verify-panel-secondary">
+                    <div className="verify-panel-head">
+                        <h2>For vehicle hosts</h2>
+                        <p>Each vehicle needs its RC photo and at least three clear vehicle photos before its listing can go live.</p>
+                    </div>
+                    {vehicles.length > 0 && <ul className="verify-list">{vehicles.map((vehicle) => (
+                        <li className="verify-row" key={vehicle.id}>
+                            <div className="verify-row-copy"><strong>{vehicle.make} {vehicle.model}</strong><span>{vehicle.images?.length || 0} vehicle photos · {vehicle.isVerified ? 'RC approved' : vehicle.rcUrl ? 'RC in review' : 'RC needed'}</span></div>
+                        </li>
+                    ))}</ul>}
+                    <form className="verify-rc-form" onSubmit={submitRc}>
+                        <label>
+                            Vehicle registration number
+                            <input type="text" autoComplete="off" maxLength={20} placeholder="Enter the plate for a vehicle in your fleet" value={plate} onChange={(event) => setPlate(event.target.value.toUpperCase())} required />
+                        </label>
+                        <label className="verify-file">
+                            {rcFile?.name || 'Choose or capture the RC photo'}
+                            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(event) => setRcFile(event.target.files?.[0] || null)} required />
+                        </label>
+                        <button type="submit" className="btn btn-primary verify-rc-btn" disabled={Boolean(busyType)}>{busyType === 'RC' ? 'Submitting…' : 'Submit RC for review'}</button>
+                    </form>
+                </section>
+
+                <p className="verify-foot">Used only for account and listing review. Read the <Link to="/privacy-policy">Privacy Policy</Link>. · <Link to="/host">Host dashboard</Link></p>
             </div>
         </div>
     );

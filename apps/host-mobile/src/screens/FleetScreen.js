@@ -97,11 +97,12 @@ function VehicleEditor({ vehicle, onClose, onDone }) {
     <Row><View style={{ flex: 1 }}><Field label="Manufacturing year" placeholder="YYYY" {...field('year')} keyboardType="number-pad" maxLength={4} /></View><View style={{ flex: 1 }}><Field label={isAircraft ? 'Passenger seats' : 'Seats'} {...field('seats')} keyboardType="number-pad" maxLength={2} /></View></Row>
     {isAircraft ? <><Notice>Operator-led charter enquiries, priced per hour. Add passenger seats excluding crew. Documents and platform operator review are required before publication.</Notice><Field label="Operator company name" {...field('operatorName')} maxLength={160} /><Field label="Operator permit reference" {...field('operatorPermitNumber')} maxLength={120} /><Field label="Base airport / helipad" {...field('baseAirport')} maxLength={200} /><Field label="Indicative hourly rate (INR)" {...field('pricePerHour')} keyboardType="decimal-pad" /></> : <><Label>Fuel</Label><Chips selected={form.fuelType} onChange={(fuelType) => setForm({ ...form, fuelType })} options={['Petrol', 'Diesel', 'Electric', 'Hybrid', 'CNG'].map((key) => ({ key, label: key }))} /><Label>Transmission</Label><Chips selected={form.transmission} onChange={(transmission) => setForm({ ...form, transmission })} options={['Manual', 'Automatic'].map((key) => ({ key, label: key }))} /></>}
     <Section title={`Vehicle photos (${form.images.length}/10)`} />
+    {!isAircraft && <Body>Add at least three clear photos before saving: front, rear and interior or side.</Body>}
     <Row style={{ flexWrap: 'wrap' }}>{form.images.map((url, index) => <Pressable key={`${index}-${url}`} disabled={busy} accessibilityRole="button" accessibilityLabel={`Remove photo ${index + 1}`} onPress={() => setForm({ ...form, images: form.images.filter((_, i) => i !== index) })}><Image source={{ uri: imageUrl(url) }} style={{ width: 90, height: 70, borderRadius: 10 }} /><View style={{ position: 'absolute', top: 3, right: 3, borderRadius: 10, backgroundColor: c.white }}><Icon name="close-circle" size={20} /></View></Pressable>)}</Row>
     <Row><Button secondary icon="images-outline" busy={busy} disabled={form.images.length >= 10} onPress={() => addImage(false)}>Choose photo</Button>{Platform.OS !== 'web' && <Button secondary icon="camera-outline" busy={busy} disabled={form.images.length >= 10} onPress={() => addImage(true)}>Camera</Button>}</Row>
     <Body>JPG, PNG or WEBP · Up to 5 MB each. Tap a photo to remove it.</Body>
     {needsTerms && <Compliance checked={accepted} setChecked={setAccepted} />}
-    <Button icon="checkmark" busy={busy} disabled={needsTerms && !accepted} onPress={save}>Save {category.label.toLowerCase()}</Button>
+    <Button icon="checkmark" busy={busy} disabled={(needsTerms && !accepted) || (!isAircraft && form.images.length < 3)} onPress={save}>Save {category.label.toLowerCase()}</Button>
     {!vehicle.id && <Body>{isAircraft ? 'After saving, open Charter setup to upload aircraft and operator documents.' : 'After saving, upload the RC from your fleet card. The vehicle stays unlisted until it is approved.'}</Body>}
   </Sheet>;
 }
@@ -117,7 +118,7 @@ function RcEditor({ vehicle, onClose, onDone }) {
   };
   return <Sheet visible title="Registration certificate" onClose={() => { if (!busy) onClose(); }}>
     <Title style={{ fontSize: 21 }}>{vehicleName(vehicle)}</Title><Body>{vehicle.licensePlate}</Body>
-    <Notice>Upload a clear, readable RC photo. Your approval status comes from the verification service; uploading alone does not mean approval.</Notice>
+    <Notice>Upload a clear, readable RC photo showing the registration details. PickAndSync staff review it; upload alone does not mean approval.</Notice>
     {error ? <Notice error>{error}</Notice> : null}
     {asset && <Image source={{ uri: asset.uri }} resizeMode="contain" style={{ width: '100%', height: 240, borderRadius: 12 }} />}
     <Button secondary disabled={busy} icon="images-outline" onPress={() => choose(false)}>Choose RC photo</Button>

@@ -246,6 +246,12 @@
     align-items: end;
 }
 
+.verify-document-upload {
+    grid-column: 2 / -1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+}
+
 .verify-rc-form label {
     display: flex;
     flex-direction: column;
@@ -367,6 +373,7 @@
 
     .verify-row-mark { grid-area: mark; align-self: start; }
     .verify-row-copy { grid-area: copy; }
+    .verify-document-upload { grid-column: 2 / -1; }
     .verify-pill {
         grid-area: pill;
         justify-self: start;
