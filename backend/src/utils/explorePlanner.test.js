@@ -74,8 +74,38 @@ describe('Explore itinerary planner', () => {
         expect(stops[0]).toMatchObject({ name: 'Verified Cafe', lat: 28.4595, lng: 77.0266 });
         expect(stops[1]).toMatchObject({ name: 'Verified Museum', lat: 28.47, lng: 77.03 });
         expect(new Set(stops.filter((stop) => stop.lat != null).map((stop) => `${stop.lat},${stop.lng}`)).size).toBe(2);
-        expect(fetch).toHaveBeenCalledOnce();
+        expect(fetch).toHaveBeenCalledTimes(5); // broad query plus one targeted lookup per unmatched stop
         expect(plan.source).toBe('heuristic+google_places');
+    });
+
+    it('looks up an unmatched itinerary stop by its own name', async () => {
+        vi.stubEnv('OPENAI_API_KEY', 'sk-test-key');
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', 'test-key');
+        const fetch = vi.fn()
+            .mockResolvedValueOnce(new Response(JSON.stringify({
+                choices: [{ message: { content: JSON.stringify({ days: [{ dayNumber: 1, stops: [
+                    { name: 'Riverside Cafe', category: 'food', startTime: '10:00', endTime: '11:00' },
+                    { name: 'Clock Tower', category: 'sightseeing', startTime: '11:30', endTime: '12:30' },
+                ] }] }) } }],
+            }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+            .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'ZERO_RESULTS', results: [] }), {
+                status: 200, headers: { 'Content-Type': 'application/json' },
+            }))
+            .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'OK', results: [{
+                place_id: 'riverside-cafe', name: 'Riverside Cafe', formatted_address: 'Gurugram', types: ['cafe'],
+                geometry: { location: { lat: 28.46, lng: 77.03 } },
+            }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+            .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'OK', results: [{
+                place_id: 'clock-tower', name: 'Clock Tower', formatted_address: 'Gurugram', types: ['tourist_attraction'],
+                geometry: { location: { lat: 28.47, lng: 77.04 } },
+            }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        vi.stubGlobal('fetch', fetch);
+
+        const plan = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
+
+        expect(fetch).toHaveBeenCalledTimes(4); // AI + broad Places + one targeted query for each stop
+        expect(plan.days[0].stops[0]).toMatchObject({ name: 'Riverside Cafe', lat: 28.46, lng: 77.03 });
+        expect(plan.days[0].stops[1]).toMatchObject({ name: 'Clock Tower', lat: 28.47, lng: 77.04 });
     });
 
     it('does not assign a mapped place when its known hours do not cover the planned visit', async () => {
@@ -113,7 +143,10 @@ describe('Explore itinerary planner', () => {
                         close: { day: 5, hour: 18, minute: 0 },
                     }] },
                 }],
-            }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+            }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+            .mockImplementation(() => new Response(JSON.stringify({ places: [] }), {
+                status: 200, headers: { 'Content-Type': 'application/json' },
+            }));
         vi.stubGlobal('fetch', fetch);
 
         const plan = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });

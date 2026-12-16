@@ -1,7 +1,7 @@
 import { Image, ImageBackground, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useHost } from '../data';
 import { money, schedule, shortDate, vehicleName } from '../model';
-import { Badge, Body, Button, c, Card, Empty, Icon, Label, Notice, Row, Section, Title } from '../ui';
+import { Badge, Body, Button, c, Card, Empty, Icon, Label, Notice, Row, Section, Title, WebsiteButton } from '../ui';
 
 export default function DashboardScreen({ user, navigate }) {
   const { width, fontScale } = useWindowDimensions();
@@ -28,6 +28,7 @@ export default function DashboardScreen({ user, navigate }) {
         <Image source={require('../../assets/bike-3d.png')} resizeMode="contain" accessibilityLabel="3D illustration of a bicycle" style={[styles.bikeArt, { width: bikeSize, height: bikeSize }]} />
       </View>
     </ImageBackground>
+    <WebsiteButton path="/explore?mode=planner&utm_source=host_app" icon="map-outline">Plan a trip with AI</WebsiteButton>
     <Row style={{ alignItems: 'stretch' }}>
       <Metric label="Vehicles in your fleet" value={r.vehicles?.loaded ? String(r.vehicles.data.length) : '—'} icon="car-sport-outline" />
       <Metric label="Awaiting your reply" value={r.bookings?.loaded && r.charters?.loaded ? String(pending.length + charterPending.length) : '—'} icon="chatbox-ellipses-outline" yellow />

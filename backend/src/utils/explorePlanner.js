@@ -285,39 +285,64 @@ async function enrichStopsWithPlaces(plan, prefs) {
     try {
         const query = `${prefs.destination} ${[...(prefs.interests || []), 'popular attractions', 'restaurants', 'cafes', 'parks'].join(' ')}`;
         const places = await googlePlacesTextSearch({ query, limit: 20 });
-        if (!Array.isArray(places) || places.length === 0) return plan;
-        const unused = [...places];
+        const unused = Array.isArray(places) ? [...places] : [];
+        const usedIds = new Set();
+        let fallbackLookups = 0;
         let mappedPlaceCount = 0;
-        const days = plan.days.map((day) => {
+        const days = [];
+        for (const day of plan.days) {
             let previousPlace = null;
-            return {
-                ...day,
-                stops: day.stops.map((stop) => {
-                    const date = datePlus(prefs.startDate, day.dayNumber - 1);
-                    const eligible = unused.map((place, index) => ({ place, index }))
-                        .filter(({ place }) => categoryFits(stop, place)
-                            && budgetFits(place, prefs.budget)
-                            && weeklyPeriodsContain(place.openingPeriods, date, stop.startTime, stop.endTime));
-                    const index = eligible.length
+            const stops = [];
+            for (const stop of day.stops) {
+                const date = datePlus(prefs.startDate, day.dayNumber - 1);
+                const eligible = (source) => source.filter((place) => !usedIds.has(place.placeId || place.id)
+                    && categoryFits(stop, place)
+                    && budgetFits(place, prefs.budget)
+                    && weeklyPeriodsContain(place.openingPeriods, date, stop.startTime, stop.endTime));
+                let candidates = eligible(unused);
+                let place = candidates.length
+                    ? (previousPlace
+                        ? candidates.reduce((best, item) => distanceSquared(previousPlace, item) < distanceSquared(previousPlace, best) ? item : best)
+                        : candidates[0])
+                    : null;
+
+                // One targeted retry per unmatched stop improves map coverage without unbounded Places API calls.
+                if (!place && fallbackLookups < Math.min(12, plan.days.reduce((total, item) => total + item.stops.length, 0))) {
+                    fallbackLookups += 1;
+                    let targeted = [];
+                    try {
+                        targeted = await googlePlacesTextSearch({ query: `${stop.name} ${prefs.destination}`, limit: 5 });
+                    } catch (error) {
+                        console.warn('[explorePlanner] targeted Places lookup failed:', error.message);
+                    }
+                    candidates = eligible(Array.isArray(targeted) ? targeted : []);
+                    place = candidates.length
                         ? (previousPlace
-                            ? eligible.reduce((best, item) => distanceSquared(previousPlace, item.place) < distanceSquared(previousPlace, best.place) ? item : best).index
-                            : eligible[0].index)
-                        : -1;
-                    if (index < 0) return { ...stop, lat: null, lng: null };
-                    const [place] = unused.splice(index, 1);
-                    previousPlace = place;
-                    mappedPlaceCount += 1;
-                    return {
-                        ...stop,
-                        name: place.name,
-                        address: place.address || null,
-                        lat: place.lat,
-                        lng: place.lng,
-                        reason: `Verified Google Maps place${place.rating ? ` · rated ${place.rating}/5` : ''}. Check current hours before visiting.`,
-                    };
-                }),
-            };
-        });
+                            ? candidates.reduce((best, item) => distanceSquared(previousPlace, item) < distanceSquared(previousPlace, best) ? item : best)
+                            : candidates[0])
+                        : null;
+                }
+
+                if (!place) {
+                    stops.push({ ...stop, lat: null, lng: null });
+                    continue;
+                }
+                usedIds.add(place.placeId || place.id);
+                const unusedIndex = unused.findIndex((candidate) => (candidate.placeId || candidate.id) === (place.placeId || place.id));
+                if (unusedIndex >= 0) unused.splice(unusedIndex, 1);
+                previousPlace = place;
+                mappedPlaceCount += 1;
+                stops.push({
+                    ...stop,
+                    name: place.name,
+                    address: place.address || null,
+                    lat: place.lat,
+                    lng: place.lng,
+                    reason: `Verified Google Maps place${place.rating ? ` · rated ${place.rating}/5` : ''}. Check current hours before visiting.`,
+                });
+            }
+            days.push({ ...day, stops });
+        }
         return mappedPlaceCount
             ? { ...plan, days, source: `${plan.source || 'plan'}+google_places` }
             : plan;
