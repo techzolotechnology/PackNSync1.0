@@ -66,6 +66,15 @@ const normalizeOpeningTime = (value, fallback = null) => {
     return fallback;
 };
 
+const normalizePlacePeriodTime = (value) => {
+    const fromString = normalizeOpeningTime(value?.time);
+    if (fromString) return fromString;
+    const { hour, minute } = value || {};
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23
+        || !Number.isInteger(minute ?? 0) || (minute ?? 0) < 0 || (minute ?? 0) > 59) return null;
+    return `${String(hour).padStart(2, '0')}:${String(minute ?? 0).padStart(2, '0')}`;
+};
+
 async function newPlacesSearch({ key, query, lat, lng, radiusMeters, limit, signal }) {
     const body = { textQuery: query, regionCode: getExploreRegion().toUpperCase(), pageSize: limit };
     if (lat != null && lng != null) {
@@ -94,9 +103,9 @@ async function newPlacesSearch({ key, query, lat, lng, radiusMeters, limit, sign
             userRatingsTotal: p.userRatingCount ?? null,
             openingPeriods: (p.regularOpeningHours?.periods || []).map((period) => ({
                 openDay: period.open?.day,
-                openTime: normalizeOpeningTime(period.open?.time),
+                openTime: normalizePlacePeriodTime(period.open),
                 closeDay: period.close?.day ?? period.open?.day,
-                closeTime: normalizeOpeningTime(period.close?.time, '23:59'),
+                closeTime: normalizePlacePeriodTime(period.close) || '23:59',
             })),
             vibeTags: (p.types || []).slice(0, 5),
             summary: p.types?.[0]?.replace(/_/g, ' ') || 'Google Place',

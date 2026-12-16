@@ -287,6 +287,7 @@ async function enrichStopsWithPlaces(plan, prefs) {
         const places = await googlePlacesTextSearch({ query, limit: 20 });
         if (!Array.isArray(places) || places.length === 0) return plan;
         const unused = [...places];
+        let mappedPlaceCount = 0;
         const days = plan.days.map((day) => {
             let previousPlace = null;
             return {
@@ -305,6 +306,7 @@ async function enrichStopsWithPlaces(plan, prefs) {
                     if (index < 0) return { ...stop, lat: null, lng: null };
                     const [place] = unused.splice(index, 1);
                     previousPlace = place;
+                    mappedPlaceCount += 1;
                     return {
                         ...stop,
                         name: place.name,
@@ -316,7 +318,9 @@ async function enrichStopsWithPlaces(plan, prefs) {
                 }),
             };
         });
-        return { ...plan, days, source: `${plan.source || 'plan'}+google_places` };
+        return mappedPlaceCount
+            ? { ...plan, days, source: `${plan.source || 'plan'}+google_places` }
+            : plan;
     } catch (error) {
         console.warn('[explorePlanner] Google Places enrichment failed:', error.message);
         return plan;
