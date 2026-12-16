@@ -117,6 +117,7 @@ export const NOINDEX_ROUTES = [
     'admin',
     'reports',
     'reports/new',
+    'saved-places',
 ];
 
 /**
