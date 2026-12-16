@@ -9,6 +9,7 @@ import { AppButton, Icon, IconCircle, ResponsiveGrid, Surface } from '../compone
 import { openHostApp } from '../utils/hostApp';
 
 const quickActions = [
+  { tab: 'Planner', icon: 'map-outline', tone: 'blue', title: 'Plan a trip', caption: 'Build a day-by-day itinerary' },
   {
     title: 'Trip Pakki Hai?', caption: 'Vote on dates & budget', icon: 'calendar-outline', tone: 'blue',
     tab: 'Poll',
@@ -41,8 +42,10 @@ function greeting() {
 
 export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
   const { fontScale } = useWindowDimensions();
-  const [showPoll, setShowPoll] = useState(false);
-  const planner = WEBSITE_URL + '/tools/trip-pakki-hai/?utm_source=android';
+  const [webTool, setWebTool] = useState(null);
+  const tripPollUrl = WEBSITE_URL + '/tools/trip-pakki-hai/?utm_source=android';
+  const itineraryUrl = WEBSITE_URL + '/explore?mode=planner&utm_source=android';
+  const activeWebUrl = webTool === 'planner' ? itineraryUrl : tripPollUrl;
   const openLink = url => Linking.openURL(url).catch(() => Alert.alert('Unable to open link', 'Please try again in your browser.'));
   const [wallet, setWallet] = useState(null);
   const [premiumBannerPrice, setPremiumBannerPrice] = useState(null);
@@ -91,24 +94,33 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
         </Text>
       </ImageBackground>
 
-      {showPoll && (
-        <Modal visible onRequestClose={() => setShowPoll(false)}>
+      {webTool && (
+        <Modal visible onRequestClose={() => setWebTool(null)}>
           <SafeAreaView style={{flex:1, backgroundColor:colors.white}}>
-            <AppButton onPress={() => setShowPoll(false)}>Back to Home</AppButton>
-            <WebView source={{uri:planner}} startInLoadingState setSupportMultipleWindows={false}
+            <AppButton onPress={() => setWebTool(null)}>Back to Home</AppButton>
+            <WebView source={{uri:activeWebUrl}} startInLoadingState setSupportMultipleWindows={false}
               onShouldStartLoadWithRequest={({url}) => {
                 if (url.startsWith(WEBSITE_URL + '/')) return true;
                 if (url.startsWith('https://wa.me/') || url.startsWith('https://calendar.google.com/')) openLink(url);
                 return false;
               }}
-              renderError={() => <AppButton onPress={() => openLink(planner)}>Open in browser</AppButton>}
+              renderError={() => <AppButton onPress={() => openLink(activeWebUrl)}>Open in browser</AppButton>}
             />
           </SafeAreaView>
         </Modal>
       )}
       <ResponsiveGrid columns={shortcutColumns} gap={12}>
         {quickActions.map((action) => (
-          <Surface key={action.title} onPress={action.onPress ?? (() => action.tab === 'Poll' ? (Platform.OS === 'web' ? openLink(planner) : setShowPoll(true)) : setTab(action.tab))} style={styles.tile}>
+          <Surface key={action.title} onPress={action.onPress ?? (() => {
+            if (action.tab === 'Poll' || action.tab === 'Planner') {
+              const tool = action.tab === 'Planner' ? 'planner' : 'poll';
+              const url = tool === 'planner' ? itineraryUrl : tripPollUrl;
+              if (Platform.OS === 'web') openLink(url);
+              else setWebTool(tool);
+              return;
+            }
+            setTab(action.tab);
+          })} style={styles.tile}>
             <IconCircle name={action.icon} tone={action.tone} size={46} />
             <Text style={styles.tileTitle}>{action.title}</Text>
             <Text style={styles.tileCaption}>{action.caption}</Text>

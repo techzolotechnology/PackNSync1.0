@@ -106,6 +106,14 @@ async function chatJson(system, user, maxCompletionTokens = 1000) {
     return JSON.parse(data.choices?.[0]?.message?.content || '{}');
 }
 
+function assertCompleteAiPlan(raw, daysWanted) {
+    if (!Array.isArray(raw?.days) || raw.days.length !== daysWanted
+        || raw.days.some((day) => !Array.isArray(day?.stops)
+            || day.stops.filter((stop) => typeof stop?.name === 'string' && stop.name.trim()).length < 2)) {
+        throw new Error('OpenAI returned an incomplete itinerary.');
+    }
+}
+
 function normalizeDay(src, dayNumber, prefs) {
     const stopsPerDay = PACE_STOPS[prefs.pace] || 4;
     const stopsSrc = Array.isArray(src?.stops) ? src.stops : [];
@@ -342,13 +350,17 @@ export async function generateExploreItinerary(prefs) {
                     destination: prefs.destination,
                     days: daysWanted,
                     pace: prefs.pace,
+                    paceGuidance: prefs.pace === 'relaxed' ? 'lighter mornings, early finish' : prefs.pace === 'packed' ? 'more stops, but allow breaks' : 'balanced activity and rest',
                     budget: prefs.budget,
                     traveler: prefs.travelerType,
+                    travelerGuidance: TRAVELER_HINT[prefs.travelerType] || '',
+                    budgetGuidance: BUDGET_HINT[prefs.budget] || '',
                     interests: (prefs.interests || []).slice(0, 8),
                     ...(prefs.notes ? { note: prefs.notes.slice(0, 240) } : {}),
                 }),
                 260 + daysWanted * (125 + stopsPerDay * 58),
             );
+            assertCompleteAiPlan(raw, daysWanted);
             source = 'openai';
             markOpenAiSuccess();
             const normalized = normalizePlanPayload(raw, prefs);

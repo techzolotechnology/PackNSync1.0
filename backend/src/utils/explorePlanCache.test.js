@@ -27,7 +27,27 @@ describe('Explore itinerary database cache', () => {
         expect(explorePlanCacheKey(prefs)).toBe(explorePlanCacheKey(equivalent));
         expect(explorePlanCacheKey({ ...prefs, notes: 'near my home' })).toBeNull();
         expect(explorePlanCacheKey({ ...prefs, interests: ['food', 'my phone 555-1234'] })).toBeNull();
+        expect(explorePlanCacheKey({ ...prefs, destination: 'kartik@example.com' })).toBeNull();
+        expect(explorePlanCacheKey({ ...prefs, destination: '12 Main Street, Gurugram' })).toBeNull();
+        expect(explorePlanCacheKey({ ...prefs, destination: '555-123-4567' })).toBeNull();
+        expect(explorePlanCacheKey({ ...prefs, destination: '28.459500, 77.026600' })).toBeNull();
         expect(explorePlanCacheKey({ ...prefs, budget: 'budget' })).not.toBe(explorePlanCacheKey(prefs));
+    });
+
+    it('invalidates cached plans when the model changes', () => {
+        const originalModel = process.env.EXPLORE_OPENAI_MODEL;
+        let first;
+        let second;
+        try {
+            process.env.EXPLORE_OPENAI_MODEL = 'model-a';
+            first = explorePlanCacheKey(prefs);
+            process.env.EXPLORE_OPENAI_MODEL = 'model-b';
+            second = explorePlanCacheKey(prefs);
+        } finally {
+            if (originalModel === undefined) delete process.env.EXPLORE_OPENAI_MODEL;
+            else process.env.EXPLORE_OPENAI_MODEL = originalModel;
+        }
+        expect(second).not.toBe(first);
     });
 
     it('returns a live cached result and deletes an expired result', async () => {
