@@ -6,6 +6,7 @@ import { submitVerification, uploadRcForOcr } from './verification.controller.js
 
 vi.mock('node:fs/promises', () => ({ default: { unlink: vi.fn().mockResolvedValue(undefined) } }));
 vi.mock('../utils/prisma.js', () => ({ prisma: {
+    $transaction: vi.fn(), $queryRaw: vi.fn(),
     verification: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() },
     policyAcceptance: { findFirst: vi.fn(), create: vi.fn() },
     vehicle: { findFirst: vi.fn() },
@@ -20,15 +21,26 @@ vi.mock('../middleware/verificationUpload.middleware.js', () => ({ sanitizeVerif
 describe('private identity document submission', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        prisma.$transaction.mockImplementation(fn => fn(prisma));
+        cloudinary.uploader.destroy.mockResolvedValue({ result: "ok" });
         isCloudinaryConfigured.mockReturnValue(true);
         cloudinary.uploader.upload.mockResolvedValue({ public_id: 'private/kyc-doc' });
-        prisma.verification.findFirst.mockResolvedValue({ id: 'verification-1', status: 'PENDING', digiLockerId: null });
+        prisma.verification.findFirst.mockResolvedValue({ id: 'old', status: 'REJECTED', digiLockerId: null });
         prisma.policyAcceptance.findFirst.mockResolvedValue(null);
-        prisma.verification.update.mockResolvedValue({
+        prisma.verification.create.mockResolvedValue({
             id: 'verification-1', documentType: 'PAN_FRONT', status: 'PENDING', rejectionReason: null,
             createdAt: new Date('2026-12-01T00:00:00Z'), documentUrl: '/api/admin/verification-documents/verification-1',
             digiLockerId: 'cloudinary://private/kyc-doc',
         });
+    });
+
+    it.each(['PENDING', 'VERIFIED'])('protects a %s image from replacement', async status => {
+        prisma.verification.findFirst.mockResolvedValueOnce({ status });
+        const req = { body: { documentType: 'PAN_FRONT', consent: 'true' }, user: { id: 'user-1' }, file: { path: 'temp.jpg' } };
+        await expect(submitVerification(req, {})).rejects.toMatchObject({ statusCode: 409 });
+        expect(prisma.verification.create).not.toHaveBeenCalled();
+        expect(prisma.verification.update).not.toHaveBeenCalled();
+        expect(cloudinary.uploader.destroy).toHaveBeenCalledWith('private/kyc-doc', expect.objectContaining({ type: 'authenticated' }));
     });
 
     it('requires explicit consent before storing an identity image', async () => {
@@ -45,7 +57,11 @@ describe('private identity document submission', () => {
         expect(result).toMatchObject({ id: 'verification-1', documentType: 'PAN_FRONT', status: 'PENDING' });
         expect(result).not.toHaveProperty('digiLockerId');
         expect(result).not.toHaveProperty('documentUrl');
-        expect(prisma.verification.update.mock.calls[0][0].data.createdAt).toBeInstanceOf(Date);
+        expect(prisma.verification.create.mock.calls[0][0].data.createdAt).toBeInstanceOf(Date);
+        const { id, documentUrl } = prisma.verification.create.mock.calls[0][0].data;
+        expect(id).toBeTruthy();
+        expect(id).not.toBe('old');
+        expect(documentUrl).toBe('/api/admin/verification-documents/' + id);
         expect(notifyUser).toHaveBeenCalledOnce();
         expect(prisma.policyAcceptance.create).toHaveBeenCalledWith({
             data: { userId: 'user-1', policyType: 'VERIFICATION_DOCUMENT_REVIEW', policyVersion: '1.1' },

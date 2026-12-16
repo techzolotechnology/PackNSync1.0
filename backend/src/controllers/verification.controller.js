@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
@@ -38,25 +39,21 @@ async function saveSubmission({ userId, documentType, filePath, documentNumber =
     await sanitizeVerificationUpload(filePath);
     const privateRef = await storePrivateImage(filePath);
     try {
-        const previous = await prisma.verification.findFirst({
-            where: { userId, documentType, ...(documentType === 'RC' ? { documentNumber } : {}) },
-            orderBy: { createdAt: 'desc' },
-        });
-        if (previous?.status === 'VERIFIED') throw new AppError('This document side is already verified.', 409);
-        const record = previous
-            ? await prisma.verification.update({
-                where: { id: previous.id }, data: { documentNumber, documentUrl: `/api/admin/verification-documents/${previous.id}`, digiLockerId: privateRef, status: 'PENDING', verifiedAt: null, rejectionReason: null, createdAt: new Date() },
-            })
-            : await prisma.verification.create({
-                data: { userId, documentType, documentNumber, documentUrl: null, digiLockerId: privateRef, status: 'PENDING' },
+        return await prisma.$transaction(async (db) => {
+            // Serialize uploads per account, including simultaneous first submissions.
+            await db.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+            const previous = await db.verification.findFirst({
+                where: { userId, documentType, ...(documentType === 'RC' ? { documentNumber } : {}) },
+                orderBy: { createdAt: 'desc' },
+                select: { status: true },
             });
-        if (!record.documentUrl) {
-            const linked = await prisma.verification.update({ where: { id: record.id }, data: { documentUrl: `/api/admin/verification-documents/${record.id}` } });
-            if (previous?.digiLockerId && previous.digiLockerId !== privateRef) await deletePrivateImage(previous.digiLockerId);
-            return linked;
-        }
-        if (previous?.digiLockerId && previous.digiLockerId !== privateRef) await deletePrivateImage(previous.digiLockerId);
-        return record;
+            if (previous?.status === 'VERIFIED') throw new AppError('This document side is already verified.', 409);
+            if (previous?.status === 'PENDING') throw new AppError('This document is already waiting for review.', 409);
+            const id = randomUUID();
+            return db.verification.create({
+                data: { id, userId, documentType, documentNumber, documentUrl: '/api/admin/verification-documents/' + id, digiLockerId: privateRef, status: 'PENDING', createdAt: new Date() },
+            });
+        });
     } catch (error) {
         await deletePrivateImage(privateRef);
         throw error;
