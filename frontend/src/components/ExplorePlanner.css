@@ -181,6 +181,18 @@
     font-size: 1.05rem;
 }
 
+.explore-day-summary {
+    margin: 0.35rem 0 0;
+    padding-left: 1.1rem;
+    color: var(--clr-text-secondary);
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+
+.explore-day-summary li + li {
+    margin-top: 0.2rem;
+}
+
 .explore-day-stops > summary {
     margin-top: 0.65rem;
     color: var(--clr-primary-700);
