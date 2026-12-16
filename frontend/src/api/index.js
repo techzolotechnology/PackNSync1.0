@@ -153,6 +153,16 @@ export const itineraryApi = {
     delete: (tripId, itemId) => api.delete(`/trips/${tripId}/itinerary/${itemId}`),
 };
 
+export const tripPlaceBoardApi = {
+    list: (tripId) => api.get(`/trips/${tripId}/place-ideas`),
+    create: (tripId, data) => api.post(`/trips/${tripId}/place-ideas`, data),
+    remove: (tripId, ideaId) => api.delete(`/trips/${tripId}/place-ideas/${ideaId}`),
+    vote: (tripId, ideaId, vote) => api.put(`/trips/${tripId}/place-ideas/${ideaId}/vote`, { vote }),
+    comment: (tripId, ideaId, body) => api.post(`/trips/${tripId}/place-ideas/${ideaId}/comments`, { body }),
+    listImports: (tripId) => api.get(`/trips/${tripId}/saved-media`),
+    importMedia: (tripId, formData) => api.post(`/trips/${tripId}/saved-media/import`, formData),
+};
+
 export const expensesApi = {
     getAll: (tripId) => api.get(`/trips/${tripId}/expenses`),
     create: (tripId, data) => api.post(`/trips/${tripId}/expenses`, data),

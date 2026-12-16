@@ -8,6 +8,7 @@ import LocationAutocomplete from '../components/LocationAutocomplete.jsx';
 import CoverImagePicker from '../components/CoverImagePicker.jsx';
 import TripCarSuggestions from '../components/TripCarSuggestions.jsx';
 import TripChat from '../components/TripChat.jsx';
+import TripPlaceBoard from '../components/TripPlaceBoard.jsx';
 import { useChatUnreadStore } from '../store/chatUnreadStore.js';
 import { displayName } from '../utils/displayName.js';
 import useSeo from '../hooks/useSeo.js';
@@ -75,7 +76,10 @@ export default function TripDetailPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isJoining, setIsJoining] = useState(false);
     const [isLeaving, setIsLeaving] = useState(false);
-    const [activeTab, setActiveTab] = useState('overview');
+    const [activeTab, setActiveTab] = useState(() => {
+        const requested = searchParams.get('tab');
+        return ['overview', 'itinerary', 'expenses', 'chat', 'announcements'].includes(requested) ? requested : 'overview';
+    });
     const [expenses, setExpenses] = useState([]);
     const [balances, setBalances] = useState({});
     const [expenseForm, setExpenseForm] = useState({ title: '', amount: '', category: 'OTHER' });
@@ -965,6 +969,7 @@ export default function TripDetailPage() {
                                     </div>
                                 ))
                             }
+                            <TripPlaceBoard trip={trip} user={user} canParticipate={isApprovedMember} isOrganizer={isOrganizer} />
                         </div>
                     )}
 
