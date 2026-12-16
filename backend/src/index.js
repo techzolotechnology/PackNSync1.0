@@ -33,6 +33,8 @@ import { offerRouter } from './routes/offer.routes.js';
 import { aviationRouter } from './routes/aviation.routes.js';
 import { pricingRouter } from './routes/pricing.routes.js';
 import { premiumSubscriptionRouter } from './routes/premiumSubscription.routes.js';
+import { savedPlaceRouter } from './routes/savedPlace.routes.js';
+import { waitlistRouter } from './routes/waitlist.routes.js';
 import { websiteGrowthRouter } from './routes/websiteGrowth.routes.js';
 import { blogRouter } from './routes/blog.routes.js';
 import { prisma } from './utils/prisma.js';
@@ -221,6 +223,8 @@ app.use('/api/offers', offerRouter);
 app.use('/api/aviation', aviationRouter);
 app.use('/api/pricing', pricingRouter);
 app.use('/api/premium-subscriptions', premiumSubscriptionRouter);
+app.use('/api/saved-places', savedPlaceRouter);
+app.use('/api/waitlist', waitlistRouter);
 
 // Link-preview pages for shared trips (Open Graph for WhatsApp etc.)
 app.use('/share', shareRouter);

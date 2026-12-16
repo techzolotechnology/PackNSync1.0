@@ -270,6 +270,16 @@ export const exploreApi = {
     deletePlanStop: (planId, stopId) => api.delete(`/explore/plans/${planId}/stops/${stopId}`),
 };
 
+export const savedPlacesApi = {
+    list: () => api.get('/saved-places'),
+    save: (place) => api.post('/saved-places', place),
+    remove: (id) => api.delete(`/saved-places/${id}`),
+};
+
+export const waitlistApi = {
+    join: (data) => api.post('/waitlist', data),
+};
+
 export const verificationsApi = {
     getStatus: () => api.get('/verifications/status'),
     getPolicyStatus: () => api.get('/verifications/policies/status'),
@@ -294,6 +304,7 @@ export const verificationsApi = {
 };
 
 export const adminApi = {
+    getWaitlist: (page = 1) => api.get('/admin/waitlist', { params: { page } }),
     getAiChats: (filters) => api.post('/admin/ai-chats/search', filters),
     getAiChat: (id) => api.get(`/admin/ai-chats/${id}`),
     getStats: () => api.get('/admin/stats'),

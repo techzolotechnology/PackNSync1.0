@@ -49,6 +49,17 @@ adminRouter.use('/2fa', adminSecurityRouter);
 adminRouter.use(requireAdminMfa);
 adminRouter.get('/website-growth', readWebsiteGrowth);
 
+adminRouter.get('/waitlist', async (req, res) => {
+    const page = Math.max(1, Math.min(10000, Math.floor(Number(req.query.page) || 1)));
+    const limit = 50;
+    const [signups, total] = await Promise.all([
+        prisma.waitlistSignup.findMany({ orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit }),
+        prisma.waitlistSignup.count(),
+    ]);
+    await logAdminAction(req, { action: 'WAITLIST_VIEW', targetType: 'WAITLIST', targetId: 'signups', summary: 'Viewed waitlist signups.' });
+    res.set('Cache-Control', 'no-store').json({ success: true, data: { signups, page, pages: Math.max(1, Math.ceil(total / limit)), total } });
+});
+
 const aiChatContactSelect = {
     id: true, userId: true, kind: true, displayName: true, phoneNumber: true, updatedAt: true,
 };

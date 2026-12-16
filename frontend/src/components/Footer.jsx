@@ -27,6 +27,8 @@ const Footer = () => {
                             <li><Link to="/guides/">Travel Guides</Link></li>
                             <li><Link to="/tools/trip-pakki-hai/">Trip Pakki Hai?</Link></li>
                             <li><Link to="/tools/trip-cost-splitter/">Trip Cost Splitter</Link></li>
+                            <li><Link to="/waitlist">Get product updates</Link></li>
+                            <li><Link to="/saved-places">My saved places</Link></li>
                             <li><Link to="/become-a-host/">Become a Host</Link></li>
                         </ul>
                     </div>

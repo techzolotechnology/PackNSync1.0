@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { tripPlaceBoardApi } from '../api/index.js';
+import { savedPlacesApi, tripPlaceBoardApi } from '../api/index.js';
 import { getTripSocket } from '../utils/tripSocket.js';
 
 export default function TripSavedMediaImport({ trip, user, onAddPlace }) {
@@ -70,6 +70,15 @@ export default function TripSavedMediaImport({ trip, user, onAddPlace }) {
         }
     };
 
+    const saveMatch = async (match) => {
+        try {
+            await savedPlacesApi.save({ ...match, placeId: match.placeId || match.id, source: 'IMPORT' });
+            toast.success(`${match.name} saved to your map.`);
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Could not save this place to your map.');
+        }
+    };
+
     return (
         <details className="trip-saved-media">
             <summary>Save travel inspiration</summary>
@@ -89,6 +98,7 @@ export default function TripSavedMediaImport({ trip, user, onAddPlace }) {
                     {item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer">Open saved post</a>}
                     {item.matches?.length ? <ul>{item.matches.map((match) => <li key={match.placeId || match.id}>
                         <span><strong>{match.name}</strong><small>{match.address}</small></span>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => saveMatch(match)}>Save to my map</button>
                         <button type="button" className="btn btn-ghost btn-sm" onClick={() => addMatch(item, match)}>Add to group board</button>
                     </li>)}</ul> : <span className="text-muted">No place matches found. Add more caption text and try again.</span>}
                 </article>)}

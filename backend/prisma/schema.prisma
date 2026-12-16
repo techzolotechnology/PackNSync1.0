@@ -119,6 +119,7 @@ model User {
   tripPlaceIdeaVotes TripPlaceIdeaVote[]
   tripPlaceIdeaComments TripPlaceIdeaComment[] @relation("TripPlaceIdeaCommentAuthor")
   savedTripMediaImports TripSavedMedia[] @relation("TripSavedMediaAuthor")
+  savedPlaces       UserSavedPlace[]
   messages         Message[]
   expensesPaid     Expense[]      @relation("Payer")
   expenseShares    ExpenseShare[]
@@ -436,6 +437,40 @@ model TripSavedMedia {
   @@index([tripId, createdAt])
   @@index([authorId, createdAt])
   @@map("trip_saved_media")
+}
+
+model UserSavedPlace {
+  id        String   @id @default(uuid())
+  userId    String
+  placeId   String
+  name      String
+  address   String?
+  lat       Float?
+  lng       Float?
+  rating    Float?
+  photoUrl  String?
+  source    String   @default("EXPLORE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, placeId])
+  @@index([userId, createdAt])
+  @@map("user_saved_places")
+}
+
+model WaitlistSignup {
+  id              String   @id @default(uuid())
+  email           String   @unique
+  city            String
+  interests       String[] @default([])
+  inviteSource    String
+  consentAt       DateTime
+  createdAt       DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("waitlist_signups")
 }
 
 model Expense {
