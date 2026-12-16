@@ -40,6 +40,8 @@ const outDir = distArg
 /** Client routes without their own SEO entry; they get the default tags. */
 const EXTRA_ROUTES = [
   'trips/create',
+  'waitlist',
+  'saved-places',
   'terms/privacy',
   'terms/service',
   'terms/rental',
