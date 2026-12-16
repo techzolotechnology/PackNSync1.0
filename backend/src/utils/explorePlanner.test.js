@@ -98,12 +98,24 @@ describe('Explore itinerary planner', () => {
         vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
         vi.stubEnv('GOOGLE_MAPS_API_KEY', '');
         vi.stubEnv('OPENAI_API_KEY', 'sk-test-key');
-        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
-            choices: [{ message: { content: JSON.stringify({ days: [{ dayNumber: 1, stops: [{ name: 'Unverified place', lat: 40.7, lng: -74, startTime: '9am', endTime: 'later' }] }] }) } }],
-        }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+        const fetch = vi.fn(async (_url, options) => {
+            const request = JSON.parse(options.body);
+            expect(request.model).toBe('gpt-6-luna');
+            expect(request.reasoning_effort).toBe('none');
+            expect(request.max_completion_tokens).toBeGreaterThan(0);
+            expect(request.messages[1].content).toContain('family');
+            return new Response(JSON.stringify({
+                choices: [{ message: { content: JSON.stringify({ days: [{ dayNumber: 1, stops: [
+                    { name: 'Unverified place', lat: 40.7, lng: -74, startTime: '9am', endTime: 'later' },
+                    { name: 'Second place', startTime: '11:00', endTime: '12:00' },
+                ] }] }) } }],
+            }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        });
+        vi.stubGlobal('fetch', fetch);
 
-        const plan = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
+        const plan = await generateExploreItinerary({ ...prefs, travelerType: 'family', endDate: prefs.startDate });
         expect(plan.days[0].stops[0]).toMatchObject({ lat: null, lng: null, startTime: null, endTime: null });
+        expect(plan.source).toBe('openai');
     });
 
     it('uses the low-cost planner model with compact inputs and a date-sized output cap', async () => {
@@ -116,7 +128,9 @@ describe('Explore itinerary planner', () => {
         vi.stubGlobal('fetch', vi.fn(async (_url, options) => {
             request = JSON.parse(options.body);
             return new Response(JSON.stringify({
-                choices: [{ message: { content: JSON.stringify({ days: [{ dayNumber: 1, stops: [{ name: 'Park' }] }] }) } }],
+                choices: [{ message: { content: JSON.stringify({ days: [{ dayNumber: 1, stops: [
+                    { name: 'Park' }, { name: 'Garden' },
+                ] }] }) } }],
             }), { status: 200, headers: { 'Content-Type': 'application/json' } });
         }));
 
@@ -217,11 +231,30 @@ describe('Explore itinerary planner', () => {
         vi.setSystemTime(new Date(Date.now() + 6 * 60 * 1000));
         expect(getOpenAiPlannerStatus()).toEqual({ configured: true, available: false, status: 'unknown' });
         vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
-            choices: [{ message: { content: JSON.stringify({ title: 'AI itinerary', days: [{ dayNumber: 1, stops: [{ name: 'Verified suggestion' }] }] }) } }],
+            choices: [{ message: { content: JSON.stringify({ title: 'AI itinerary', days: [{ dayNumber: 1, stops: [
+                { name: 'Verified suggestion' }, { name: 'Second verified suggestion' },
+            ] }] }) } }],
         }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
 
         const recovered = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
         expect(recovered.source).toBe('openai');
         expect(getOpenAiPlannerStatus()).toEqual({ configured: true, available: true, status: 'available' });
+    });
+
+    it('falls back instead of caching an incomplete model response', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(Date.now() + 12 * 60 * 1000));
+        vi.stubEnv('OPENAI_API_KEY', 'sk-test-key');
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
+        vi.stubEnv('GOOGLE_MAPS_API_KEY', '');
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+            choices: [{ message: { content: JSON.stringify({ days: [{ dayNumber: 1, stops: [{ name: 'Only one stop' }] }] }) } }],
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+
+        const plan = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
+
+        expect(plan.source).toBe('heuristic');
+        expect(plan.summary).toContain('AI planning is unavailable right now');
     });
 });
