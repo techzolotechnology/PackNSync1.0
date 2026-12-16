@@ -411,7 +411,7 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh, sha
                 );
               })}
             </ResponsiveGrid>
-          ) : (
+          ) : loadingLinkedTrip || linkedTrip ? null : (
             <Surface style={styles.listGap}>
               <EmptyState icon="map-outline" title="No open trips yet" text="Start the first one, then invite friends with a link." actionLabel="Create a trip" actionIcon="add-circle-outline" onAction={() => setMode('create')} />
             </Surface>
