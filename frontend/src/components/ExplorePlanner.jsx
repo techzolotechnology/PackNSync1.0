@@ -445,8 +445,14 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                             <div className="explore-day-panel-head">
                                 <div>
                                     <h3>{activeDayData.title}</h3>
-                                    {activeDayData.theme && <p className="muted">Theme: {activeDayData.theme}</p>}
-                                    {activeDayData.summary && <p className="muted">{activeDayData.summary}</p>}
+                                    {activeDayData.summary && (
+                                        <ul className="explore-day-summary">
+                                            {String(activeDayData.summary).split(/\r?\n|(?<=[.!?])\s+/).map((point) => point.replace(/^[-•*]\s*/, '').trim()).filter(Boolean).slice(0, 3).map((point, index) => (
+                                                <li key={`${index}-${point}`}>{point}</li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                    {activeDayData.stayArea && <p className="muted"><strong>Stay near:</strong> {activeDayData.stayArea}</p>}
                                 </div>
                                 <button
                                     type="button"
@@ -458,7 +464,9 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                                 </button>
                             </div>
 
-                            <ol className="explore-stop-list">
+                            <details className="explore-day-stops">
+                                <summary>See {activeDayData.stops?.length || 0} suggested places</summary>
+                                <ol className="explore-stop-list">
                                 {(activeDayData.stops || []).map((stop, idx) => (
                                     <li
                                         key={stop.id || idx}
@@ -535,7 +543,8 @@ export default function ExplorePlanner({ onPlanPlaces, selectedId, onSelectStop,
                                         )}
                                     </li>
                                 ))}
-                            </ol>
+                                </ol>
+                            </details>
                         </section>
                     )}
                 </div>

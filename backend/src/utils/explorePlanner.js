@@ -5,14 +5,16 @@
 
 import { isOpenAiConfigured } from './exploreLlm.js';
 import { googlePlacesTextSearch, isGooglePlacesConfigured } from './exploreGooglePlaces.js';
+import { getReusableExplorePlan, storeReusableExplorePlan } from './explorePlanCache.js';
 
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
 const OPENAI_COOLDOWN_MS = 5 * 60 * 1000;
+const DEFAULT_PLANNER_MODEL = 'gpt-6-luna';
 let openAiCooldownUntil = 0;
 let openAiLastStatus = 'unknown';
 let openAiLastCheckedAt = 0;
 
-const PACE_STOPS = { relaxed: 3, balanced: 4, packed: 5 };
+const PACE_STOPS = { relaxed: 2, balanced: 3, packed: 4 };
 const BUDGET_HINT = {
     budget: 'prefer free/cheap eats, public spots, local markets',
     mid: 'mix of popular mid-range cafes, attractions, and dinners',
@@ -75,7 +77,7 @@ function datePlus(startDate, offsetDays) {
     return d.toISOString().slice(0, 10);
 }
 
-async function chatJson(system, user) {
+async function chatJson(system, user, maxCompletionTokens = 1000) {
     const key = process.env.OPENAI_API_KEY.trim();
     const res = await fetch(OPENAI_URL, {
         method: 'POST',
@@ -84,8 +86,10 @@ async function chatJson(system, user) {
             'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-            model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
-            temperature: 0.45,
+            model: process.env.EXPLORE_OPENAI_MODEL || DEFAULT_PLANNER_MODEL,
+            reasoning_effort: 'none',
+            temperature: 0.3,
+            max_completion_tokens: maxCompletionTokens,
             response_format: { type: 'json_object' },
             messages: [
                 { role: 'system', content: system },
@@ -147,7 +151,14 @@ function normalizeDay(src, dayNumber, prefs) {
         dayNumber,
         title: String(src?.title || `Day ${dayNumber} in ${prefs.destination}`).slice(0, 120),
         theme: src?.theme ? String(src.theme).slice(0, 80) : null,
-        summary: src?.summary ? String(src.summary).slice(0, 280) : null,
+        summary: src?.summary ? (String(src.summary)
+            .split(/\r?\n|(?<=[.!?])\s+/)
+            .map((point) => point.replace(/^[-•*]\s*/, '').trim())
+            .filter(Boolean)
+            .slice(0, 3)
+            .map((point) => point.slice(0, 70))
+            .join('\n') || null) : null,
+        stayArea: src?.stayArea ? String(src.stayArea).slice(0, 80) : null,
         stops,
     };
 }
@@ -164,7 +175,7 @@ function normalizePlanPayload(raw, prefs) {
 
     return {
         title: String(raw?.title || `${prefs.destination} · ${daysWanted}-day plan`).slice(0, 140),
-        summary: String(raw?.summary || `Personalized ${prefs.travelerType} trip to ${prefs.destination}.`).slice(0, 400),
+        summary: String(raw?.summary || `A ${prefs.pace} ${prefs.travelerType} plan for ${prefs.destination}.`).slice(0, 160),
         days,
     };
 }
@@ -204,7 +215,8 @@ function heuristicPlan(prefs) {
             dayNumber: i + 1,
             title: `Day ${i + 1}: ${interest} & ${prefs.destination}`,
             theme: interest,
-            summary: `Clustered stops for ${datePlus(prefs.startDate, i)} — ${TRAVELER_HINT[prefs.travelerType]}.`,
+            summary: `${prefs.destination} highlights for a ${prefs.pace} day.`,
+            stayArea: null,
             stops: picks,
         });
     }
@@ -313,55 +325,35 @@ export async function generateExploreItinerary(prefs) {
     let raw;
     let source = 'heuristic';
 
+    const cached = await getReusableExplorePlan(prefs);
+    if (cached && typeof cached === 'object') {
+        const plan = normalizePlanPayload(cached, prefs);
+        plan.title = `${prefs.destination} · ${daysWanted}-day plan`;
+        plan.summary = `A ${prefs.pace} ${prefs.travelerType} plan for ${prefs.destination}.`;
+        const enriched = await enrichStopsWithPlaces({ ...plan, source: 'cached AI' }, prefs);
+        return { ...enriched, dayCount: daysWanted };
+    }
+
     if (canAttemptOpenAi()) {
         try {
             raw = await chatJson(
-                `You are PickAndSync trip planner for India.
-Return JSON only:
-{
-  "title": string,
-  "summary": string,
-  "days":[
-    {
-      "dayNumber": 1,
-      "title": string,
-      "theme": string,
-      "summary": string,
-      "stops":[
-        {
-          "name": "real or realistic place name",
-          "address": "area, city",
-          "lat": number|null,
-          "lng": number|null,
-          "startTime": "HH:MM",
-          "endTime": "HH:MM",
-          "category": "cafe|food|sightseeing|outdoors|shopping|nightlife|culture|activity",
-          "reason": "why it fits (max 140 chars)",
-          "energy": "low|medium|high",
-          "notes": "optional tip"
-        }
-      ]
-    }
-  ]
-}
-Rules:
-- Exactly ${daysWanted} days, about ${stopsPerDay} stops each.
-- Order stops by neighborhood flow (minimize zig-zag).
-- Match pace (${prefs.pace}): relaxed=lighter mornings/earlier nights; packed=more stops.
-- Match traveler (${prefs.travelerType}): ${TRAVELER_HINT[prefs.travelerType] || ''}.
-- Match budget (${prefs.budget}): ${BUDGET_HINT[prefs.budget] || ''}.
-- Vary energy across the day (not all high).
-- Prefer known areas/landmarks in the destination.`,
-                `Destination: ${prefs.destination}
-Dates: ${prefs.startDate} → ${prefs.endDate} (${daysWanted} days)
-Pace: ${prefs.pace}
-Budget: ${prefs.budget}
-Traveler: ${prefs.travelerType}
-Interests: ${(prefs.interests || []).join(', ') || 'general'}
-Notes: ${prefs.notes || '(none)'}`,
+                `Plan ${daysWanted} simple days. JSON only: {"title":"","summary":"max 100 chars","days":[{"dayNumber":1,"title":"max 50 chars","theme":"","summary":"2-3 short points separated by newlines, max 160 chars total; each point <=70 chars","stayArea":"suggested overnight neighborhood, max 60 chars","stops":[{"name":"","address":"","startTime":"HH:MM","endTime":"HH:MM","category":"cafe|food|sightseeing|outdoors|shopping|nightlife|culture|activity","reason":"max 50 chars","energy":"low|medium|high"}]}]}. Make points practical and sequential, naming the morning/afternoon highlights or nearby places. Give 2-${stopsPerDay} useful stops/day in geographic order. Say where to go and a practical area to stay; do not invent hotel bookings. Keep it plain, no dates, no coordinates, no extra fields.`,
+                JSON.stringify({
+                    destination: prefs.destination,
+                    days: daysWanted,
+                    pace: prefs.pace,
+                    budget: prefs.budget,
+                    traveler: prefs.travelerType,
+                    interests: (prefs.interests || []).slice(0, 8),
+                    ...(prefs.notes ? { note: prefs.notes.slice(0, 240) } : {}),
+                }),
+                260 + daysWanted * (125 + stopsPerDay * 58),
             );
             source = 'openai';
             markOpenAiSuccess();
+            const normalized = normalizePlanPayload(raw, prefs);
+            await storeReusableExplorePlan(prefs, normalized);
+            raw = normalized;
         } catch (err) {
             console.warn('[explorePlanner] LLM failed, heuristic:', err.message);
             markOpenAiFailure();
@@ -400,23 +392,17 @@ export async function regenerateExploreItinerary(prefs, existingPlan, dayNumber 
 
     try {
         const raw = await chatJson(
-            `Regenerate ONLY day ${dayNumber} of an India trip plan. Return JSON:
-{"day":{"dayNumber":${dayNumber},"title":string,"theme":string,"summary":string,"stops":[...same stop shape...]}}
-Keep ~${PACE_STOPS[prefs.pace] || 4} stops, geographic flow, pace/budget/traveler fit.
-Do not repeat the same stops already used on other days if possible.`,
-            `Prefs: ${JSON.stringify({
+            `Replace only day ${dayNumber}. Return JSON {"day":{"dayNumber":${dayNumber},"title":"max 50 chars","theme":"","summary":"2-3 short practical points separated by newlines, max 160 chars total; each <=70 chars","stayArea":"suggested overnight area, max 60 chars","stops":[{"name":"","address":"","startTime":"HH:MM","endTime":"HH:MM","category":"","reason":"max 50 chars","energy":"low|medium|high"}]}}. Use sequential nearby places and say where to stay. Use 2-${PACE_STOPS[prefs.pace] || 3} stops, geographic order, and match constraints. Avoid listed stops.`,
+            JSON.stringify({
                 destination: prefs.destination,
+                days: dayCount(prefs.startDate, prefs.endDate),
                 pace: prefs.pace,
                 budget: prefs.budget,
                 travelerType: prefs.travelerType,
-                interests: prefs.interests,
-            })}
-Other days: ${JSON.stringify(existingPlan.days.filter((d) => d.dayNumber !== dayNumber).map((d) => ({
-                dayNumber: d.dayNumber,
-                title: d.title,
-                stops: d.stops.map((s) => s.name),
-            })))}
-Replace day ${dayNumber}.`,
+                interests: (prefs.interests || []).slice(0, 8),
+                avoid: existingPlan.days.filter((d) => d.dayNumber !== dayNumber).flatMap((d) => d.stops.map((s) => s.name)).slice(0, 30),
+            }),
+            800,
         );
         markOpenAiSuccess();
 

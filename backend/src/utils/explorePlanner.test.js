@@ -1,5 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dayCount, generateExploreItinerary, getOpenAiPlannerStatus } from './explorePlanner.js';
+
+const { getReusableExplorePlan, storeReusableExplorePlan } = vi.hoisted(() => ({
+    getReusableExplorePlan: vi.fn(),
+    storeReusableExplorePlan: vi.fn(),
+}));
+
+vi.mock('./explorePlanCache.js', () => ({ getReusableExplorePlan, storeReusableExplorePlan }));
 
 const prefs = {
     destination: 'Gurugram',
@@ -16,6 +23,11 @@ afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     vi.useRealTimers();
+});
+
+beforeEach(() => {
+    getReusableExplorePlan.mockResolvedValue(null);
+    storeReusableExplorePlan.mockResolvedValue(undefined);
 });
 
 describe('Explore itinerary planner', () => {
@@ -58,7 +70,7 @@ describe('Explore itinerary planner', () => {
         const plan = await generateExploreItinerary(prefs);
         const stops = plan.days[0].stops;
 
-        expect(stops.map((stop) => stop.startTime)).toEqual(['09:00', '11:00', '13:15', '15:00']);
+        expect(stops.map((stop) => stop.startTime)).toEqual(['09:00', '11:00', '13:15']);
         expect(stops[0]).toMatchObject({ name: 'Verified Cafe', lat: 28.4595, lng: 77.0266 });
         expect(stops[1]).toMatchObject({ name: 'Verified Museum', lat: 28.47, lng: 77.03 });
         expect(new Set(stops.filter((stop) => stop.lat != null).map((stop) => `${stop.lat},${stop.lng}`)).size).toBe(2);
@@ -92,6 +104,80 @@ describe('Explore itinerary planner', () => {
 
         const plan = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
         expect(plan.days[0].stops[0]).toMatchObject({ lat: null, lng: null, startTime: null, endTime: null });
+    });
+
+    it('uses the low-cost planner model with compact inputs and a date-sized output cap', async () => {
+        vi.stubEnv('OPENAI_API_KEY', 'sk-test-key');
+        vi.stubEnv('EXPLORE_OPENAI_MODEL', '');
+        vi.stubEnv('OPENAI_MODEL', 'gpt-4o-mini');
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
+        vi.stubEnv('GOOGLE_MAPS_API_KEY', '');
+        let request;
+        vi.stubGlobal('fetch', vi.fn(async (_url, options) => {
+            request = JSON.parse(options.body);
+            return new Response(JSON.stringify({
+                choices: [{ message: { content: JSON.stringify({ days: [{ dayNumber: 1, stops: [{ name: 'Park' }] }] }) } }],
+            }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }));
+
+        await generateExploreItinerary({
+            ...prefs,
+            endDate: prefs.startDate,
+            notes: 'x'.repeat(500),
+        });
+
+        expect(request.model).toBe('gpt-6-luna');
+        expect(request.reasoning_effort).toBe('none');
+        expect(request.max_completion_tokens).toBe(559);
+        expect(request.response_format).toEqual({ type: 'json_object' });
+        const compactInput = JSON.parse(request.messages[1].content);
+        expect(compactInput).toMatchObject({ destination: 'Gurugram', days: 1, pace: 'balanced' });
+        expect(compactInput.note).toHaveLength(240);
+        expect(request.messages[0].content).not.toContain('Dehradun');
+        expect(request.messages[0].content).not.toContain('Malaysia');
+        expect(request.messages[0].content).toContain('2-3 short points separated by newlines');
+        expect(request.messages[0].content).toContain('stayArea');
+        expect(request.messages[1].content).not.toContain('2027-01-01');
+        expect(storeReusableExplorePlan).toHaveBeenCalledOnce();
+    });
+
+    it('reuses a matching database itinerary and rechecks mapped places for the requested dates', async () => {
+        vi.stubEnv('OPENAI_API_KEY', 'sk-test-key');
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
+        vi.stubEnv('GOOGLE_MAPS_API_KEY', '');
+        const fetch = vi.fn();
+        vi.stubGlobal('fetch', fetch);
+        getReusableExplorePlan.mockResolvedValue({
+            title: 'Old title',
+            summary: 'Old summary',
+            days: [{ dayNumber: 1, title: 'Day 1: local highlights', summary: 'Morning: visit the museum.\nAfternoon: stroll the garden.', stayArea: 'Old Town', stops: [{ name: 'Museum' }, { name: 'Garden' }] }],
+        });
+
+        const plan = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
+
+        expect(fetch).not.toHaveBeenCalled();
+        expect(plan.source).toBe('cached AI');
+        expect(plan.title).toBe('Gurugram · 1-day plan');
+        expect(plan.days[0]).toMatchObject({ stayArea: 'Old Town', summary: 'Morning: visit the museum.\nAfternoon: stroll the garden.' });
+        expect(plan.days[0].stops).toHaveLength(2);
+        expect(storeReusableExplorePlan).not.toHaveBeenCalled();
+    });
+
+    it('turns older single-paragraph cached summaries into a few short points', async () => {
+        vi.stubEnv('OPENAI_API_KEY', 'sk-test-key');
+        vi.stubEnv('GOOGLE_PLACES_API_KEY', '');
+        vi.stubEnv('GOOGLE_MAPS_API_KEY', '');
+        getReusableExplorePlan.mockResolvedValue({
+            days: [{ dayNumber: 1, summary: 'Visit the museum. Walk the riverside. Have dinner nearby. Explore one more place.' }],
+        });
+
+        const plan = await generateExploreItinerary({ ...prefs, endDate: prefs.startDate });
+
+        expect(plan.days[0].summary.split('\n')).toEqual([
+            'Visit the museum.',
+            'Walk the riverside.',
+            'Have dinner nearby.',
+        ]);
     });
 
     it('labels provider failure as a starter plan instead of asking for an already configured key', async () => {
