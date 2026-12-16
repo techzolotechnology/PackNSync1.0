@@ -1,20 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { prisma, regenerateExploreItinerary, dayCount } = vi.hoisted(() => ({
+const { prisma, regenerateExploreItinerary, generateExploreItinerary, dayCount } = vi.hoisted(() => ({
     prisma: { explorePlan: { findUnique: vi.fn() }, $transaction: vi.fn() },
     regenerateExploreItinerary: vi.fn(),
+    generateExploreItinerary: vi.fn(),
     dayCount: vi.fn((start, end) => Math.round((new Date(end) - new Date(start)) / 86400000) + 1),
 }));
 
 vi.mock('../utils/prisma.js', () => ({ prisma }));
 vi.mock('../utils/explorePlanner.js', () => ({
     dayCount,
-    generateExploreItinerary: vi.fn(),
+    generateExploreItinerary,
     regenerateExploreItinerary,
 }));
 vi.mock('../utils/exploreLlm.js', () => ({ isOpenAiConfigured: vi.fn(() => false) }));
 
-import { regenerateExplorePlan, updateExplorePlan } from './explorePlan.controller.js';
+import { generateExplorePlan, regenerateExplorePlan, updateExplorePlan } from './explorePlan.controller.js';
 
 const plan = {
     id: 'plan-1',
@@ -101,5 +102,32 @@ describe('regenerateExplorePlan day validation', () => {
 
         expect(prisma.$transaction).toHaveBeenCalledOnce();
         expect(res.json).toHaveBeenCalledOnce();
+    });
+});
+
+describe('guest itinerary preview', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        generateExploreItinerary.mockResolvedValue({
+            title: 'Gurugram · 2-day friends plan',
+            summary: 'Preview itinerary',
+            dayCount: 2,
+            source: 'heuristic',
+            days: [{ dayNumber: 1, title: 'Day 1', stops: [{ sortOrder: 0, name: 'Cafe', lat: null, lng: null }] }],
+        });
+    });
+
+    it('returns a non-persistent preview without requiring authentication', async () => {
+        const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+        await generateExplorePlan({
+            body: { destination: 'Gurugram', startDate: '2027-01-01', endDate: '2027-01-02' },
+        }, res);
+
+        expect(res.status).toHaveBeenCalledWith(200);
+        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+            success: true,
+            data: expect.objectContaining({ id: null, status: 'PREVIEW', destination: 'Gurugram' }),
+        }));
+        expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 });
