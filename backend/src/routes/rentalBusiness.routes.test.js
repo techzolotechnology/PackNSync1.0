@@ -3,7 +3,7 @@ const { db, audit } = vi.hoisted(() => ({ db: { $queryRaw: vi.fn(), rentalBusine
 vi.mock('../utils/prisma.js', () => ({ prisma: { ...db, $transaction: async fn => fn(db) } }));
 vi.mock('../utils/audit.js', () => ({ logAdminAction: audit }));
 import { businessRouter, adminBusinessRouter } from './rentalBusiness.routes.js';
-const handler = (router, path, method) => router.stack.find(item => item.route?.path === path && item.route.methods[method]).route.stack[0].handle;
+const handler = (router, path, method) => (...args) => router.stack.find(item => item.route?.path === path && item.route.methods[method]).route.stack[0].handle(...args, vi.fn());
 const shop = { hostType: 'RENTAL_SHOP', businessName: 'Test shop', address: 'Test address', contactNumber: '+919876543210', registrationReference: 'TEST-123' };
 const res = () => ({ json: vi.fn() });
 beforeEach(() => { vi.clearAllMocks(); db.rentalBusinessProfile.findUnique.mockResolvedValue(null); });

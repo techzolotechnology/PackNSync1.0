@@ -15,7 +15,12 @@ vi.mock('../utils/explorePlanner.js', () => ({
 }));
 vi.mock('../utils/exploreLlm.js', () => ({ isOpenAiConfigured: vi.fn(() => false) }));
 
-import { generateExplorePlan, regenerateExplorePlan, updateExplorePlan } from './explorePlan.controller.js';
+import {
+    generateExplorePlan,
+    regenerateExplorePlan,
+    saveExplorePlanPreview,
+    updateExplorePlan,
+} from './explorePlan.controller.js';
 
 const plan = {
     id: 'plan-1',
@@ -128,6 +133,65 @@ describe('guest itinerary preview', () => {
             success: true,
             data: expect.objectContaining({ id: null, status: 'PREVIEW', destination: 'Gurugram' }),
         }));
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('saves a validated guest preview for the signed-in owner', async () => {
+        const tx = {
+            explorePlan: { create: vi.fn().mockResolvedValue({ id: 'saved-plan' }) },
+            explorePlanDay: { deleteMany: vi.fn(), create: vi.fn() },
+        };
+        prisma.$transaction.mockImplementation((callback) => callback(tx));
+        prisma.explorePlan.findUnique.mockResolvedValue({
+            ...plan,
+            id: 'saved-plan',
+            status: 'SAVED',
+            days: [
+                { dayNumber: 1, stops: [] },
+                { dayNumber: 2, stops: [] },
+            ],
+        });
+        const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+
+        await saveExplorePlanPreview({
+            user: { id: plan.userId },
+            body: {
+                destination: 'Gurugram',
+                startDate: '2027-01-01',
+                endDate: '2027-01-02',
+                title: 'My preview',
+                summary: 'Two day trip',
+                days: [
+                    { dayNumber: 1, title: 'Day 1', stops: [{ name: 'Cafe', startTime: '09:00', endTime: '10:00' }] },
+                    { dayNumber: 2, title: 'Day 2', stops: [] },
+                ],
+            },
+        }, res);
+
+        expect(tx.explorePlan.create).toHaveBeenCalledWith(expect.objectContaining({
+            data: expect.objectContaining({ userId: plan.userId, title: 'My preview', status: 'SAVED' }),
+        }));
+        expect(tx.explorePlanDay.create).toHaveBeenCalledTimes(2);
+        expect(res.status).toHaveBeenCalledWith(201);
+        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+            success: true,
+            data: expect.objectContaining({ id: 'saved-plan', status: 'SAVED' }),
+        }));
+    });
+
+    it('rejects a guest preview whose itinerary days do not match the selected dates', async () => {
+        const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+        await expect(saveExplorePlanPreview({
+            user: { id: plan.userId },
+            body: {
+                destination: 'Gurugram',
+                startDate: '2027-01-01',
+                endDate: '2027-01-02',
+                title: 'Incomplete preview',
+                days: [{ dayNumber: 1, stops: [] }],
+            },
+        }, res)).rejects.toMatchObject({ statusCode: 400 });
+
         expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 });

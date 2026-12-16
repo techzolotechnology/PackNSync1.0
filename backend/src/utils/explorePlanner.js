@@ -175,7 +175,7 @@ function heuristicPlan(prefs) {
 
     return {
         title: `${prefs.destination} · ${daysWanted}-day ${prefs.travelerType} plan`,
-        summary: `Heuristic plan for ${prefs.destination} (${prefs.pace} pace, ${prefs.budget} budget). Add OpenAI key for richer named places.`,
+        summary: `Starter plan for ${prefs.destination} (${prefs.pace} pace, ${prefs.budget} budget). AI planning is unavailable right now; these are activity suggestions, so verify venues and opening hours before travelling.`,
         days,
         source: 'heuristic',
     };
