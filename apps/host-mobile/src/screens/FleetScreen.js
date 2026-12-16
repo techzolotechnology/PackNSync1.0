@@ -110,21 +110,23 @@ function RcEditor({ vehicle, onClose, onDone }) {
   const [asset, setAsset] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [consent, setConsent] = useState(false);
   const choose = async (camera) => { try { const selected = await choosePhoto(camera, true); if (selected) setAsset(selected); setError(''); } catch (err) { setError(err.message); } };
   const submit = async () => {
     setBusy(true); setError('');
-    try { const result = await upload('/verifications/rc/upload', 'rcImage', asset, { licensePlate: vehicle.licensePlate }); await onDone(result.message || 'RC submitted for review.'); }
+    try { const result = await upload('/verifications/rc/upload', 'rcImage', asset, { licensePlate: vehicle.licensePlate, consent: String(consent) }); await onDone(result.message || 'RC submitted for review.'); }
     catch (err) { setError(err.message); } finally { setBusy(false); }
   };
   return <Sheet visible title="Registration certificate" onClose={() => { if (!busy) onClose(); }}>
     <Title style={{ fontSize: 21 }}>{vehicleName(vehicle)}</Title><Body>{vehicle.licensePlate}</Body>
     <Notice>Upload a clear, readable RC photo showing the registration details. PickAndSync staff review it; upload alone does not mean approval.</Notice>
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: consent }} onPress={() => setConsent((value) => !value)} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8 }}><Icon name={consent ? 'checkbox' : 'square-outline'} color={consent ? c.blue : c.muted} /><Body style={{ flex: 1 }}>I consent to PickAndSync staff reviewing this RC image for vehicle ownership checks. It is stored privately and deleted after a review decision.</Body></Pressable>
     {error ? <Notice error>{error}</Notice> : null}
     {asset && <Image source={{ uri: asset.uri }} resizeMode="contain" style={{ width: '100%', height: 240, borderRadius: 12 }} />}
     <Button secondary disabled={busy} icon="images-outline" onPress={() => choose(false)}>Choose RC photo</Button>
     {Platform.OS !== 'web' && <Button secondary disabled={busy} icon="camera-outline" onPress={() => choose(true)}>Photograph RC</Button>}
     <Body>JPG, PNG or WEBP · Up to 8 MB. PDF is not supported.</Body>
-    <Button disabled={!asset} busy={busy} onPress={submit}>Submit RC for verification</Button>
+    <Button disabled={!asset || !consent} busy={busy} onPress={submit}>Submit RC for verification</Button>
   </Sheet>;
 }
 function ListingEditor({ vehicle, listing, onClose, onDone }) {

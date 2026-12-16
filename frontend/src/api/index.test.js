@@ -64,4 +64,14 @@ describe('Frontend API Mappings', () => {
 
         expect(api.get).toHaveBeenCalledWith('/admin/waitlist', { params: { page: 2 } });
     });
+
+    it('sends RC review consent with the private image upload', async () => {
+        const { default: api, verificationsApi } = await import('./index.js');
+        api.post = vi.fn().mockResolvedValue({ data: { success: true } });
+        await verificationsApi.uploadRc('HR26AB1234', new Blob(['image']), true);
+        const [, form] = api.post.mock.calls[0];
+        expect(form.get('licensePlate')).toBe('HR26AB1234');
+        expect(form.get('consent')).toBe('true');
+        expect(form.get('rcImage')).toBeInstanceOf(Blob);
+    });
 });

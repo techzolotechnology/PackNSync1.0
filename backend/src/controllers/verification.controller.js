@@ -13,6 +13,13 @@ const publicSubmission = ({ id, documentType, status, rejectionReason, createdAt
     id, documentType, status, rejectionReason, createdAt,
 });
 
+async function recordVerificationConsent(userId) {
+    const policyType = 'VERIFICATION_DOCUMENT_REVIEW';
+    const policyVersion = POLICY_VERSIONS[policyType];
+    const accepted = await prisma.policyAcceptance.findFirst({ where: { userId, policyType, policyVersion } });
+    if (!accepted) await prisma.policyAcceptance.create({ data: { userId, policyType, policyVersion } });
+}
+
 async function storePrivateImage(filePath) {
     if (!isCloudinaryConfigured()) throw new AppError('Secure document storage is temporarily unavailable. Please try again later.', 503);
     const uploaded = await cloudinary.uploader.upload(filePath, {
@@ -63,6 +70,7 @@ export const submitVerification = async (req, res) => {
         if (!IDENTITY_TYPES.has(documentType)) throw new AppError('Choose a supported identity document side.', 400);
         if (req.body?.consent !== 'true') throw new AppError('Consent is required before submitting identity documents.', 400);
         if (!req.file) throw new AppError('Choose or capture a clear document photo.', 400);
+        await recordVerificationConsent(req.user.id);
         const verification = await saveSubmission({ userId: req.user.id, documentType, filePath: req.file.path });
         await notifyUser({
             userId: req.user.id, type: 'SYSTEM', title: 'Document submitted for review',
@@ -80,6 +88,7 @@ export const uploadRcForOcr = async (req, res) => {
     try {
         const plate = String(req.body?.licensePlate || '').trim().toUpperCase();
         if (!plate) throw new AppError('Vehicle registration number is required.', 400);
+        if (req.body?.consent !== 'true') throw new AppError('Consent is required before submitting vehicle documents.', 400);
         if (!req.file) throw new AppError('Choose or capture a clear RC photo.', 400);
         const vehicle = await prisma.vehicle.findFirst({ where: { ownerId: req.user.id, licensePlate: plate } });
         if (!vehicle) throw new AppError('Add this vehicle to your fleet before submitting its RC.', 404);
@@ -87,6 +96,7 @@ export const uploadRcForOcr = async (req, res) => {
         if (!Array.isArray(vehicle.images) || vehicle.images.length < 3) {
             throw new AppError('Upload at least three clear vehicle photos before submitting its RC.', 409);
         }
+        await recordVerificationConsent(req.user.id);
         const verification = await saveSubmission({ userId: req.user.id, documentType: 'RC', documentNumber: plate, filePath: req.file.path });
         await prisma.vehicle.update({ where: { id: vehicle.id }, data: { rcUrl: verification.documentUrl, isVerified: false } });
         await notifyUser({

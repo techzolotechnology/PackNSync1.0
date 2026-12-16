@@ -295,9 +295,10 @@ export const verificationsApi = {
         form.append('document', file);
         return api.post('/verifications/submit', form, { timeout: 45000 });
     },
-    uploadRc: (licensePlate, file) => {
+    uploadRc: (licensePlate, file, consent) => {
         const form = new FormData();
         form.append('licensePlate', licensePlate);
+        form.append('consent', String(Boolean(consent)));
         form.append('rcImage', file);
         return api.post('/verifications/rc/upload', form, { timeout: 120000 });
     },

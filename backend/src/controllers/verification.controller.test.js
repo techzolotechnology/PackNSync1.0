@@ -2,10 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../utils/prisma.js';
 import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
 import { notifyUser } from '../utils/notify.js';
-import { submitVerification } from './verification.controller.js';
+import { submitVerification, uploadRcForOcr } from './verification.controller.js';
 
 vi.mock('node:fs/promises', () => ({ default: { unlink: vi.fn().mockResolvedValue(undefined) } }));
-vi.mock('../utils/prisma.js', () => ({ prisma: { verification: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() } } }));
+vi.mock('../utils/prisma.js', () => ({ prisma: {
+    verification: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() },
+    policyAcceptance: { findFirst: vi.fn(), create: vi.fn() },
+    vehicle: { findFirst: vi.fn() },
+} }));
 vi.mock('../utils/cloudinary.js', () => ({
     cloudinary: { uploader: { upload: vi.fn(), destroy: vi.fn() } },
     isCloudinaryConfigured: vi.fn(),
@@ -19,6 +23,7 @@ describe('private identity document submission', () => {
         isCloudinaryConfigured.mockReturnValue(true);
         cloudinary.uploader.upload.mockResolvedValue({ public_id: 'private/kyc-doc' });
         prisma.verification.findFirst.mockResolvedValue({ id: 'verification-1', status: 'PENDING', digiLockerId: null });
+        prisma.policyAcceptance.findFirst.mockResolvedValue(null);
         prisma.verification.update.mockResolvedValue({
             id: 'verification-1', documentType: 'PAN_FRONT', status: 'PENDING', rejectionReason: null,
             createdAt: new Date('2026-12-01T00:00:00Z'), documentUrl: '/api/admin/verification-documents/verification-1',
@@ -41,5 +46,26 @@ describe('private identity document submission', () => {
         expect(result).not.toHaveProperty('digiLockerId');
         expect(result).not.toHaveProperty('documentUrl');
         expect(notifyUser).toHaveBeenCalledOnce();
+        expect(prisma.policyAcceptance.create).toHaveBeenCalledWith({
+            data: { userId: 'user-1', policyType: 'VERIFICATION_DOCUMENT_REVIEW', policyVersion: '1.0' },
+        });
+    });
+
+    it('does not create duplicate consent records when the current version is already accepted', async () => {
+        prisma.policyAcceptance.findFirst.mockResolvedValue({ id: 'consent-1' });
+        const req = { body: { documentType: 'PAN_FRONT', consent: 'true' }, user: { id: 'user-1' }, file: { path: 'temp.jpg' } };
+        const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+        await submitVerification(req, res);
+        expect(prisma.policyAcceptance.findFirst).toHaveBeenCalledWith({
+            where: { userId: 'user-1', policyType: 'VERIFICATION_DOCUMENT_REVIEW', policyVersion: '1.0' },
+        });
+        expect(prisma.policyAcceptance.create).not.toHaveBeenCalled();
+    });
+
+    it('requires consent before accepting a host vehicle registration document', async () => {
+        const req = { body: { licensePlate: 'HR26AB1234', consent: 'false' }, user: { id: 'user-1' }, file: { path: 'temp.jpg' } };
+        await expect(uploadRcForOcr(req, { status: vi.fn(), json: vi.fn() })).rejects.toMatchObject({ statusCode: 400 });
+        expect(prisma.vehicle.findFirst).not.toHaveBeenCalled();
+        expect(cloudinary.uploader.upload).not.toHaveBeenCalled();
     });
 });
