@@ -5,7 +5,6 @@ vi.mock('../utils/prisma.js', () => ({ prisma: {
 } }));
 vi.mock('../utils/tripAccess.js', () => ({ assertTripParticipant: vi.fn() }));
 vi.mock('../utils/exploreGooglePlaces.js', () => ({ googlePlacesTextSearch: vi.fn() }));
-vi.mock('sharp', () => ({ default: vi.fn() }));
 vi.mock('sharp', () => ({ default: vi.fn(() => ({
     rotate() { return this; }, resize() { return this; }, jpeg() { return this; },
     toBuffer: vi.fn().mockResolvedValue(Buffer.from('safe-image')),
