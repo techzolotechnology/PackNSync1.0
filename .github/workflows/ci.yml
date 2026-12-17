@@ -95,6 +95,8 @@ jobs:
         run: npx prisma db push --schema=backend/prisma/schema.prisma
       - name: Test manual identity and vehicle review with synthetic photos
         run: node backend/scripts/test-manual-review.mjs
+      - name: Test private trip links through the API, share Worker and Android parser
+        run: node backend/scripts/test-trip-links.mjs
       - name: Validate trip expense settlement migration
         run: node backend/scripts/test-trip-expense-migration.mjs
       - name: Inspect decoding and workflow rules
