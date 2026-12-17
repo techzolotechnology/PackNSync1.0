@@ -42,12 +42,17 @@ export const approveVerification = async (req, res) => {
     if (!verification) throw new AppError('Verification not found.', 404);
     if (verification.status !== 'PENDING') throw new AppError('Only pending documents can be approved.', 409);
     let rcVehicle = null;
-    if (verification.documentType === 'RC' && verification.documentNumber) {
+    if (verification.documentType === 'RC') {
+        if (!verification.documentNumber?.trim()) throw new AppError('A registration number is required to approve an RC.', 409);
         rcVehicle = await prisma.vehicle.findFirst({
             where: { ownerId: verification.userId, licensePlate: verification.documentNumber, type: { in: ROAD_TYPES } },
-            select: { id: true, images: true },
+            select: { id: true, images: true, ownerId: true, licensePlate: true },
         });
         if (!rcVehicle) throw new AppError('The vehicle record for this RC no longer exists.', 409);
+        const latest = await latestVehicleRc(prisma, rcVehicle);
+        if (latest?.id !== verification.id || latest.status !== 'PENDING') {
+            throw new AppError('This RC is no longer current. Refresh the review queue.', 409);
+        }
         if (!Array.isArray(rcVehicle.images) || rcVehicle.images.length < 3) {
             throw new AppError('This vehicle needs at least three clear photos before its RC can be approved.', 409);
         }
@@ -59,7 +64,7 @@ export const approveVerification = async (req, res) => {
             where: { id: verification.id, status: 'PENDING' },
             data: { status: 'VERIFIED', verifiedAt: new Date(), rejectionReason: null, documentUrl: null, digiLockerId: null },
         });
-        if (rcVehicle) await db.vehicle.update({ where: { id: rcVehicle.id }, data: { isVerified: true, rcUrl: null } });
+        if (rcVehicle) await db.vehicle.update({ where: { id: rcVehicle.id, ownerId: verification.userId, licensePlate: verification.documentNumber }, data: { isVerified: true, rcUrl: null } });
         return record;
     });
 
@@ -166,6 +171,15 @@ export const listVehiclesForReview = async (req, res) => {
     res.json({ success: true, data: vehicles });
 };
 
+async function latestVehicleRc(db, vehicle) {
+    if (!vehicle.licensePlate?.trim()) return null;
+    return db.verification.findFirst({
+        where: { userId: vehicle.ownerId, documentType: 'RC', documentNumber: vehicle.licensePlate },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, status: true },
+    });
+}
+
 // PUT /api/admin/vehicles/:id/verify
 export const verifyVehicle = async (req, res) => {
     const vehicle = await prisma.vehicle.findUnique({ where: { id: req.params.id } });
@@ -174,29 +188,14 @@ export const verifyVehicle = async (req, res) => {
     if (!Array.isArray(vehicle.images) || vehicle.images.length < 3) {
         throw new AppError('The host must add at least three vehicle photos before approval.', 409);
     }
-    const rc = await prisma.verification.findFirst({
-        where: { userId: vehicle.ownerId, documentType: 'RC', documentNumber: vehicle.licensePlate, status: 'VERIFIED' },
-        orderBy: { createdAt: 'desc' },
-    });
-    if (!rc) throw new AppError('Approve the uploaded vehicle RC before approving this vehicle.', 409);
-
-    const updated = await prisma.vehicle.update({
-        where: { id: vehicle.id },
-        data: { isVerified: true },
-    });
-
-    if (vehicle.licensePlate) {
-        const existing = await prisma.verification.findFirst({
-            where: { userId: vehicle.ownerId, documentType: 'RC', documentNumber: vehicle.licensePlate },
-            orderBy: { createdAt: 'desc' },
+    const updated = await prisma.$transaction(async (db) => {
+        const rc = await latestVehicleRc(db, vehicle);
+        if (rc?.status !== 'VERIFIED') throw new AppError('Approve the latest uploaded RC in document review first.', 409);
+        return db.vehicle.update({
+            where: { id: vehicle.id, ownerId: vehicle.ownerId, licensePlate: vehicle.licensePlate },
+            data: { isVerified: true },
         });
-        if (existing && existing.status !== 'VERIFIED') {
-            await prisma.verification.update({
-                where: { id: existing.id },
-                data: { status: 'VERIFIED', verifiedAt: new Date(), rejectionReason: null },
-            });
-        }
-    }
+    }, { isolationLevel: 'Serializable' });
 
     await notifyUser({
         userId: vehicle.ownerId,
@@ -221,33 +220,27 @@ export const rejectVehicle = async (req, res) => {
     if (!vehicle) throw new AppError('Vehicle not found.', 404);
     assertRoadVehicle(vehicle);
 
-    const updated = await prisma.vehicle.update({
-        where: { id: vehicle.id },
-        data: { isVerified: false },
-    });
-
-    // Deactivate listings for unverified vehicles
-    await prisma.rentalListing.updateMany({
-        where: { vehicleId: vehicle.id },
-        data: { isActive: false },
-    });
-
-    if (vehicle.licensePlate) {
-        const existing = await prisma.verification.findFirst({
-            where: { userId: vehicle.ownerId, documentType: 'RC', documentNumber: vehicle.licensePlate },
-            orderBy: { createdAt: 'desc' },
-        });
-        if (existing && existing.status !== 'REJECTED') {
-            await prisma.verification.update({
-                where: { id: existing.id },
+    const updated = await prisma.$transaction(async (db) => {
+        const rc = await latestVehicleRc(db, vehicle);
+        if (rc?.status === 'PENDING') {
+            throw new AppError('Reject the pending RC in document review so its private photo is deleted.', 409);
+        }
+        if (rc?.status === 'VERIFIED') {
+            await db.verification.update({
+                where: { id: rc.id, status: 'VERIFIED' },
                 data: {
-                    status: 'REJECTED',
-                    verifiedAt: null,
+                    status: 'REJECTED', verifiedAt: null,
                     rejectionReason: reason ? String(reason).slice(0, 300) : null,
                 },
             });
         }
-    }
+        const record = await db.vehicle.update({
+            where: { id: vehicle.id, ownerId: vehicle.ownerId, licensePlate: vehicle.licensePlate },
+            data: { isVerified: false },
+        });
+        await db.rentalListing.updateMany({ where: { vehicleId: vehicle.id }, data: { isActive: false } });
+        return record;
+    }, { isolationLevel: 'Serializable' });
 
     await notifyUser({
         userId: vehicle.ownerId,

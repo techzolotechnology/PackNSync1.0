@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../utils/prisma.js';
 import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
-import { approveVerification } from './adminVerification.controller.js';
+import { approveVerification, rejectVerification, verifyVehicle, rejectVehicle } from './adminVerification.controller.js';
 
 vi.mock('../utils/prisma.js', () => ({ prisma: {
-    $transaction: vi.fn(), verification: { findUnique: vi.fn(), update: vi.fn() },
-    vehicle: { findFirst: vi.fn(), update: vi.fn() }, rentalListing: { updateMany: vi.fn() },
+    $transaction: vi.fn(), verification: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+    vehicle: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), findFirst: vi.fn(), update: vi.fn() }, rentalListing: { updateMany: vi.fn() },
 } }));
 vi.mock('../utils/cloudinary.js', () => ({ cloudinary: { uploader: { destroy: vi.fn() }, utils: { private_download_url: vi.fn() } }, isCloudinaryConfigured: vi.fn() }));
 vi.mock('../utils/notify.js', () => ({ notifyUser: vi.fn() }));
@@ -20,14 +20,15 @@ describe('admin identity document review', () => {
             status: 'PENDING', digiLockerId: 'cloudinary://private/doc', documentUrl: '/api/admin/verification-documents/doc-1',
             user: { id: 'user-1', name: 'Host' },
         });
-        prisma.vehicle.findFirst.mockResolvedValue({ id: 'vehicle-1', images: ['front', 'side', 'rear'] });
+        prisma.verification.findFirst.mockResolvedValue({ id: 'doc-1', status: 'PENDING' });
+        prisma.vehicle.findFirst.mockResolvedValue(vehicle);
         cloudinary.uploader.destroy.mockResolvedValue({ result: 'ok' });
         isCloudinaryConfigured.mockReturnValue(true);
         prisma.verification.update.mockResolvedValue({ id: 'doc-1', documentType: 'RC', status: 'VERIFIED', verifiedAt: new Date() });
     });
 
     it('does not approve an RC until three vehicle photos exist', async () => {
-        prisma.vehicle.findFirst.mockResolvedValue({ id: 'vehicle-1', images: ['front'] });
+        prisma.vehicle.findFirst.mockResolvedValue({ ...vehicle, images: ['front'] });
         await expect(approveVerification({ params: { id: 'doc-1' } }, {})).rejects.toMatchObject({ statusCode: 409 });
         expect(cloudinary.uploader.destroy).not.toHaveBeenCalled();
         expect(prisma.verification.update).not.toHaveBeenCalled();
@@ -38,5 +39,72 @@ describe('admin identity document review', () => {
         await expect(approveVerification({ params: { id: 'doc-1' } }, {})).rejects.toMatchObject({ statusCode: 503 });
         expect(prisma.verification.update).not.toHaveBeenCalled();
         expect(prisma.vehicle.update).not.toHaveBeenCalled();
+    });
+
+    const req = { params: { id: 'vehicle-1' }, body: {} };
+    const vehicle = { id: 'vehicle-1', type: 'CAR', ownerId: 'user-1', licensePlate: 'HR01AB1234', images: ['a', 'b', 'c'] };
+    beforeEach(() => {
+        prisma.vehicle.findUnique.mockResolvedValue(vehicle);
+        prisma.vehicle.update.mockResolvedValue(vehicle);
+    });
+
+    it.each(['PENDING', 'REJECTED', 'EXPIRED'])('blocks vehicle approval when the newest RC is %s', async (status) => {
+        prisma.verification.findFirst.mockResolvedValue({ id: 'new', status });
+        await expect(verifyVehicle(req, {})).rejects.toMatchObject({ statusCode: 409 });
+        expect(prisma.verification.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+            where: { userId: vehicle.ownerId, documentType: 'RC', documentNumber: vehicle.licensePlate },
+            orderBy: { createdAt: 'desc' },
+        }));
+        expect(prisma.verification.update).not.toHaveBeenCalled();
+        expect(prisma.vehicle.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses an outdated RC review before deleting any evidence', async () => {
+        prisma.verification.findFirst.mockResolvedValueOnce({ id: 'replacement', status: 'PENDING' });
+        await expect(approveVerification({ params: { id: 'doc-1' } }, {})).rejects.toMatchObject({ statusCode: 409 });
+        expect(cloudinary.uploader.destroy).not.toHaveBeenCalled();
+        expect(prisma.vehicle.update).not.toHaveBeenCalled();
+    });
+
+    it('approves the current RC only for the matching owner and plate', async () => {
+        await approveVerification({ params: { id: 'doc-1' } }, { json: vi.fn() });
+        expect(cloudinary.uploader.destroy).toHaveBeenCalledOnce();
+        expect(prisma.vehicle.update).toHaveBeenCalledWith({
+            where: { id: vehicle.id, ownerId: vehicle.ownerId, licensePlate: vehicle.licensePlate },
+            data: { isVerified: true, rcUrl: null },
+        });
+    });
+
+    it('requires a registration number on an RC before approval', async () => {
+        prisma.verification.findUnique.mockResolvedValueOnce({ documentType: 'RC', status: 'PENDING', documentNumber: null });
+        await expect(approveVerification(req, {})).rejects.toMatchObject({ statusCode: 409 });
+        expect(cloudinary.uploader.destroy).not.toHaveBeenCalled();
+    });
+
+    it('keeps pending rejection in the private document review workflow', async () => {
+        prisma.verification.findFirst.mockResolvedValue({ id: 'doc-1', status: 'PENDING' });
+        await expect(rejectVehicle(req, {})).rejects.toMatchObject({ statusCode: 409 });
+        expect(prisma.verification.update).not.toHaveBeenCalled();
+        prisma.vehicle.findMany.mockResolvedValue([{ id: vehicle.id }]);
+        prisma.verification.update.mockResolvedValueOnce({ id: 'doc-1', status: 'REJECTED', documentType: 'RC' });
+        await rejectVerification({ params: { id: 'doc-1' }, body: {} }, { json: vi.fn() });
+        expect(cloudinary.uploader.destroy).toHaveBeenCalledOnce();
+        expect(prisma.verification.update).toHaveBeenCalledWith(expect.objectContaining({
+            data: expect.objectContaining({ status: 'REJECTED', documentUrl: null, digiLockerId: null }),
+        }));
+        expect(prisma.rentalListing.updateMany).toHaveBeenCalledWith({
+            where: { vehicleId: { in: [vehicle.id] } }, data: { isActive: false },
+        });
+    });
+
+    it('allows a verified RC to support approval and later revocation', async () => {
+        prisma.verification.findFirst.mockResolvedValue({ id: 'approved', status: 'VERIFIED' });
+        await verifyVehicle(req, { json: vi.fn() });
+        expect(prisma.verification.update).not.toHaveBeenCalled();
+        await rejectVehicle(req, { json: vi.fn() });
+        expect(prisma.verification.update).toHaveBeenCalledWith(expect.objectContaining({
+            where: { id: 'approved', status: 'VERIFIED' },
+        }));
+        expect(prisma.rentalListing.updateMany).toHaveBeenCalledOnce();
     });
 });

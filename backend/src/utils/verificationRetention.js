@@ -36,7 +36,7 @@ export async function expirePendingVerificationDocuments(now = new Date(), batch
         try {
             await notifyUser({
                 userId: record.userId, type: 'REQUEST_REJECTED', title: 'Document review expired',
-                body: 'Your document was removed after 30 days without a review. Please submit it again.',
+                body: 'Your submission expired after 30 days without a review. Please submit it again.',
                 data: { verificationId: record.id, documentType: record.documentType },
             });
         } catch (error) {
