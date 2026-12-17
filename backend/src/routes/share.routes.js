@@ -66,8 +66,14 @@ shareRouter.get('/trips/:id', async (req, res) => {
     // trip page checks the invite code itself. Only preview bots need the tags.
     if (!isLinkPreviewBot(req.get('user-agent'))) {
         const query = inviteCode ? `?invite=${encodeURIComponent(inviteCode)}` : '';
+        const target = `${frontendBase()}/trips/${encodeURIComponent(req.params.id)}${query}`;
+        if (req.query.openApp === '1' && /android/i.test(req.get('user-agent') || '')) {
+            const intent = `intent://go.pickandsync.com/a/t/${encodeURIComponent(req.params.id)}${query}#Intent;scheme=https;package=com.packandsync.app;S.browser_fallback_url=${encodeURIComponent(target)};end`;
+            res.set('Cache-Control', 'no-store');
+            return res.redirect(302, intent);
+        }
         res.set('Cache-Control', 'no-store');
-        return res.redirect(302, `${frontendBase()}/trips/${encodeURIComponent(req.params.id)}${query}`);
+        return res.redirect(302, target);
     }
 
     const trip = await prisma.trip.findUnique({
