@@ -29,9 +29,16 @@ const trip = get('https://api.pickandsync.com/api/trips/' + id).then(async r => 
 const app = go + '/a/t/' + id;
 const query = '?invite=synthetic-check';
 const redirect = expected => r => r.status === 302 && r.headers.get('location') === expected;
+const fallbackLink = 'https://api.pickandsync.com/share/trips/' + id + '?openApp=1';
 await Promise.all([
     check('API website link', trip, r => r.data?.shareUrl === site),
-    check('API direct Android link', trip, r => r.data?.appShareUrl === app),
+    check('API direct Android link', trip, r => [app, fallbackLink].includes(r.data?.appShareUrl)),
+    check('API fallback intent', get(fallbackLink, android), r =>
+        r.status === 302 && r.headers.get('location') ===
+        'intent://go.pickandsync.com/a/t/' + id +
+        '#Intent;scheme=https;package=com.packandsync.app;S.browser_fallback_url=' +
+        encodeURIComponent(site) + ';end'),
+    check('API fallback browser', get(fallbackLink), redirect(site)),
     check('Play app association', get(go + '/.well-known/assetlinks.json'), async r =>
         r.status === 200 && r.headers.get('content-type')?.includes('application/json') &&
         (await r.json()).some(({ relation, target }) =>
@@ -45,3 +52,4 @@ await Promise.all([
             '#Intent;scheme=https;package=com.packandsync.app;S.browser_fallback_url=' +
             encodeURIComponent(site + query) + ';end')),
 ]);
+
