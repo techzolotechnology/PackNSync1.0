@@ -7,7 +7,7 @@ import { findSuggestedCars } from '../utils/carSuggestions.js';
 import { fetchCoverSuggestions } from '../utils/coverSuggestions.js';
 import { canViewTrip } from '../utils/tripAccess.js';
 import { frontendBase, generateCode } from '../utils/referrals.js';
-import { isValidTripInvite, shareTripUrl } from '../utils/tripInvites.js';
+import { appShareTripUrl, isValidTripInvite, shareTripUrl } from '../utils/tripInvites.js';
 import { tripDiscoveryDates } from '../utils/tripDiscovery.js';
 import { assertNoPendingTripSettlements, lockTripExpenseLedger } from '../utils/tripExpenses.js';
 
@@ -176,7 +176,10 @@ export const getTripById = async (req, res) => {
     if (!trip || (!canViewTrip(trip, req.user) && !viaInvite)) throw new AppError('Trip not found.', 404);
     res.json({
         success: true,
-        data: { ...(await withVerificationFlags(trip)), viaInvite, shareUrl: shareTripUrl(req, trip.id) },
+        data: {
+            ...(await withVerificationFlags(trip)), viaInvite,
+            shareUrl: shareTripUrl(req, trip.id), appShareUrl: appShareTripUrl(req, trip.id),
+        },
     });
 };
 
@@ -556,6 +559,7 @@ export const createTripInvite = async (req, res) => {
             code: invite.code,
             url: `${frontendBase()}/trips/${trip.id}?invite=${invite.code}`,
             shareUrl: shareTripUrl(req, trip.id, invite.code),
+            appShareUrl: appShareTripUrl(req, trip.id, invite.code),
         },
     });
 };
