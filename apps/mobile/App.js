@@ -106,7 +106,7 @@ export default function App() {
       const link = readAppLink(url);
       if (!link) return;
       setTab(link.screen);
-      if (link.screen === 'wallet' && link.orderId) setDeepLinkOrderId(link.orderId);
+      if (link.screen === 'Wallet') setDeepLinkOrderId(link.orderId);
       if (link.screen === 'Trips' && link.tripId) setSharedTripLink({ tripId: link.tripId, inviteCode: link.inviteCode });
     };
     Linking.getInitialURL().then(open).catch(() => {});

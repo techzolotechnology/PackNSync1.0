@@ -9,7 +9,7 @@ export function readAppLink(url) {
     return { screen: 'Trips', tripId: trip[1], inviteCode: invite ? decodeQueryValue(invite[1]) : null };
   }
   const match = /^packandsync:\/\/([a-z]+)\/?(?:\?(.*))?$/i.exec(String(url || ''));
-  if (!match) return null;
+  if (!match || match[1].toLowerCase() !== 'wallet') return null;
   const orderId = /(?:^|&)order_id=([^&#]+)/.exec(match[2] || '');
-  return { screen: match[1].toLowerCase(), orderId: orderId ? decodeQueryValue(orderId[1]) : null };
+  return { screen: 'Wallet', orderId: orderId ? decodeQueryValue(orderId[1]) : null };
 }

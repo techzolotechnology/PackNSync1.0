@@ -77,7 +77,11 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh, sha
 
   useEffect(() => { loadTrips(); }, [loadTrips]);
   useEffect(() => {
-    if (!sharedTripLink?.tripId) return;
+    if (!sharedTripLink?.tripId) {
+      setLoadingLinkedTrip(false);
+      setLinkedTrip(null);
+      return;
+    }
     let active = true;
     setExpenseTrip(null);
     setLinkedTrip(null);
@@ -89,7 +93,7 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh, sha
       .catch((error) => { if (active) say(error.message || 'This trip link is unavailable.', 'error'); })
       .finally(() => { if (active) setLoadingLinkedTrip(false); });
     return () => { active = false; };
-  }, [sharedTripLink, clearSharedTripLink]);
+  }, [sharedTripLink]);
   const loadMyTrips = useCallback(async (page = 1) => {
     setLoadingMine(true);
     try {

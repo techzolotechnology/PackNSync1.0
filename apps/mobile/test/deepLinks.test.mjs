@@ -22,14 +22,15 @@ test('malformed invite encoding does not throw or crash link handling', () => {
 
 test('safely parses payment return links', () => {
   assert.deepEqual(readAppLink('packandsync://wallet?order_id=order%2F42'), {
-    screen: 'wallet', orderId: 'order/42',
+    screen: 'Wallet', orderId: 'order/42',
   });
   assert.deepEqual(readAppLink('packandsync://wallet?order_id=%E0%A4%A'), {
-    screen: 'wallet', orderId: null,
+    screen: 'Wallet', orderId: null,
   });
 });
 
 test('ignores unrelated links', () => {
   assert.equal(readAppLink('https://example.com/a/t/trip-42'), null);
+  assert.equal(readAppLink('packandsync://unknown'), null);
   assert.equal(readAppLink('not a URL'), null);
 });
