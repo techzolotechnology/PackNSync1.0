@@ -93,6 +93,8 @@ jobs:
         run: npm ci --workspace=backend --include-workspace-root --ignore-scripts
       - name: Initialize isolated test schema
         run: npx prisma db push --schema=backend/prisma/schema.prisma
+      - name: Test manual identity and vehicle review with synthetic photos
+        run: node backend/scripts/test-manual-review.mjs
       - name: Validate trip expense settlement migration
         run: node backend/scripts/test-trip-expense-migration.mjs
       - name: Inspect decoding and workflow rules

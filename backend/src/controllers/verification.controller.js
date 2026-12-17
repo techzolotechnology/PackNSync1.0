@@ -17,8 +17,14 @@ const publicSubmission = ({ id, documentType, status, rejectionReason, createdAt
 async function recordVerificationConsent(userId) {
     const policyType = 'VERIFICATION_DOCUMENT_REVIEW';
     const policyVersion = POLICY_VERSIONS[policyType];
-    const accepted = await prisma.policyAcceptance.findFirst({ where: { userId, policyType, policyVersion } });
-    if (!accepted) await prisma.policyAcceptance.create({ data: { userId, policyType, policyVersion } });
+    // The first document sides can arrive together. Record consent once before storage.
+    await prisma.$transaction(async (db) => {
+        await db.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+        const where = { userId, policyType, policyVersion };
+        if (!await db.policyAcceptance.findFirst({ where })) {
+            await db.policyAcceptance.create({ data: where });
+        }
+    });
 }
 
 async function storePrivateImage(filePath) {
