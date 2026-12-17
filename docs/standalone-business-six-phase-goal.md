@@ -8,7 +8,7 @@
 - [x] Require at least three vehicle photos before RC approval/listing.
 - [x] App-originated trip links have a distinct Android App Link route and website fallback; website shares remain website URLs.
 - [x] Set the next Android release metadata above the installed production builds (version code 19; customer 1.1.3, host 1.2.3). Both test-signed APKs installed alongside production on the Motorola with separate .phaseone package names.
-- [ ] Deploy Cloudflare route and valid Android `assetlinks.json` using the Play App Signing SHA-256 certificate. The certificate is now configured in the Worker vars, but is not live.
+- [x] Deploy Cloudflare route and Android `assetlinks.json` using the configured Play App Signing SHA-256 certificate. The live association and redirect checks pass. Device association with a Play-signed release remains unverified.
 - [ ] Review affected screens with the owner before any release build or Play submission. The current approval covers local QA only.
 - [ ] Complete qualified privacy/legal review of Aadhaar collection, masking, retention, and reviewer access before production KYC rollout, using the [production review checklist](./kyc-production-review-checklist.md).
 - [ ] Verify document storage and deletion behavior against the production storage account, not only mocked tests.
@@ -25,8 +25,8 @@
 
 - Guest customer navigation, map, planning screens and equal split (₹1,250 / 2) exercised on device. Host sign-in and registration screens opened. Signed-in flows remain unverified.
 - The device share sheet showed a website link for a public trip. No message was sent.
-- Run `node cloudflare/share-links/check-live.mjs PUBLIC_TRIP_ID` from the repository root. The six checks passed locally with the branch URL helpers and Worker. On production only the Android website redirect passed. The association file, app redirect, browser fallback and both API URL checks failed.
-- Deploy the configured Worker, then enable the updated trip endpoints with `SHARE_BASE_URL=https://go.pickandsync.com`. Repeat the checks and test with a Play-signed installation. A QA suffix cannot prove production domain verification.
+- Run `node cloudflare/share-links/check-live.mjs PUBLIC_TRIP_ID` from the repository root. All eight live checks passed after the Worker deployment and backend PR #73 merge. Render currently uses the API's `openApp=1` fallback because `SHARE_BASE_URL` is unset.
+- Test opening an invitation on a second Android phone with a Play-signed customer build installed, then test the website fallback on a phone without that app. The local QA suffix cannot prove production domain verification.
 
 ## Phase 2 — Prove the group decision product
 
