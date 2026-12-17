@@ -24,7 +24,7 @@
 ### Phase 1 device and share checks
 
 - Guest customer navigation, map, planning screens and equal split (₹1,250 / 2) exercised on device. Host sign-in and registration screens opened. Signed-in flows remain unverified.
-- The device share sheet showed a website link for a public trip. No message was sent.
+- Before the backend deployment, the device share sheet showed a website link for a public trip. After PR #73 reached production, the same QA APK's share sheet showed the API app link with `openApp=1`. No message was sent. Opening that link in a Play-signed app remains unverified.
 - Run `node cloudflare/share-links/check-live.mjs PUBLIC_TRIP_ID` from the repository root. All eight live checks passed after the Worker deployment and backend PR #73 merge. Render currently uses the API's `openApp=1` fallback because `SHARE_BASE_URL` is unset.
 - Test opening an invitation on a second Android phone with a Play-signed customer build installed, then test the website fallback on a phone without that app. The local QA suffix cannot prove production domain verification.
 
