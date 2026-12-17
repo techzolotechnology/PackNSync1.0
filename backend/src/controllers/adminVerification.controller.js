@@ -1,3 +1,4 @@
+import { verificationCutoff } from '../utils/verificationRetention.js';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { notifyUser } from '../utils/notify.js';
@@ -41,6 +42,7 @@ export const approveVerification = async (req, res) => {
     });
     if (!verification) throw new AppError('Verification not found.', 404);
     if (verification.status !== 'PENDING') throw new AppError('Only pending documents can be approved.', 409);
+    if (verification.createdAt <= verificationCutoff()) throw new AppError('This submission has expired.', 409);
     let rcVehicle = null;
     if (verification.documentType === 'RC') {
         if (!verification.documentNumber?.trim()) throw new AppError('A registration number is required to approve an RC.', 409);
@@ -138,7 +140,7 @@ export const rejectVerification = async (req, res) => {
 export const getVerificationDocument = async (req, res) => {
     const record = await prisma.verification.findUnique({ where: { id: req.params.id } });
     const privateRef = String(record?.digiLockerId || '');
-    if (!record || record.status !== 'PENDING' || !privateRef.startsWith('cloudinary://') || !isCloudinaryConfigured()) {
+    if (!record || record.status !== 'PENDING' || record.createdAt <= verificationCutoff() || !privateRef.startsWith('cloudinary://') || !isCloudinaryConfigured()) {
         throw new AppError('Private document is unavailable. Ask the user to submit it again.', 404);
     }
     const publicId = privateRef.slice('cloudinary://'.length);
@@ -147,12 +149,18 @@ export const getVerificationDocument = async (req, res) => {
         resource_type: 'image',
         type: 'authenticated',
     });
-    const response = await fetch(url);
-    if (!response.ok) throw new AppError('Private document could not be retrieved.', 502);
-    const image = Buffer.from(await response.arrayBuffer());
+    let image;
+    try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+        if (!response.ok) throw new Error();
+        image = Buffer.from(await response.arrayBuffer());
+    } catch {
+        // Storage errors can contain signed URLs.
+        throw new AppError('Private document could not be retrieved.', 502);
+    }
     await logAdminAction(req, {
         action: 'KYC_DOCUMENT_VIEW', targetType: 'VERIFICATION', targetId: record.id,
-        summary: `Viewed ${record.documentType} document for user ${record.userId}.`,
+        summary: 'Accessed a private verification document.',
     });
     res.set('Cache-Control', 'private, no-store').type('image/jpeg').send(image);
 };

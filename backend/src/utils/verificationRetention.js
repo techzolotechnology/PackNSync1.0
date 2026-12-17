@@ -5,9 +5,13 @@ import { deletePrivateVerificationDocument } from './privateVerificationDocument
 export const VERIFICATION_PENDING_RETENTION_DAYS = 30;
 export const VERIFICATION_EXPIRY_REASON = 'This submission expired because it was not reviewed within 30 days. Please upload it again.';
 
+export function verificationCutoff(now = new Date()) {
+    return new Date(now.getTime() - VERIFICATION_PENDING_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+}
+
 /** Remove pending identity evidence after 30 days and retry storage deletion failures. */
 export async function expirePendingVerificationDocuments(now = new Date(), batchSize = 50) {
-    const cutoff = new Date(now.getTime() - VERIFICATION_PENDING_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+    const cutoff = verificationCutoff(now);
     const expired = await prisma.verification.findMany({
         where: { status: 'PENDING', createdAt: { lte: cutoff } },
         orderBy: { createdAt: 'asc' }, take: batchSize,
