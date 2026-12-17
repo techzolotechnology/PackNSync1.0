@@ -4,7 +4,7 @@ export const colors = {
   blue: '#007bff',
   blueDark: '#0052ad',
   blueSoft: '#d8efff',
-  bluePale: '#eff9ff',
+  bluePale: '#edf6ff',
   blueBorder: '#b7dcf7',
   white: '#ffffff',
   text: '#0b2744',
@@ -37,11 +37,19 @@ export const shadows = {
     shadowOffset: { width: 0, height: 6 },
     elevation: 4,
   },
+  icon: {
+    shadowColor: colors.blueDark,
+    shadowOpacity: 0.18,
+    shadowRadius: 7,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
 };
 
-export function createLayout(width, height) {
+export function createLayout(width, height, fontScale = 1) {
   const compact = width < 360;
-  const tablet = width >= 700;
+  const largeText = fontScale >= 1.2;
+  const tablet = width >= 700 && !largeText;
   const landscape = width > height;
   const wide = width >= 560 || (landscape && width >= 640);
 
@@ -49,13 +57,15 @@ export function createLayout(width, height) {
     width,
     height,
     compact,
+    largeText,
+    fontScale,
     tablet,
     landscape,
     wide,
     gutter: compact ? 12 : tablet ? 28 : 16,
     sectionGap: tablet ? 24 : 16,
     contentMaxWidth: 1120,
-    formColumns: tablet || (landscape && width >= 680) ? 2 : 1,
+    formColumns: tablet || (!largeText && landscape && width >= 680) ? 2 : 1,
     cardColumns: tablet ? 2 : 1,
     heroTitleSize: compact ? 32 : tablet ? 54 : 40,
     headingSize: compact ? 25 : tablet ? 36 : 30,

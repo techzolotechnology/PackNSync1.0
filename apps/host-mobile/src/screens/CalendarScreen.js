@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useHost } from '../data';
 import { dateKey, schedule, shortDate, vehicleName } from '../model';
-import { Badge, Body, Button, c, Card, Chips, Empty, IconButton, Label, Notice, Row, Section, Title } from '../ui';
+import { Badge, Body, Button, c, Card, Chips, Empty, IconButton, Label, Notice, PageIntro, Row, Section, Title } from '../ui';
 
-export default function CalendarScreen({ navigate }) {
+export default function CalendarScreen({ navigate, layout }) {
   const { resources } = useHost();
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [selected, setSelected] = useState(dateKey());
@@ -15,9 +15,9 @@ export default function CalendarScreen({ navigate }) {
   const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const move = (amount) => setMonth(new Date(month.getFullYear(), month.getMonth() + amount, 1));
   return <View>
-    <Section title="Your schedule" /><Body style={{ marginBottom: 20 }}>Paid reservations, with pickups and returns at a glance.</Body>
+    <PageIntro icon="3d-bookings" title="Your schedule" description="Paid reservations, pickups and returns at a glance." layout={layout} />
     <Card>
-      <Row style={{ justifyContent: 'space-between', marginBottom: 15 }}><IconButton name="chevron-back" label="Previous month" onPress={() => move(-1)} /><Title style={{ fontSize: 19 }}>{month.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</Title><IconButton name="chevron-forward" label="Next month" onPress={() => move(1)} /></Row>
+      <Row style={{ justifyContent: 'space-between', marginBottom: 15 }}><IconButton name="chevron-back" label="Previous month" onPress={() => move(-1)} /><Title style={{ flex: 1, textAlign: 'center', fontSize: 19 }}>{month.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</Title><IconButton name="chevron-forward" label="Next month" onPress={() => move(1)} /></Row>
       <View style={{ flexDirection: 'row' }}>{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, index) => <Text key={index} style={{ width: `${100 / 7}%`, textAlign: 'center', color: c.muted, fontSize: 12, marginBottom: 12 }}>{day}</Text>)}</View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{Array.from({ length: Math.ceil((offset + count) / 7) * 7 }, (_, index) => {
         const day = index - offset + 1;
@@ -25,7 +25,7 @@ export default function CalendarScreen({ navigate }) {
         const key = dateKey(new Date(month.getFullYear(), month.getMonth(), day));
         const marked = events.some((e) => dateKey(e.date) === key);
         const active = selected === key;
-        return <Pressable key={index} accessibilityRole="button" accessibilityLabel={`${key}${marked ? ', scheduled activity' : ''}`} accessibilityState={{ selected: active }} onPress={() => setSelected(key)} style={{ width: `${100 / 7}%`, height: 49, alignItems: 'center', justifyContent: 'center' }}><View style={{ backgroundColor: active ? c.blue : key === dateKey() ? c.pale : 'transparent', borderRadius: 12, width: 38, height: 40, alignItems: 'center', justifyContent: 'center', gap: 4 }}><Text style={{ color: active ? c.white : c.text, fontWeight: active ? '800' : '500' }}>{day}</Text>{marked && <View style={{ width: 4, height: 4, borderRadius: 3, backgroundColor: active ? c.yellow : c.blue }} />}</View></Pressable>;
+        return <Pressable key={index} accessibilityRole="button" accessibilityLabel={`${key}${marked ? ', scheduled activity' : ''}`} accessibilityState={{ selected: active }} aria-pressed={active} onPress={() => setSelected(key)} style={{ width: `${100 / 7}%`, minHeight: 49, alignItems: 'center', justifyContent: 'center' }}><View style={{ backgroundColor: active ? c.blue : key === dateKey() ? c.pale : 'transparent', borderRadius: 12, width: '92%', maxWidth: 48, minHeight: 40, paddingVertical: 4, alignItems: 'center', justifyContent: 'center', gap: 4 }}><Text style={{ color: active ? c.white : c.text, fontWeight: active ? '800' : '500', textAlign: 'center' }}>{day}</Text>{marked && <View style={{ width: 4, height: 4, borderRadius: 3, backgroundColor: active ? c.yellow : c.blue }} />}</View></Pressable>;
       })}</View>
       <Button secondary onPress={() => { setSelected(dateKey()); setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); }} style={{ marginTop: 13 }}>Go to today</Button>
     </Card>

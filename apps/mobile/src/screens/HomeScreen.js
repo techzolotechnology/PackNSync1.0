@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Modal, Platform, SafeAreaView, Image, ImageBackground, Linking, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Modal, Platform, SafeAreaView, StatusBar, Image, ImageBackground, Linking, StyleSheet, Text, View } from 'react-native';
 
 import { WebView } from 'react-native-webview';
 import { WEBSITE_URL } from '../backendConfig';
@@ -9,22 +9,25 @@ import { AppButton, Icon, IconCircle, ResponsiveGrid, Surface } from '../compone
 import { openHostApp } from '../utils/hostApp';
 
 const quickActions = [
+  { tab: 'Rentals', icon: '3d-car', tone: 'blue', title: 'Find a ride', caption: 'Cars, bikes & scooters' },
+  { tab: 'Trips', icon: '3d-trips', tone: 'green', title: 'Group trips', caption: 'Join or start one' },
+  { tab: 'Wallet', icon: '3d-wallet', tone: 'gold', title: 'Wallet', caption: 'Pay & add money' },
+  { onPress: openHostApp, icon: 'key', tone: 'blue', title: 'Host a vehicle', caption: 'Open Host app' },
+];
+
+const planningActions = [
   { tab: 'Planner', icon: 'map-outline', tone: 'blue', title: 'Plan a trip', caption: 'Build a day-by-day itinerary' },
   {
     title: 'Trip Pakki Hai?', caption: 'Vote on dates & budget', icon: 'calendar-outline', tone: 'blue',
     tab: 'Poll',
   },
-  { tab: 'Rentals', icon: 'car-sport', tone: 'blue', title: 'Find a ride', caption: 'Cars & bikes near you' },
-  { tab: 'Trips', icon: 'people', tone: 'green', title: 'Group trips', caption: 'Join or start one' },
   { tab: 'Split', icon: 'git-compare-outline', tone: 'green', title: 'Split expenses', caption: 'No sign-in needed' },
-  { tab: 'Wallet', icon: 'wallet', tone: 'gold', title: 'Wallet', caption: 'Pay & add money' },
-  { onPress: openHostApp, icon: 'key', tone: 'blue', title: 'Host a vehicle', caption: 'Open Host app' },
 ];
 
 const featureCards = [
-  ['people-circle', 'Travel Together', 'Join group trips and keep every shared expense clear from the first plan to the final split.'],
-  ['car-sport', 'Cars & Bikes', 'Find community-hosted wheels with simple dates, transparent pricing, and one familiar flow.'],
-  ['shield-checkmark', 'Verified people', 'Hosts and renters verify their ID before booking, so you know who you are travelling with.'],
+  ['3d-trips', 'Travel Together', 'Join group trips and keep every shared expense clear from the first plan to the final split.'],
+  ['3d-car', 'Cars & Bikes', 'Find community-hosted wheels with simple dates, transparent pricing, and one familiar flow.'],
+  ['3d-identity', 'Verified people', 'Hosts and renters verify their ID before booking, so you know who you are travelling with.'],
 ];
 
 const highlights = [
@@ -41,7 +44,6 @@ function greeting() {
 }
 
 export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
-  const { fontScale } = useWindowDimensions();
   const [webTool, setWebTool] = useState(null);
   const tripPollUrl = WEBSITE_URL + '/tools/trip-pakki-hai/?utm_source=android';
   const itineraryUrl = WEBSITE_URL + '/explore?mode=planner&utm_source=android';
@@ -50,8 +52,8 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
   const [wallet, setWallet] = useState(null);
   const [premiumBannerPrice, setPremiumBannerPrice] = useState(null);
   let shortcutColumns = 2;
-  if (layout.tablet) shortcutColumns = layout.width >= 1000 ? 5 : 3;
-  if (fontScale > 1.25) shortcutColumns = 1;
+  if (layout.tablet) shortcutColumns = layout.width >= 1000 ? 6 : 3;
+  if (layout.compact || layout.largeText) shortcutColumns = 1;
 
   const loadWallet = useCallback(async () => {
     if (!user) return setWallet(null);
@@ -97,7 +99,12 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
       {webTool && (
         <Modal visible onRequestClose={() => setWebTool(null)}>
           <SafeAreaView style={{flex:1, backgroundColor:colors.white}}>
-            <AppButton onPress={() => setWebTool(null)}>Back to Home</AppButton>
+            <AppButton
+              onPress={() => setWebTool(null)}
+              style={Platform.OS === 'android' ? { marginTop: StatusBar.currentHeight || 0 } : undefined}
+            >
+              Back to Home
+            </AppButton>
             <WebView source={{uri:activeWebUrl}} startInLoadingState setSupportMultipleWindows={false}
               onShouldStartLoadWithRequest={({url}) => {
                 if (url.startsWith(WEBSITE_URL + '/')) return true;
@@ -109,25 +116,15 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
           </SafeAreaView>
         </Modal>
       )}
-      <ResponsiveGrid columns={shortcutColumns} gap={12}>
+      <ResponsiveGrid columns={layout.tablet ? 4 : 2} gap={12}>
         {quickActions.map((action) => (
-          <Surface key={action.title} onPress={action.onPress ?? (() => {
-            if (action.tab === 'Poll' || action.tab === 'Planner') {
-              const tool = action.tab === 'Planner' ? 'planner' : 'poll';
-              const url = tool === 'planner' ? itineraryUrl : tripPollUrl;
-              if (Platform.OS === 'web') openLink(url);
-              else setWebTool(tool);
-              return;
-            }
-            setTab(action.tab);
-          })} style={styles.tile}>
+          <Surface key={action.title} onPress={action.onPress ?? (() => setTab(action.tab))} style={styles.tile}>
             <IconCircle name={action.icon} tone={action.tone} size={46} />
             <Text style={styles.tileTitle}>{action.title}</Text>
             <Text style={styles.tileCaption}>{action.caption}</Text>
           </Surface>
         ))}
       </ResponsiveGrid>
-
       {user && wallet && (
         <Surface onPress={() => setTab('Wallet')} style={styles.walletStrip}>
           <View style={styles.walletIcon}><Icon name="wallet" size={22} color={colors.white} /></View>
@@ -152,7 +149,7 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
       {premiumBannerPrice !== null && (
         <Surface style={[styles.premiumBanner, layout.compact && styles.premiumBannerCompact]}>
           <View style={styles.premiumCopy}>
-            <Text style={styles.premiumEyebrow}>PREMIUM PLACEMENT</Text>
+            <View style={styles.premiumLabel}><Icon name="3d-premium" size={28} /><Text style={styles.premiumEyebrow}>PREMIUM PLACEMENT</Text></View>
             <Text style={styles.premiumTitle}>Feature your travel or rental offer</Text>
             <Text style={styles.premiumSubtitle}>₹5 for the first 30 days, then {rupees(premiumBannerPrice)}/month per banner. Auto-renews until cancelled.</Text>
           </View>
@@ -179,6 +176,24 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
           ))}
         </ResponsiveGrid>
       </View>
+      <ResponsiveGrid columns={shortcutColumns} gap={12}>
+        {planningActions.map((action) => (
+          <Surface key={action.title} onPress={action.onPress ?? (() => {
+            if (action.tab === 'Poll' || action.tab === 'Planner') {
+              const tool = action.tab === 'Planner' ? 'planner' : 'poll';
+              const url = tool === 'planner' ? itineraryUrl : tripPollUrl;
+              if (Platform.OS === 'web') openLink(url);
+              else setWebTool(tool);
+              return;
+            }
+            setTab(action.tab);
+          })} style={styles.tile}>
+            <IconCircle name={action.icon} tone={action.tone} size={46} />
+            <Text style={styles.tileTitle}>{action.title}</Text>
+            <Text style={styles.tileCaption}>{action.caption}</Text>
+          </Surface>
+        ))}
+      </ResponsiveGrid>
     </View>
   );
 }
@@ -210,6 +225,7 @@ const styles = StyleSheet.create({
   premiumBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, backgroundColor: colors.navy, borderColor: colors.navy },
   premiumBannerCompact: { flexDirection: 'column', alignItems: 'stretch' },
   premiumCopy: { flex: 1, minWidth: 0, gap: 5 },
+  premiumLabel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7 },
   premiumEyebrow: { color: '#ffd477', fontSize: 11, fontWeight: '900', letterSpacing: 1.1 },
   premiumTitle: { color: colors.white, fontSize: 17, fontWeight: '900' },
   premiumSubtitle: { color: '#d5e7f8', fontSize: 13, lineHeight: 18 },

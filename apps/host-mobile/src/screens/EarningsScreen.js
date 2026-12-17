@@ -3,9 +3,9 @@ import { View } from 'react-native';
 import { api } from '../api';
 import { useHost } from '../data';
 import { money, shortDate, vehicleName } from '../model';
-import { Badge, Body, Button, c, Card, Chips, Empty, Field, Label, Notice, Row, Section, Sheet, Title } from '../ui';
+import { Badge, Body, Button, c, Card, Chips, DetailSummary, Empty, Field, IconBadge, Label, Notice, PageIntro, Row, Section, Sheet, Title } from '../ui';
 
-export default function EarningsScreen({ user }) {
+export default function EarningsScreen({ user, layout }) {
   const { resources, refresh } = useHost();
   const summary = resources.earnings?.data;
   const wallet = resources.wallet?.data;
@@ -14,11 +14,16 @@ export default function EarningsScreen({ user }) {
   const [message, setMessage] = useState('');
   const earnings = (summary?.earnings || []).filter((e) => filter === 'all' || e.status === filter);
   return <View>
-    <Section title="Earnings" /><Body style={{ marginBottom: 20 }}>Your account’s rental earnings, with pending and available amounts shown separately.</Body>
+    <PageIntro icon="3d-wallet" title="Earnings" description="See pending, released and available rental income." layout={layout} />
     {message ? <Notice>{message}</Notice> : null}
-    <Card style={{ backgroundColor: c.navy, borderColor: c.navy, padding: 23 }}><Row style={{ justifyContent: 'space-between' }}><Label style={{ color: '#bdd0df' }}>Cash in your wallet</Label><Badge tone="green">INR wallet</Badge></Row><Title style={{ color: c.white, fontSize: 39, marginVertical: 20 }}>{money(wallet?.balance, wallet?.currency)}</Title><Body style={{ color: '#bdd0df', marginBottom: 18 }}>Released earnings and other cash in your PickAndSync wallet. Promo credits are excluded.</Body><Button icon="arrow-up-outline" disabled={!wallet || Number(wallet.balance) < 100 || !!resources.wallet?.error} onPress={() => setWithdraw(true)}>Withdraw funds</Button></Card>
+    <Card style={{ backgroundColor: c.navy, borderColor: c.navy, padding: layout.compact ? 18 : 23 }}>
+      <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}><Row style={{ flexGrow: 1, flexBasis: 155 }}><IconBadge name="3d-wallet" size={44} /><Label style={{ color: '#d2e5fa', flexShrink: 1 }}>Available cash</Label></Row><Badge tone="green">{wallet?.currency || 'INR'} wallet</Badge></Row>
+      <Title style={{ color: c.white, fontSize: layout.stackCards ? 30 : 39, marginVertical: 14 }}>{money(wallet?.balance, wallet?.currency)}</Title>
+      <Body style={{ color: '#d2e5fa', marginBottom: 18 }}>Cash available for withdrawal. Promo credits are excluded.</Body>
+      <Button secondary icon="arrow-up-outline" disabled={!wallet || Number(wallet.balance) < 100 || !!resources.wallet?.error} onPress={() => setWithdraw(true)}>Withdraw funds</Button>
+    </Card>
     {wallet?.mockMode && <Notice>Payments are in test mode. Withdrawals do not send real money.</Notice>}
-    <Row style={{ alignItems: 'stretch' }}><Card style={{ flex: 1 }}><Body>Pending release</Body><Title style={{ fontSize: 23, marginTop: 8 }}>{money(summary?.upcoming)}</Title></Card><Card style={{ flex: 1 }}><Body>On hold</Body><Title style={{ fontSize: 23, marginTop: 8 }}>{money(summary?.onHold)}</Title></Card></Row>
+    <Row style={[{ alignItems: 'stretch' }, layout?.stackCards && { flexDirection: 'column' }]}><Card style={{ flex: layout?.stackCards ? 0 : 1, width: layout?.stackCards ? '100%' : undefined }}><Body>Pending release</Body><Title style={{ fontSize: 23, marginTop: 8 }}>{money(summary?.upcoming)}</Title></Card><Card style={{ flex: layout?.stackCards ? 0 : 1, width: layout?.stackCards ? '100%' : undefined }}><Body>On hold</Body><Title style={{ fontSize: 23, marginTop: 8 }}>{money(summary?.onHold)}</Title></Card></Row>
     <Card><Row style={{ justifyContent: 'space-between' }}><Body>Released to wallet</Body><Title style={{ fontSize: 22 }}>{money(summary?.released)}</Title></Row><Body style={{ marginTop: 8 }}>Released totals are historical earnings, not your current wallet balance. Cash may already have been spent or withdrawn.</Body></Card>
     <Section title="Rental earnings" />
     <Chips selected={filter} onChange={setFilter} options={[{ key: 'all', label: 'Latest earnings' }, { key: 'PENDING', label: 'Pending' }, { key: 'RELEASED', label: 'Released' }, { key: 'ON_HOLD', label: 'On hold' }]} />
@@ -57,8 +62,8 @@ function WithdrawSheet({ user, wallet, onClose, onDone }) {
     {error ? <Notice error>{error}</Notice> : null}
     {!wallet.payoutsReady && <Notice>Payouts are not connected yet. A request will hold the amount for manual processing by the PickAndSync team.</Notice>}
     {wallet.mockMode && <Notice>Test mode: this will not transfer real money.</Notice>}
-    {confirmed ? <><Title>{money(amount)}</Title><Body>To {name}, {mode === 'upi' ? upi : `bank account ending ${account.slice(-4)}`}.</Body><Notice>The amount will leave your wallet when the request is submitted. Processing depends on your payout status.</Notice><Button busy={busy} onPress={submit}>Confirm {wallet.mockMode ? 'test ' : ''}withdrawal</Button><Button secondary disabled={busy} onPress={() => setConfirmed(false)}>Edit details</Button></> : <>
-      <Body>Available cash: {money(wallet.balance)} · Minimum ₹100</Body>
+    {confirmed ? <><DetailSummary icon="3d-wallet" title={money(amount)} detail={`To ${name}, ${mode === 'upi' ? upi : `bank account ending ${account.slice(-4)}`}.`} /><Notice>The amount will leave your wallet when the request is submitted. Processing depends on your payout status.</Notice><Button busy={busy} onPress={submit}>Confirm {wallet.mockMode ? 'test ' : ''}withdrawal</Button><Button secondary disabled={busy} onPress={() => setConfirmed(false)}>Edit details</Button></> : <>
+      <DetailSummary icon="3d-wallet" title={money(wallet.balance, wallet.currency)} detail="Available cash · Minimum withdrawal ₹100" />
       <Field label="Withdrawal amount (INR)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
       <Chips selected={mode} onChange={setMode} options={[{ key: 'upi', label: 'UPI' }, { key: 'bank', label: 'Bank account' }]} />
       <Field label="Account holder name" value={name} onChangeText={setName} />
