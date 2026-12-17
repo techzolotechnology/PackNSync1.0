@@ -52,4 +52,3 @@ await Promise.all([
             '#Intent;scheme=https;package=com.packandsync.app;S.browser_fallback_url=' +
             encodeURIComponent(site + query) + ';end')),
 ]);
-
