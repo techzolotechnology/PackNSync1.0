@@ -10,8 +10,8 @@ export async function choosePhoto(camera, rc) {
   const result = await (camera ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync)({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: rc ? 1 : 0.85 });
   if (result.canceled) return null;
   const asset = result.assets[0];
-  const max = (rc ? 8 : 5) * 1024 * 1024;
-  if (asset.fileSize > max) throw new Error(`Choose an image smaller than ${rc ? 8 : 5} MB.`);
+  const maxMb = rc === 'verification' ? 6 : rc ? 8 : 5;
+  if (asset.fileSize > maxMb * 1024 * 1024) throw new Error(`Choose an image smaller than ${maxMb} MB.`);
   const type = asset.mimeType || (/\.png$/i.test(asset.uri) ? 'image/png' : 'image/jpeg');
   if (!['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(type)) throw new Error('Choose a JPG, PNG or WEBP photo.');
   return { ...asset, mimeType: type };

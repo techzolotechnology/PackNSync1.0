@@ -36,7 +36,7 @@ export default function VerificationScreen({ user, setTab }) {
         : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
       if (result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
-      if (asset.fileSize > 8 * 1024 * 1024) throw new Error('Choose an image smaller than 8 MB.');
+      if (asset.fileSize > 6 * 1024 * 1024) throw new Error('Choose an image smaller than 6 MB.');
       const form = new FormData();
       form.append('documentType', type);
       form.append('consent', 'true');

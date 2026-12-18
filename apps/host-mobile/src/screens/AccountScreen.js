@@ -20,7 +20,7 @@ export default function AccountScreen({ user, updateUser, onSignOut, layout }) {
     setError(''); setMessage('');
     if (!consent) return setError('Read the document notice and agree before uploading.');
     try {
-      const photo = await choosePhoto(camera, true);
+      const photo = await choosePhoto(camera, 'verification');
       if (!photo) return;
       setUploading(type);
       await upload('/verifications/submit', 'document', photo, { documentType: type, consent: 'true' });
