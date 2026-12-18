@@ -65,6 +65,11 @@ export const approveVerification = async (req, res) => {
             data: { status: 'VERIFIED', verifiedAt: new Date(), rejectionReason: null },
         });
         if (rcVehicle) await db.vehicle.update({ where: { id: rcVehicle.id, ownerId: verification.userId, licensePlate: verification.documentNumber }, data: { isVerified: true, rcUrl: null } });
+        await db.adminAuditLog.create({ data: {
+            adminId: req.user?.id || null, action: 'KYC_APPROVE', targetType: 'VERIFICATION', targetId: verification.id,
+            summary: `Approved ${verification.documentType}`,
+            metadata: { userId: verification.userId },
+        } });
         return record;
     });
     try {
@@ -79,11 +84,6 @@ export const approveVerification = async (req, res) => {
         title: 'Verification approved',
         body: `Your ${verification.documentType} verification was approved. You can use verified features now.`,
         data: { verificationId: verification.id, documentType: verification.documentType },
-    });
-
-    await logAdminAction(req, {
-        action: 'KYC_APPROVE', targetType: 'VERIFICATION', targetId: verification.id,
-        summary: `Approved ${verification.documentType} for ${verification.user?.name || verification.userId}`,
     });
 
     res.json({ success: true, data: { id: updated.id, documentType: updated.documentType, status: updated.status, verifiedAt: updated.verifiedAt }, message: 'Verification approved.' });
@@ -114,6 +114,11 @@ export const rejectVerification = async (req, res) => {
                 await db.rentalListing.updateMany({ where: { vehicleId: { in: vehicleIds } }, data: { isActive: false } });
             }
         }
+        await db.adminAuditLog.create({ data: {
+            adminId: req.user?.id || null, action: 'KYC_REJECT', targetType: 'VERIFICATION', targetId: record.id,
+            summary: `Rejected ${record.documentType}`,
+            metadata: { userId: record.userId },
+        } });
         return record;
     });
     try {
@@ -130,12 +135,6 @@ export const rejectVerification = async (req, res) => {
             ? `Your ${verification.documentType} was rejected: ${reason}`
             : `Your ${verification.documentType} verification was rejected. Please resubmit.`,
         data: { verificationId: verification.id, documentType: verification.documentType, reason: reason || null },
-    });
-
-    await logAdminAction(req, {
-        action: 'KYC_REJECT', targetType: 'VERIFICATION', targetId: updated.id,
-        summary: `Rejected ${updated.documentType}${reason ? `: ${reason}` : ''}`,
-        metadata: { userId: updated.userId, reason: reason || null },
     });
 
     res.json({ success: true, data: { id: updated.id, documentType: updated.documentType, status: updated.status, rejectionReason: updated.rejectionReason }, message: 'Verification rejected.' });

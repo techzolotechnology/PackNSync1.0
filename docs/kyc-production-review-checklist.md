@@ -9,7 +9,7 @@ This is an implementation handoff for qualified privacy/legal and storage/securi
 - Each road vehicle needs an RC image and at least three vehicle photos before approval/listing. RC approval is linked to the host's vehicle and registration number.
 - The user must accept a versioned review notice before identity/RC submission. Submission returns a pending state; PickAndSync's manual review is not represented as UIDAI or government verification.
 - Uploads accept JPEG/PNG/WEBP, are parsed and re-encoded as JPEG, and are stored in Cloudinary authenticated/private image storage. Admin document access requires the shared admin route's authentication, ADMIN role and MFA middleware. Document reads generate a 60-second private URL, return `private, no-store`, and write an audit event.
-- Approval/rejection records the decision before deleting the private image. Decided images are inaccessible through the reviewer endpoint; failed deletion retains a private reference for sweep retry. Pending images expire after 30 days. These behaviors have mocked/unit coverage, not production-storage evidence.
+- Approval/rejection records the decision and reviewer audit in one database transaction before deleting the private image. Decided images are inaccessible through the reviewer endpoint; failed deletion retains a private reference for sweep retry. Pending images expire after 30 days. These behaviors have mocked/unit coverage, not production-storage evidence.
 - Cashfree remains used for payment products. The identity-document path in this branch uses manual review, not Cashfree verification.
 
 ## Required qualified privacy/legal decisions

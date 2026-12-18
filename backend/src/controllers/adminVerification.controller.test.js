@@ -5,6 +5,7 @@ import { approveVerification, rejectVerification, verifyVehicle, rejectVehicle }
 
 vi.mock('../utils/prisma.js', () => ({ prisma: {
     $transaction: vi.fn(), verification: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    adminAuditLog: { create: vi.fn() },
     vehicle: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), findFirst: vi.fn(), update: vi.fn() }, rentalListing: { updateMany: vi.fn() },
 } }));
 vi.mock('../utils/cloudinary.js', () => ({ cloudinary: { uploader: { destroy: vi.fn() }, utils: { private_download_url: vi.fn() } }, isCloudinaryConfigured: vi.fn() }));
@@ -69,10 +70,20 @@ describe('admin identity document review', () => {
     it('approves the current RC only for the matching owner and plate', async () => {
         await approveVerification({ params: { id: 'doc-1' } }, { json: vi.fn() });
         expect(cloudinary.uploader.destroy).toHaveBeenCalledOnce();
+        expect(prisma.adminAuditLog.create).toHaveBeenCalledWith({ data: {
+            adminId: null, action: 'KYC_APPROVE', targetType: 'VERIFICATION', targetId: 'doc-1',
+            summary: 'Approved RC', metadata: { userId: 'user-1' },
+        } });
         expect(prisma.vehicle.update).toHaveBeenCalledWith({
             where: { id: vehicle.id, ownerId: vehicle.ownerId, licensePlate: vehicle.licensePlate },
             data: { isVerified: true, rcUrl: null },
         });
+    });
+
+    it('does not delete review evidence if the decision audit cannot be saved', async () => {
+        prisma.adminAuditLog.create.mockRejectedValueOnce(new Error('audit unavailable'));
+        await expect(approveVerification({ params: { id: 'doc-1' } }, { json: vi.fn() })).rejects.toThrow('audit unavailable');
+        expect(cloudinary.uploader.destroy).not.toHaveBeenCalled();
     });
 
     it('requires a registration number on an RC before approval', async () => {
