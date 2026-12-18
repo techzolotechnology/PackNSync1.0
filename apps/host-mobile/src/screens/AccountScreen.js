@@ -46,10 +46,11 @@ export default function AccountScreen({ user, updateUser, onSignOut, layout }) {
         <Section title="Identity verification" />
         <Card>
           <Badge tone={verification?.isFullyVerified ? 'green' : 'amber'}>{verification?.isFullyVerified ? 'Identity verified' : 'Action needed'}</Badge>
-          {[['Aadhaar front','AADHAAR_FRONT'],['Aadhaar back','AADHAAR_BACK'],['PAN front','PAN_FRONT'],['PAN back','PAN_BACK'],['Driving licence front','DL_FRONT'],['Driving licence back','DL_BACK']].map(([label, type]) => {
+          {[['Aadhaar front','AADHAAR_FRONT'],['Aadhaar back','AADHAAR_BACK'],['PAN front','PAN_FRONT'],['PAN back','PAN_BACK']].map(([label, type]) => {
             const status = resources.verification?.error ? 'Unavailable' : (verificationLabels[verification?.latestByType?.[type]?.status] || 'Not submitted');
             return <View key={type} style={styles.document}><Row style={styles.documentHeading}><Label>{label}</Label><Body style={styles.status}>{status}</Body></Row>{!['VERIFIED', 'PENDING'].includes(verification?.latestByType?.[type]?.status) && <Row style={styles.documentActions}><Button secondary disabled={!!uploading} onPress={() => submitDocument(type, false)}>Choose photo</Button><Button secondary disabled={!!uploading} onPress={() => submitDocument(type, true)}>Take photo</Button></Row>}</View>;
           })}
+          {verification?.isDriverVerified === false && <Body style={styles.verifyCopy}>Driving licence verification is requested when you choose to rent or drive a vehicle.</Body>}
           {!verification?.isFullyVerified && <><Body style={styles.verifyCopy}>PickAndSync staff review these photos manually; this is not government verification. Mask your Aadhaar number and QR code. Only submit your own documents. Images are scheduled for deletion after review or after 30 days pending.</Body><WebsiteButton path="/privacy-policy">Read Privacy Policy</WebsiteButton><Button secondary icon={consent ? 'checkbox-outline' : 'square-outline'} onPress={() => setConsent(!consent)}>{consent ? 'I agree to document review' : 'I have read the notice and agree'}</Button></>}
           {message ? <Notice>{message}</Notice> : null}{error ? <Notice error>{error}</Notice> : null}
           <Button secondary icon="refresh-outline" onPress={refresh} style={styles.refresh}>Refresh status</Button>

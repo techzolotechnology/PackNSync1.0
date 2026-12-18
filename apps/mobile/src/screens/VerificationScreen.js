@@ -61,7 +61,7 @@ export default function VerificationScreen({ user, setTab, layout }) {
       {consent ? 'I agree to document review' : 'I have read the notice and agree'}
     </AppButton>
     {!!error && <Notice tone="error">{error}</Notice>}{!!message && <Notice tone="success">{message}</Notice>}
-    {DOCUMENTS.map(([type, title]) => {
+    {DOCUMENTS.filter(([type]) => !type.startsWith('DL_')).map(([type, title]) => {
       const status = state?.latestByType?.[type]?.status;
       return <Surface key={type} style={styles.document}>
         <Text style={styles.title}>{title}</Text><Text style={styles.status}>{status === 'VERIFIED' ? 'Verified' : status === 'PENDING' ? 'In review' : status === 'REJECTED' || status === 'EXPIRED' ? 'Resubmission needed' : 'Not submitted'}</Text>
@@ -71,6 +71,7 @@ export default function VerificationScreen({ user, setTab, layout }) {
         </View>}
       </Surface>;
     })}
+    <Notice>Driving licence verification is requested when you choose to rent or drive a vehicle.</Notice>
     <AppButton variant="ghost" onPress={load}>Refresh status</AppButton>
   </View>;
 }
