@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { api } from '../api';
+import { WEBSITE_URL } from '../backendConfig';
 import { colors } from '../theme';
 import { AppButton, Notice, PageIntro, Surface } from '../components/ui';
 
@@ -54,7 +55,8 @@ export default function VerificationScreen({ user, setTab }) {
   if (!user) return <View><PageIntro title="Identity verification" /><Notice>Sign in before submitting documents.</Notice><AppButton onPress={() => setTab('Account')}>Sign in</AppButton></View>;
   return <View style={styles.page}>
     <PageIntro title="Identity verification" eyebrow="TRUST & SAFETY" icon="3d-identity" />
-    <Notice>PickAndSync staff review these photos manually. Mask your Aadhaar number and QR code before uploading. Only send your own documents. Images are removed after a decision or after 30 days if still pending.</Notice>
+    <Notice>PickAndSync staff review these photos manually. This is not government verification. Mask your Aadhaar number and QR code before uploading. Only send your own documents. Images are scheduled for deletion after a decision or after 30 days if still pending.</Notice>
+    <AppButton variant="ghost" onPress={() => Linking.openURL(`${WEBSITE_URL}/privacy-policy`)}>Read Privacy Policy</AppButton>
     <AppButton variant="ghost" icon={consent ? 'checkbox-outline' : 'square-outline'} onPress={() => setConsent(!consent)}>
       {consent ? 'I agree to document review' : 'I have read the notice and agree'}
     </AppButton>
