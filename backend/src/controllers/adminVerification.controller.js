@@ -59,16 +59,19 @@ export const approveVerification = async (req, res) => {
             throw new AppError('This vehicle needs at least three clear photos before its RC can be approved.', 409);
         }
     }
-    if (!(await deletePrivateVerificationDocument(verification))) throw new AppError('The private document could not be securely deleted, so no approval was recorded. Retry after storage is available.', 503);
-
     const updated = await prisma.$transaction(async (db) => {
         const record = await db.verification.update({
             where: { id: verification.id, status: 'PENDING' },
-            data: { status: 'VERIFIED', verifiedAt: new Date(), rejectionReason: null, documentUrl: null, digiLockerId: null },
+            data: { status: 'VERIFIED', verifiedAt: new Date(), rejectionReason: null },
         });
         if (rcVehicle) await db.vehicle.update({ where: { id: rcVehicle.id, ownerId: verification.userId, licensePlate: verification.documentNumber }, data: { isVerified: true, rcUrl: null } });
         return record;
     });
+    try {
+        if (await deletePrivateVerificationDocument(verification)) {
+            await prisma.verification.updateMany({ where: { id: verification.id, status: 'VERIFIED' }, data: { documentUrl: null, digiLockerId: null } });
+        } else console.warn('[KYC] Approved document deletion queued for retry.');
+    } catch { console.warn('[KYC] Approved document cleanup queued for retry.'); }
 
     await notifyUser({
         userId: verification.userId,
@@ -92,15 +95,12 @@ export const rejectVerification = async (req, res) => {
     const verification = await prisma.verification.findUnique({ where: { id: req.params.id } });
     if (!verification) throw new AppError('Verification not found.', 404);
     if (verification.status !== 'PENDING') throw new AppError('Only pending documents can be rejected.', 409);
-    if (!(await deletePrivateVerificationDocument(verification))) throw new AppError('The private document could not be securely deleted, so no rejection was recorded. Retry after storage is available.', 503);
-
     const updated = await prisma.$transaction(async (db) => {
         const record = await db.verification.update({
             where: { id: verification.id, status: 'PENDING' },
             data: {
                 status: 'REJECTED', verifiedAt: null,
                 rejectionReason: reason ? String(reason).slice(0, 300) : null,
-                documentUrl: null, digiLockerId: null,
             },
         });
         if (verification.documentType === 'RC' && verification.documentNumber) {
@@ -116,6 +116,11 @@ export const rejectVerification = async (req, res) => {
         }
         return record;
     });
+    try {
+        if (await deletePrivateVerificationDocument(verification)) {
+            await prisma.verification.updateMany({ where: { id: verification.id, status: 'REJECTED' }, data: { documentUrl: null, digiLockerId: null } });
+        } else console.warn('[KYC] Rejected document deletion queued for retry.');
+    } catch { console.warn('[KYC] Rejected document cleanup queued for retry.'); }
 
     await notifyUser({
         userId: verification.userId,

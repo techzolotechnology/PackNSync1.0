@@ -4,7 +4,7 @@ import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
 import { approveVerification, rejectVerification, verifyVehicle, rejectVehicle } from './adminVerification.controller.js';
 
 vi.mock('../utils/prisma.js', () => ({ prisma: {
-    $transaction: vi.fn(), verification: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+    $transaction: vi.fn(), verification: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     vehicle: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), findFirst: vi.fn(), update: vi.fn() }, rentalListing: { updateMany: vi.fn() },
 } }));
 vi.mock('../utils/cloudinary.js', () => ({ cloudinary: { uploader: { destroy: vi.fn() }, utils: { private_download_url: vi.fn() } }, isCloudinaryConfigured: vi.fn() }));
@@ -34,11 +34,11 @@ describe('admin identity document review', () => {
         expect(prisma.verification.update).not.toHaveBeenCalled();
     });
 
-    it('does not record a review decision when secure deletion is unavailable', async () => {
+    it('records a decision and keeps the private reference for retry when deletion is unavailable', async () => {
         cloudinary.uploader.destroy.mockResolvedValue({ result: 'error' });
-        await expect(approveVerification({ params: { id: 'doc-1' } }, {})).rejects.toMatchObject({ statusCode: 503 });
-        expect(prisma.verification.update).not.toHaveBeenCalled();
-        expect(prisma.vehicle.update).not.toHaveBeenCalled();
+        await approveVerification({ params: { id: 'doc-1' } }, { json: vi.fn() });
+        expect(prisma.verification.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'VERIFIED' }) }));
+        expect(prisma.verification.updateMany).not.toHaveBeenCalled();
     });
 
     const req = { params: { id: 'vehicle-1' }, body: {} };
@@ -89,9 +89,8 @@ describe('admin identity document review', () => {
         prisma.verification.update.mockResolvedValueOnce({ id: 'doc-1', status: 'REJECTED', documentType: 'RC' });
         await rejectVerification({ params: { id: 'doc-1' }, body: {} }, { json: vi.fn() });
         expect(cloudinary.uploader.destroy).toHaveBeenCalledOnce();
-        expect(prisma.verification.update).toHaveBeenCalledWith(expect.objectContaining({
-            data: expect.objectContaining({ status: 'REJECTED', documentUrl: null, digiLockerId: null }),
-        }));
+        expect(prisma.verification.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'REJECTED' }) }));
+        expect(prisma.verification.updateMany).toHaveBeenCalledWith({ where: { id: 'doc-1', status: 'REJECTED' }, data: { documentUrl: null, digiLockerId: null } });
         expect(prisma.rentalListing.updateMany).toHaveBeenCalledWith({
             where: { vehicleId: { in: [vehicle.id] } }, data: { isActive: false },
         });

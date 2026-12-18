@@ -13,6 +13,7 @@
 - [ ] Complete qualified privacy/legal review of Aadhaar collection, masking, retention, and reviewer access before production KYC rollout, using the [production review checklist](./kyc-production-review-checklist.md).
 - [ ] Verify document storage and deletion behavior against the production storage account, not only mocked tests.
 - [x] Add in-app document capture/upload and review status for signed-in customer and host apps, using their own sessions. Customer and host web exports pass; host lint and tests pass. Phone submission with synthetic documents remains unverified while ADB shows no connected device.
+- [x] Make admin document decisions durable before deleting private images. Reviewed images cannot be fetched through the reviewer endpoint, and failed deletions retain references for scheduled retry. Backend suite passes 293/293; production storage and deletion still need direct verification.
 
 ## Phase 1 — Production and release reliability
 

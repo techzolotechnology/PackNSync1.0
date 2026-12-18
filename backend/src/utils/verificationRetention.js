@@ -49,15 +49,15 @@ export async function expirePendingVerificationDocuments(now = new Date(), batch
     }
 
     const cleanup = await prisma.verification.findMany({
-        where: { status: 'EXPIRED', OR: [{ digiLockerId: { not: null } }, { documentUrl: { not: null } }] },
+        where: { status: { in: ['EXPIRED', 'VERIFIED', 'REJECTED'] }, OR: [{ digiLockerId: { not: null } }, { documentUrl: { not: null } }] },
         orderBy: { createdAt: 'asc' },
-        select: { id: true, documentUrl: true, digiLockerId: true },
+        select: { id: true, status: true, documentUrl: true, digiLockerId: true },
     });
     let deleted = 0;
     for (const record of cleanup) {
         if (!(await deletePrivateVerificationDocument(record))) continue;
         const result = await prisma.verification.updateMany({
-            where: { id: record.id, status: 'EXPIRED' },
+            where: { id: record.id, status: record.status },
             data: { documentUrl: null, digiLockerId: null },
         });
         if (result.count) deleted += 1;

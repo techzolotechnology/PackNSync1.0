@@ -32,7 +32,7 @@ describe('pending KYC document retention', () => {
         const now = new Date('2026-12-16T12:00:00Z');
         prisma.verification.findMany
             .mockResolvedValueOnce([{ id: 'doc-1', userId: 'u1', documentType: 'AADHAAR_FRONT', digiLockerId: 'cloudinary://private/a', documentUrl: '/api/admin/verification-documents/doc-1' }])
-            .mockResolvedValueOnce([{ id: 'doc-1', digiLockerId: 'cloudinary://private/a', documentUrl: '/api/admin/verification-documents/doc-1' }]);
+            .mockResolvedValueOnce([{ id: 'doc-1', status: 'EXPIRED', digiLockerId: 'cloudinary://private/a', documentUrl: '/api/admin/verification-documents/doc-1' }]);
 
         const result = await expirePendingVerificationDocuments(now);
 
@@ -53,7 +53,7 @@ describe('pending KYC document retention', () => {
     it('leaves storage references intact so a failed deletion is retried', async () => {
         prisma.verification.findMany
             .mockResolvedValueOnce([])
-            .mockResolvedValueOnce([{ id: 'doc-2', digiLockerId: 'cloudinary://private/b', documentUrl: '/api/admin/verification-documents/doc-2' }]);
+            .mockResolvedValueOnce([{ id: 'doc-2', status: 'EXPIRED', digiLockerId: 'cloudinary://private/b', documentUrl: '/api/admin/verification-documents/doc-2' }]);
         cloudinary.uploader.destroy.mockResolvedValue({ result: 'error' });
 
         const result = await expirePendingVerificationDocuments(new Date());
@@ -71,6 +71,18 @@ describe('pending KYC document retention', () => {
         expect(cloudinary.uploader.destroy).not.toHaveBeenCalled();
         expect(notifyUser).not.toHaveBeenCalled();
         expect(result).toEqual({ markedExpired: 0, deleted: 0, pendingDeletion: 0 });
+    });
+
+    it('retries cleanup of decided documents without changing their review status', async () => {
+        prisma.verification.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
+            { id: 'approved', status: 'VERIFIED', digiLockerId: 'cloudinary://private/a' },
+            { id: 'rejected', status: 'REJECTED', digiLockerId: 'cloudinary://private/b' },
+        ]);
+        const result = await expirePendingVerificationDocuments(new Date());
+        expect(prisma.verification.findMany.mock.calls[1][0].where.status.in).toEqual(['EXPIRED', 'VERIFIED', 'REJECTED']);
+        expect(prisma.verification.updateMany).toHaveBeenCalledWith({ where: { id: 'approved', status: 'VERIFIED' }, data: { documentUrl: null, digiLockerId: null } });
+        expect(prisma.verification.updateMany).toHaveBeenCalledWith({ where: { id: 'rejected', status: 'REJECTED' }, data: { documentUrl: null, digiLockerId: null } });
+        expect(result.deleted).toBe(2);
     });
 
     it('deactivates host listings when an RC review expires', async () => {
@@ -94,7 +106,7 @@ describe('pending KYC document retention', () => {
         prisma.verification.findMany
             .mockResolvedValueOnce([])
             .mockResolvedValueOnce(Array.from({ length: 55 }, (_, i) => ({
-                id: `doc-${i}`, digiLockerId: `cloudinary://private/${i}`, documentUrl: `/api/admin/verification-documents/${i}`,
+                id: `doc-${i}`, status: 'EXPIRED', digiLockerId: `cloudinary://private/${i}`, documentUrl: `/api/admin/verification-documents/${i}`,
             })));
 
         const result = await expirePendingVerificationDocuments(new Date(), 50);
