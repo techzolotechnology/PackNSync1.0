@@ -6,7 +6,11 @@ export function hasAdequateMasks(masks) {
 }
 
 export function isSafeAadhaarUpload(file) {
-    return typeof File !== 'undefined' && file instanceof File && file.type === 'image/jpeg' && file.pickAndSyncRedacted === true;
+    return typeof File !== 'undefined'
+        && file instanceof File
+        && file.type === 'image/jpeg'
+        && file.pickAndSyncRedacted === true
+        && hasAdequateMasks(file.pickAndSyncRedactionMasks);
 }
 
 function loadImage(file) {
@@ -69,6 +73,7 @@ export async function createRedactedFile(file, masks, type) {
 
         const safeFile = new File([blob], `redacted-${type.toLowerCase().replaceAll('_', '-')}.jpg`, { type: 'image/jpeg' });
         Object.defineProperty(safeFile, 'pickAndSyncRedacted', { value: true });
+        Object.defineProperty(safeFile, 'pickAndSyncRedactionMasks', { value: Object.freeze(masks.map((mask) => Object.freeze({ ...mask }))) });
         return safeFile;
     } finally { URL.revokeObjectURL(url); }
 }

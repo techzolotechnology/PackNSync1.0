@@ -58,8 +58,15 @@ try {
     const owner = await create('USER');
     const reviewer = await create('ADMIN');
     const photo = await sharp({ create: { width: 80, height: 60, channels: 3, background: 'blue' } }).png().toBuffer();
-    const upload = type => request(app).post('/verify/submit').auth(owner.token, { type: 'bearer' })
-        .field('documentType', type).field('consent', 'true').attach('document', photo, 'fixture.png');
+    const upload = type => {
+        const req = request(app).post('/verify/submit').auth(owner.token, { type: 'bearer' })
+            .field('documentType', type).field('consent', 'true');
+        if (type.startsWith('AADHAAR_')) req.field('redactionMasks', JSON.stringify([
+            { x: 0.1, y: 0.2, width: 0.4, height: 0.04 },
+            { x: 0.6, y: 0.4, width: 0.2, height: 0.2 },
+        ]));
+        return req.attach('document', photo, 'fixture.png');
+    };
     const decide = (id, decision) => request(app).put('/admin/verifications/' + id + '/' + decision)
         .auth(reviewer.token, { type: 'bearer' }).send({}).expect(200);
     const status = async () => (await request(app).get('/verify/status').auth(owner.token, { type: 'bearer' }).expect(200)).body.data;

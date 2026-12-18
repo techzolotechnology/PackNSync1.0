@@ -288,10 +288,11 @@ export const waitlistApi = {
 export const verificationsApi = {
     getStatus: () => api.get('/verifications/status'),
     getPolicyStatus: () => api.get('/verifications/policies/status'),
-    submit: (documentType, file, consent) => {
+    submit: (documentType, file, consent, redactionMasks = null) => {
         const form = new FormData();
         form.append('documentType', documentType);
         form.append('consent', String(Boolean(consent)));
+        if (documentType.startsWith('AADHAAR_') && redactionMasks) form.append('redactionMasks', JSON.stringify(redactionMasks));
         form.append('document', file);
         return api.post('/verifications/submit', form, { timeout: 45000 });
     },

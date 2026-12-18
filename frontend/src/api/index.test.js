@@ -74,4 +74,18 @@ describe('Frontend API Mappings', () => {
         expect(form.get('consent')).toBe('true');
         expect(form.get('rcImage')).toBeInstanceOf(Blob);
     });
+
+    it('sends redaction geometry with Aadhaar images for server-side masking', async () => {
+        const { default: api, verificationsApi } = await import('./index.js');
+        api.post = vi.fn().mockResolvedValue({ data: { success: true } });
+        const masks = [
+            { x: 0.1, y: 0.2, width: 0.4, height: 0.04 },
+            { x: 0.6, y: 0.4, width: 0.2, height: 0.2 },
+        ];
+
+        await verificationsApi.submit('AADHAAR_FRONT', new Blob(['redacted']), true, masks);
+
+        const [, form] = api.post.mock.calls[0];
+        expect(JSON.parse(form.get('redactionMasks'))).toEqual(masks);
+    });
 });

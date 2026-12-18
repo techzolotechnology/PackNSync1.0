@@ -16,7 +16,13 @@ vi.mock('../utils/cloudinary.js', () => ({
     isCloudinaryConfigured: vi.fn(),
 }));
 vi.mock('../utils/notify.js', () => ({ notifyUser: vi.fn() }));
-vi.mock('../middleware/verificationUpload.middleware.js', () => ({ sanitizeVerificationUpload: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../middleware/verificationUpload.middleware.js', () => ({
+    sanitizeVerificationUpload: vi.fn().mockResolvedValue(undefined),
+    validateAadhaarRedactionMasks: vi.fn((value) => {
+        if (!value) throw Object.assign(new Error('Add Aadhaar redaction masks.'), { statusCode: 400 });
+        return JSON.parse(value);
+    }),
+}));
 
 describe('private identity document submission', () => {
     beforeEach(() => {
@@ -47,6 +53,25 @@ describe('private identity document submission', () => {
         const req = { body: { documentType: 'PAN_FRONT', consent: 'false' }, user: { id: 'user-1' }, file: { path: 'temp.jpg' } };
         await expect(submitVerification(req, { status: vi.fn(), json: vi.fn() })).rejects.toMatchObject({ statusCode: 400 });
         expect(cloudinary.uploader.upload).not.toHaveBeenCalled();
+    });
+
+    it('requires number and QR redaction geometry before accepting an Aadhaar image', async () => {
+        const req = { body: { documentType: 'AADHAAR_FRONT', consent: 'true' }, user: { id: 'user-1' }, file: { path: 'temp.jpg' } };
+        await expect(submitVerification(req, {})).rejects.toMatchObject({ statusCode: 400 });
+        expect(cloudinary.uploader.upload).not.toHaveBeenCalled();
+    });
+
+    it('passes Aadhaar masks to the server image sanitizer before private storage', async () => {
+        const redactionMasks = [
+            { x: 0.1, y: 0.2, width: 0.4, height: 0.04 },
+            { x: 0.6, y: 0.4, width: 0.2, height: 0.2 },
+        ];
+        const req = { body: { documentType: 'AADHAAR_FRONT', consent: 'true', redactionMasks: JSON.stringify(redactionMasks) }, user: { id: 'user-1' }, file: { path: 'temp.jpg' } };
+        const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+        await submitVerification(req, res);
+        const { sanitizeVerificationUpload } = await import('../middleware/verificationUpload.middleware.js');
+        expect(sanitizeVerificationUpload).toHaveBeenCalledWith('temp.jpg', redactionMasks);
+        expect(cloudinary.uploader.upload).toHaveBeenCalledOnce();
     });
 
     it('does not return the private storage reference or admin image URL to the user', async () => {

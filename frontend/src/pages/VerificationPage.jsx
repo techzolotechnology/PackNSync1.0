@@ -56,7 +56,7 @@ export default function VerificationPage() {
         if (!consent) return toast.error('Review and accept the document privacy notice first.');
         setBusyType(type);
         try {
-            const response = await verificationsApi.submit(type, file, consent);
+            const response = await verificationsApi.submit(type, file, consent, file.pickAndSyncRedactionMasks);
             toast.success(response.data.message || 'Document submitted for review.');
             setFiles((old) => ({ ...old, [type]: null }));
             await fetchStatus();

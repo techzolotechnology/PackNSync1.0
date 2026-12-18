@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
-import { sanitizeVerificationUpload } from '../middleware/verificationUpload.middleware.js';
+import { sanitizeVerificationUpload, validateAadhaarRedactionMasks } from '../middleware/verificationUpload.middleware.js';
 import { assertRoadVehicle } from '../utils/vehicleCategories.js';
 import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
 import { POLICY_VERSIONS, getUserVerificationState } from '../utils/verificationHelpers.js';
@@ -41,8 +41,8 @@ async function deletePrivateImage(reference) {
     await cloudinary.uploader.destroy(publicId, { resource_type: 'image', type: 'authenticated' }).catch(() => {});
 }
 
-async function saveSubmission({ userId, documentType, filePath, documentNumber = null }) {
-    await sanitizeVerificationUpload(filePath);
+async function saveSubmission({ userId, documentType, filePath, documentNumber = null, redactionMasks = null }) {
+    await sanitizeVerificationUpload(filePath, redactionMasks);
     const privateRef = await storePrivateImage(filePath);
     try {
         return await prisma.$transaction(async (db) => {
@@ -73,8 +73,11 @@ export const submitVerification = async (req, res) => {
         if (!IDENTITY_TYPES.has(documentType)) throw new AppError('Choose a supported identity document side.', 400);
         if (req.body?.consent !== 'true') throw new AppError('Consent is required before submitting identity documents.', 400);
         if (!req.file) throw new AppError('Choose or capture a clear document photo.', 400);
+        const redactionMasks = documentType.startsWith('AADHAAR_')
+            ? validateAadhaarRedactionMasks(req.body?.redactionMasks)
+            : null;
         await recordVerificationConsent(req.user.id);
-        const verification = await saveSubmission({ userId: req.user.id, documentType, filePath: req.file.path });
+        const verification = await saveSubmission({ userId: req.user.id, documentType, filePath: req.file.path, redactionMasks });
         await notifyUser({
             userId: req.user.id, type: 'SYSTEM', title: 'Document submitted for review',
             body: `Your ${documentType.replace('_', ' ').toLowerCase()} photo is waiting for PickAndSync review.`,

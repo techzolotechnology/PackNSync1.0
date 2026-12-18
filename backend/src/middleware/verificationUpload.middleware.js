@@ -22,13 +22,45 @@ export const verificationUpload = multer({
     },
 });
 
-export async function sanitizeVerificationUpload(filePath) {
+export function validateAadhaarRedactionMasks(value) {
+    let masks = value;
+    if (typeof masks === 'string') {
+        try { masks = JSON.parse(masks); }
+        catch { throw Object.assign(new Error('Add masks over the Aadhaar number and QR code.'), { statusCode: 400 }); }
+    }
+    if (!Array.isArray(masks) || masks.length < 2 || masks.length > 8) {
+        throw Object.assign(new Error('Add masks over the Aadhaar number and QR code.'), { statusCode: 400 });
+    }
+    const normalized = masks.map((mask) => {
+        const { x, y, width, height } = mask || {};
+        if (![x, y, width, height].every(Number.isFinite)
+            || x < 0 || y < 0 || width < 0.025 || height < 0.015
+            || x + width > 1 || y + height > 1) {
+            throw Object.assign(new Error('The Aadhaar redaction masks are invalid. Adjust them and try again.'), { statusCode: 400 });
+        }
+        return { x, y, width, height };
+    });
+    return normalized;
+}
+
+export async function sanitizeVerificationUpload(filePath, redactionMasks = null) {
     const temporaryPath = `${filePath}.sanitized`;
     try {
-        await sharp(filePath, { failOn: 'error', limitInputPixels: 40000000 })
-            .rotate()
-            .jpeg({ quality: 88 })
-            .toFile(temporaryPath);
+        const source = sharp(filePath, { failOn: 'error', limitInputPixels: 40000000 }).rotate();
+        if (redactionMasks) {
+            const { data: normalized, info } = await source.toBuffer({ resolveWithObject: true });
+            const shapes = redactionMasks.map(({ x, y, width, height }) => {
+                const left = Math.round(x * info.width);
+                const top = Math.round(y * info.height);
+                const right = Math.min(info.width, Math.round((x + width) * info.width));
+                const bottom = Math.min(info.height, Math.round((y + height) * info.height));
+                return `<rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" fill="#000"/>`;
+            }).join('');
+            const overlay = Buffer.from(`<svg width="${info.width}" height="${info.height}" xmlns="http://www.w3.org/2000/svg">${shapes}</svg>`);
+            await sharp(normalized).composite([{ input: overlay }]).jpeg({ quality: 88 }).toFile(temporaryPath);
+        } else {
+            await source.jpeg({ quality: 88 }).toFile(temporaryPath);
+        }
         fs.renameSync(temporaryPath, filePath);
     } catch {
         if (fs.existsSync(temporaryPath)) fs.unlinkSync(temporaryPath);
