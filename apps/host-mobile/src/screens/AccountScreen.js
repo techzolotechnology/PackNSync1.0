@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { api } from '../api';
+import { choosePhoto, upload } from '../photos';
 import { useHost } from '../data';
 import { Badge, Body, Button, c, Card, DetailSummary, Field, Label, Notice, PageIntro, Row, Section, Sheet, WebsiteButton } from '../ui';
 
@@ -13,6 +14,21 @@ export default function AccountScreen({ user, updateUser, onSignOut, layout }) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [signOut, setSignOut] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [uploading, setUploading] = useState('');
+  const submitDocument = async (type, camera) => {
+    setError(''); setMessage('');
+    if (!consent) return setError('Read the document notice and agree before uploading.');
+    try {
+      const photo = await choosePhoto(camera, true);
+      if (!photo) return;
+      setUploading(type);
+      await upload('/verifications/submit', 'document', photo, { documentType: type, consent: 'true' });
+      setMessage('Document submitted for review.');
+      await refresh();
+    } catch (err) { setError(err.message); }
+    finally { setUploading(''); }
+  };
   const save = async () => {
     setBusy(true); setError(''); setMessage('');
     try {
@@ -32,9 +48,10 @@ export default function AccountScreen({ user, updateUser, onSignOut, layout }) {
           <Badge tone={verification?.isFullyVerified ? 'green' : 'amber'}>{verification?.isFullyVerified ? 'Identity verified' : 'Action needed'}</Badge>
           {[['Aadhaar front','AADHAAR_FRONT'],['Aadhaar back','AADHAAR_BACK'],['PAN front','PAN_FRONT'],['PAN back','PAN_BACK'],['Driving licence front','DL_FRONT'],['Driving licence back','DL_BACK']].map(([label, type]) => {
             const status = resources.verification?.error ? 'Unavailable' : (verificationLabels[verification?.latestByType?.[type]?.status] || 'Not submitted');
-            return <Row key={type} style={styles.document}><Label>{label}</Label><Body style={styles.status}>{status}</Body></Row>;
+            return <View key={type} style={styles.document}><Row style={styles.documentHeading}><Label>{label}</Label><Body style={styles.status}>{status}</Body></Row>{!['VERIFIED', 'PENDING'].includes(verification?.latestByType?.[type]?.status) && <Row style={styles.documentActions}><Button secondary disabled={!!uploading} onPress={() => submitDocument(type, false)}>Choose photo</Button><Button secondary disabled={!!uploading} onPress={() => submitDocument(type, true)}>Take photo</Button></Row>}</View>;
           })}
-          {!verification?.isFullyVerified && <><Body style={styles.verifyCopy}>Submit your documents on the website using this email, then return here to refresh your status.</Body><WebsiteButton path="/verify">Open document verification</WebsiteButton></>}
+          {!verification?.isFullyVerified && <><Body style={styles.verifyCopy}>PickAndSync staff review these photos manually. Mask your Aadhaar number and QR code. Only submit your own documents. Images are deleted after review or after 30 days pending.</Body><Button secondary icon={consent ? 'checkbox-outline' : 'square-outline'} onPress={() => setConsent(!consent)}>{consent ? 'I agree to document review' : 'I have read the notice and agree'}</Button></>}
+          {message ? <Notice>{message}</Notice> : null}{error ? <Notice error>{error}</Notice> : null}
           <Button secondary icon="refresh-outline" onPress={refresh} style={styles.refresh}>Refresh status</Button>
         </Card>
       </View>
@@ -54,7 +71,9 @@ const verificationLabels = { VERIFIED: 'Verified', PENDING: 'In review', REJECTE
 const styles = StyleSheet.create({
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
   column: { flex: 1, minWidth: 0 },
-  document: { flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.line },
+  document: { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.line },
+  documentHeading: { flexWrap: 'wrap', justifyContent: 'space-between' },
+  documentActions: { flexWrap: 'wrap', marginTop: 8, gap: 8 },
   status: { flexShrink: 1 },
   verifyCopy: { marginVertical: 14 },
   refresh: { marginTop: 12 },

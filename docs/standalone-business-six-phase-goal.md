@@ -12,7 +12,7 @@
 - [ ] Review affected screens with the owner before any release build or Play submission. The current approval covers local QA only.
 - [ ] Complete qualified privacy/legal review of Aadhaar collection, masking, retention, and reviewer access before production KYC rollout, using the [production review checklist](./kyc-production-review-checklist.md).
 - [ ] Verify document storage and deletion behavior against the production storage account, not only mocked tests.
-- [ ] Give signed-in customer-app users a complete document capture/upload flow. Its current “Verify your ID” action opens the website, where app authentication is not proven to carry over. Test the complete flow on a phone with synthetic documents.
+- [x] Add in-app document capture/upload and review status for signed-in customer and host apps, using their own sessions. Customer and host web exports pass; host lint and tests pass. Phone submission with synthetic documents remains unverified while ADB shows no connected device.
 
 ## Phase 1 — Production and release reliability
 

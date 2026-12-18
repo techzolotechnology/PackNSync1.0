@@ -9,7 +9,7 @@ import BottomNav from './src/components/BottomNav';
 import { api } from './src/api';
 import { loadRefreshToken, saveRefreshToken } from './src/session';
 import { addNotificationResponseListener, registerForPush } from './src/push';
-import { AccountScreen, BookingsScreen, GuestSplitterScreen, HomeScreen, MapScreen, RentalsScreen, TripsScreen, WalletScreen } from './src/screens';
+import { AccountScreen, BookingsScreen, GuestSplitterScreen, HomeScreen, MapScreen, RentalsScreen, TripsScreen, VerificationScreen, WalletScreen } from './src/screens';
 import { colors, createLayout } from './src/theme';
 import { readAppLink } from './src/deepLinks.mjs';
 
@@ -22,6 +22,7 @@ const screens = {
   Wallet: WalletScreen,
   Account: AccountScreen,
   Split: GuestSplitterScreen,
+  Verification: VerificationScreen,
 };
 const signedInScreens = ['Bookings', 'Wallet', 'Account'];
 

@@ -144,7 +144,7 @@ export default function AccountScreen({ user, setUser, setTab, layout, registerR
           <ListRow icon="3d-bookings" title="My bookings" subtitle="Requests, payments and hosting" onPress={() => setTab('Bookings')} />
           <ListRow icon="3d-wallet" tone="gold" title="Wallet" subtitle="Balance, promo credit and offers" onPress={() => setTab('Wallet')} />
           <ListRow icon="key" tone="green" title="Host a vehicle" subtitle="Open PickAndSync Host on Google Play" onPress={openHostApp} />
-          <ListRow icon="3d-identity" title="Verify your ID" subtitle="Needed to book, host or join trips" onPress={() => Linking.openURL(`${WEBSITE_URL}/verify`)} />
+          <ListRow icon="3d-identity" title="Verify your ID" subtitle="Needed to book, host or join trips" onPress={() => setTab('Verification')} />
           <ListRow icon="document-text" tone="gray" title="Terms & privacy" onPress={() => Linking.openURL(`${WEBSITE_URL}/terms`)} last />
         </Surface>
 
