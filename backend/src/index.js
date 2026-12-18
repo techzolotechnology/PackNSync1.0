@@ -38,6 +38,7 @@ import { waitlistRouter } from './routes/waitlist.routes.js';
 import { websiteGrowthRouter } from './routes/websiteGrowth.routes.js';
 import { blogRouter } from './routes/blog.routes.js';
 import { prisma } from './utils/prisma.js';
+import { healthRouter } from './routes/health.routes.js';
 import { prepareWebsiteGrowth } from './utils/prepareWebsiteGrowth.js';
 import { prepareExploreAiChat } from './utils/prepareExploreAiChat.js';
 import { prepareTravelBlog } from './utils/prepareTravelBlog.js';
@@ -177,6 +178,7 @@ app.get('/health', (_req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+app.use('/health', healthRouter);
 
 app.get('/api/config', (req, res) => {
   const publicOrigin = getPublicApiOrigin({
