@@ -65,12 +65,13 @@ export default function VerificationScreen({ user, setTab, layout }) {
       const status = state?.latestByType?.[type]?.status;
       return <Surface key={type} style={styles.document}>
         <Text style={styles.title}>{title}</Text><Text style={styles.status}>{status === 'VERIFIED' ? 'Verified' : status === 'PENDING' ? 'In review' : status === 'REJECTED' || status === 'EXPIRED' ? 'Resubmission needed' : 'Not submitted'}</Text>
-        {status !== 'VERIFIED' && status !== 'PENDING' && <View style={styles.actions}>
+        {status !== 'VERIFIED' && status !== 'PENDING' && !type.startsWith('AADHAAR_') && <View style={styles.actions}>
           <AppButton compact variant="ghost" disabled={!!busy} onPress={() => submit(type, false)}>Choose photo</AppButton>
           <AppButton compact variant="ghost" disabled={!!busy} onPress={() => submit(type, true)}>Take photo</AppButton>
         </View>}
       </Surface>;
     })}
+    <Notice>Aadhaar photo upload is temporarily disabled in this app until a safe on-device masking tool is available. Use the website to mask the number and QR code before upload.</Notice>
     <Notice>Driving licence verification is requested when you choose to rent or drive a vehicle.</Notice>
     <AppButton variant="ghost" onPress={load}>Refresh status</AppButton>
   </View>;

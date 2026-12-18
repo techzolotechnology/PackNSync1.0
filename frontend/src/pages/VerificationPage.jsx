@@ -89,9 +89,13 @@ export default function VerificationPage() {
                     <form className="verify-rc-form verify-document-upload" onSubmit={(event) => { event.preventDefault(); submit(type); }}>
                         <label className="verify-file">
                             {files[type]?.name || 'Choose photo or use camera'}
-                            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(event) => setFiles((old) => ({ ...old, [type]: event.target.files?.[0] || null }))} />
+                            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(event) => {
+                                const file = event.target.files?.[0] || null;
+                                setFiles((old) => ({ ...old, [type]: file }));
+                            }} />
                         </label>
-                        <button type="submit" className="btn btn-ghost verify-rc-btn" disabled={Boolean(busyType)}>{busyType === type ? 'Submitting…' : 'Submit'}</button>
+                        {type.startsWith('AADHAAR_') && <p className="verify-mask-blocked">Aadhaar upload is temporarily unavailable here until the masked-image tool is ready. Use the website to mask the number and QR code first.</p>}
+                        <button type="submit" className="btn btn-ghost verify-rc-btn" disabled={Boolean(busyType) || type.startsWith('AADHAAR_')}>{busyType === type ? 'Submitting…' : 'Submit'}</button>
                     </form>
                 )}
             </li>
