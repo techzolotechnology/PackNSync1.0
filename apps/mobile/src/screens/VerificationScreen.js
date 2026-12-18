@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import AadhaarMaskEditor from '../../../../shared/AadhaarMaskEditor';
 import { api } from '../api';
 import { WEBSITE_URL } from '../backendConfig';
 import { colors } from '../theme';
@@ -18,6 +19,8 @@ export default function VerificationScreen({ user, setTab, layout }) {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [consent, setConsent] = useState(false);
+  const [aadhaarAssets, setAadhaarAssets] = useState({});
+  const [aadhaarMasks, setAadhaarMasks] = useState({});
   const load = useCallback(async () => {
     try { setState((await api.get('/verifications/status')).data); }
     catch (err) { setError(err.message); }
@@ -52,6 +55,47 @@ export default function VerificationScreen({ user, setTab, layout }) {
     finally { setBusy(''); }
   };
 
+  const selectAadhaar = async (type, camera) => {
+    setError(''); setMessage('');
+    if (!consent) return setError('Read the notice and agree before uploading.');
+    try {
+      if (camera) {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) throw new Error('Camera permission is needed. You can choose a photo instead.');
+      }
+      const result = camera
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.85 })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      if (asset.fileSize > 6 * 1024 * 1024) throw new Error('Choose an image smaller than 6 MB.');
+      setAadhaarAssets((old) => ({ ...old, [type]: asset }));
+      setAadhaarMasks((old) => ({ ...old, [type]: [] }));
+    } catch (err) { setError(err.message); }
+  };
+
+  const submitAadhaar = async (type) => {
+    const asset = aadhaarAssets[type];
+    const masks = aadhaarMasks[type] || [];
+    if (!asset || masks.length < 2) return setError('Add separate black masks over the Aadhaar number and QR code.');
+    setError(''); setMessage(''); setBusy(type);
+    try {
+      const form = new FormData();
+      form.append('documentType', type);
+      form.append('consent', 'true');
+      form.append('redactionMasks', JSON.stringify(masks));
+      const name = asset.fileName || 'aadhaar.jpg';
+      if (Platform.OS === 'web') form.append('document', await (await fetch(asset.uri)).blob(), name);
+      else form.append('document', { uri: asset.uri, name, type: asset.mimeType || 'image/jpeg' });
+      await api.upload('/verifications/submit', form);
+      setMessage(`${type.replace('_', ' ')} submitted for review.`);
+      setAadhaarAssets((old) => ({ ...old, [type]: null }));
+      setAadhaarMasks((old) => ({ ...old, [type]: [] }));
+      await load();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(''); }
+  };
+
   if (!user) return <View><PageIntro title="Identity verification" layout={layout} /><Notice>Sign in before submitting documents.</Notice><AppButton onPress={() => setTab('Account')}>Sign in</AppButton></View>;
   return <View style={styles.page}>
     <PageIntro title="Identity verification" eyebrow="TRUST & SAFETY" icon="3d-identity" layout={layout} />
@@ -61,19 +105,22 @@ export default function VerificationScreen({ user, setTab, layout }) {
       {consent ? 'I agree to document review' : 'I have read the notice and agree'}
     </AppButton>
     {!!error && <Notice tone="error">{error}</Notice>}{!!message && <Notice tone="success">{message}</Notice>}
-    {DOCUMENTS.filter(([type]) => !type.startsWith('DL_')).map(([type, title]) => {
+    {DOCUMENTS.map(([type, title]) => {
       const status = state?.latestByType?.[type]?.status;
       return <Surface key={type} style={styles.document}>
         <Text style={styles.title}>{title}</Text><Text style={styles.status}>{status === 'VERIFIED' ? 'Verified' : status === 'PENDING' ? 'In review' : status === 'REJECTED' || status === 'EXPIRED' ? 'Resubmission needed' : 'Not submitted'}</Text>
-        {status !== 'VERIFIED' && status !== 'PENDING' && !type.startsWith('AADHAAR_') && <View style={styles.actions}>
-          <AppButton compact variant="ghost" disabled={!!busy} onPress={() => submit(type, false)}>Choose photo</AppButton>
-          <AppButton compact variant="ghost" disabled={!!busy} onPress={() => submit(type, true)}>Take photo</AppButton>
+        {status !== 'VERIFIED' && status !== 'PENDING' && <View style={styles.actions}>
+          <AppButton compact variant="ghost" disabled={!!busy} onPress={() => type.startsWith('AADHAAR_') ? selectAadhaar(type, false) : submit(type, false)}>Choose photo</AppButton>
+          <AppButton compact variant="ghost" disabled={!!busy} onPress={() => type.startsWith('AADHAAR_') ? selectAadhaar(type, true) : submit(type, true)}>Take photo</AppButton>
         </View>}
+        {type.startsWith('AADHAAR_') && aadhaarAssets[type] && <>
+          <AadhaarMaskEditor asset={aadhaarAssets[type]} masks={aadhaarMasks[type] || []} onChange={(next) => setAadhaarMasks((old) => ({ ...old, [type]: next }))} />
+          <AppButton disabled={!!busy || (aadhaarMasks[type] || []).length < 2} onPress={() => submitAadhaar(type)}>{busy === type ? 'Submitting…' : 'Submit masked copy'}</AppButton>
+        </>}
       </Surface>;
     })}
-    <Notice>Aadhaar photo upload is temporarily disabled in this app until safe on-device masking is verified. Use the website only after masking the number and QR code.</Notice>
-    <AppButton variant="ghost" onPress={() => Linking.openURL(`${WEBSITE_URL}/verify`)}>Continue securely on website</AppButton>
-    <Notice>Driving licence verification is requested when you choose to rent or drive a vehicle.</Notice>
+    <Notice>Aadhaar photos are sent over an encrypted connection; our server applies the black masks before private storage. Check that the full number and QR code are covered before submitting.</Notice>
+    <Notice>Driving licence front and back must be approved before you rent or drive a vehicle.</Notice>
     <AppButton variant="ghost" onPress={load}>Refresh status</AppButton>
   </View>;
 }

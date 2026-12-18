@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import AadhaarMaskEditor from '../../../../shared/AadhaarMaskEditor';
 import { api } from '../api';
 import { choosePhoto, upload } from '../photos';
 import { useHost } from '../data';
@@ -16,6 +17,8 @@ export default function AccountScreen({ user, updateUser, onSignOut, layout }) {
   const [signOut, setSignOut] = useState(false);
   const [consent, setConsent] = useState(false);
   const [uploading, setUploading] = useState('');
+  const [aadhaarAssets, setAadhaarAssets] = useState({});
+  const [aadhaarMasks, setAadhaarMasks] = useState({});
   const submitDocument = async (type, camera) => {
     setError(''); setMessage('');
     if (!consent) return setError('Read the document notice and agree before uploading.');
@@ -25,6 +28,30 @@ export default function AccountScreen({ user, updateUser, onSignOut, layout }) {
       setUploading(type);
       await upload('/verifications/submit', 'document', photo, { documentType: type, consent: 'true' });
       setMessage('Document submitted for review.');
+      await refresh();
+    } catch (err) { setError(err.message); }
+    finally { setUploading(''); }
+  };
+  const selectAadhaar = async (type, camera) => {
+    setError(''); setMessage('');
+    if (!consent) return setError('Read the document notice and agree before uploading.');
+    try {
+      const photo = await choosePhoto(camera, 'verification');
+      if (!photo) return;
+      setAadhaarAssets((old) => ({ ...old, [type]: photo }));
+      setAadhaarMasks((old) => ({ ...old, [type]: [] }));
+    } catch (err) { setError(err.message); }
+  };
+  const submitAadhaar = async (type) => {
+    const photo = aadhaarAssets[type];
+    const masks = aadhaarMasks[type] || [];
+    if (!photo || masks.length < 2) return setError('Add separate black masks over the Aadhaar number and QR code.');
+    setError(''); setMessage(''); setUploading(type);
+    try {
+      await upload('/verifications/submit', 'document', photo, { documentType: type, consent: 'true', redactionMasks: JSON.stringify(masks) });
+      setMessage('Document submitted for review.');
+      setAadhaarAssets((old) => ({ ...old, [type]: null }));
+      setAadhaarMasks((old) => ({ ...old, [type]: [] }));
       await refresh();
     } catch (err) { setError(err.message); }
     finally { setUploading(''); }
@@ -48,10 +75,10 @@ export default function AccountScreen({ user, updateUser, onSignOut, layout }) {
           <Badge tone={verification?.isFullyVerified ? 'green' : 'amber'}>{verification?.isFullyVerified ? 'Identity verified' : 'Action needed'}</Badge>
           {[['Aadhaar front','AADHAAR_FRONT'],['Aadhaar back','AADHAAR_BACK'],['PAN front','PAN_FRONT'],['PAN back','PAN_BACK']].map(([label, type]) => {
             const status = resources.verification?.error ? 'Unavailable' : (verificationLabels[verification?.latestByType?.[type]?.status] || 'Not submitted');
-            return <View key={type} style={styles.document}><Row style={styles.documentHeading}><Label>{label}</Label><Body style={styles.status}>{status}</Body></Row>{!['VERIFIED', 'PENDING'].includes(verification?.latestByType?.[type]?.status) && !type.startsWith('AADHAAR_') && <Row style={styles.documentActions}><Button secondary disabled={!!uploading} onPress={() => submitDocument(type, false)}>Choose photo</Button><Button secondary disabled={!!uploading} onPress={() => submitDocument(type, true)}>Take photo</Button></Row>}</View>;
+            return <View key={type} style={styles.document}><Row style={styles.documentHeading}><Label>{label}</Label><Body style={styles.status}>{status}</Body></Row>{!['VERIFIED', 'PENDING'].includes(verification?.latestByType?.[type]?.status) && <Row style={styles.documentActions}><Button secondary disabled={!!uploading} onPress={() => type.startsWith('AADHAAR_') ? selectAadhaar(type, false) : submitDocument(type, false)}>Choose photo</Button><Button secondary disabled={!!uploading} onPress={() => type.startsWith('AADHAAR_') ? selectAadhaar(type, true) : submitDocument(type, true)}>Take photo</Button></Row>}{type.startsWith('AADHAAR_') && aadhaarAssets[type] && <><AadhaarMaskEditor asset={aadhaarAssets[type]} masks={aadhaarMasks[type] || []} onChange={(next) => setAadhaarMasks((old) => ({ ...old, [type]: next }))} /><Button disabled={!!uploading || (aadhaarMasks[type] || []).length < 2} busy={uploading === type} onPress={() => submitAadhaar(type)}>Submit masked copy</Button></>}</View>;
           })}
           {verification?.isDriverVerified === false && <Body style={styles.verifyCopy}>Driving licence verification is requested when you choose to rent or drive a vehicle.</Body>}
-          {!verification?.isFullyVerified && <><Body style={styles.verifyCopy}>Aadhaar upload in this app is temporarily disabled until safe on-device masking is available. Use the website to mask the number and QR code first.</Body><Body style={styles.verifyCopy}>PickAndSync staff review these photos manually; this is not government verification. Only submit your own documents. Images are scheduled for deletion after review or after 30 days pending.</Body><WebsiteButton path="/verify">Continue on website</WebsiteButton><WebsiteButton path="/privacy-policy">Read Privacy Policy</WebsiteButton><Button secondary icon={consent ? 'checkbox-outline' : 'square-outline'} onPress={() => setConsent(!consent)}>{consent ? 'I agree to document review' : 'I have read the notice and agree'}</Button></>}
+          {!verification?.isFullyVerified && <><Body style={styles.verifyCopy}>Aadhaar photos are sent over an encrypted connection; our server applies the black masks before private storage. Check that the full number and QR code are covered before submitting.</Body><Body style={styles.verifyCopy}>PickAndSync staff review these photos manually; this is not government verification. Only submit your own documents. Images are scheduled for deletion after review or after 30 days pending.</Body><WebsiteButton path="/privacy-policy">Read Privacy Policy</WebsiteButton><Button secondary icon={consent ? 'checkbox-outline' : 'square-outline'} onPress={() => setConsent(!consent)}>{consent ? 'I agree to document review' : 'I have read the notice and agree'}</Button></>}
           {message ? <Notice>{message}</Notice> : null}{error ? <Notice error>{error}</Notice> : null}
           <Button secondary icon="refresh-outline" onPress={refresh} style={styles.refresh}>Refresh status</Button>
         </Card>
