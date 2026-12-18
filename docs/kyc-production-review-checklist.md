@@ -43,12 +43,13 @@ Run only with synthetic, non-identifying images in staging or an approved isolat
 - Host: RC is tied to the owner's vehicle and plate; missing RC or fewer than three vehicle photos blocks approval/listing; rejection deactivates listings; approval permits listing only after the RC and photo requirements pass.
 - Privacy: signed-in customer and host apps capture/upload documents in-app using their own sessions; status refresh reflects the same account; ordinary admin summaries do not return identity document contents or numbers.
 - Failure behavior: oversized/unsupported/corrupt files, unavailable private storage, network interruption, duplicate submission and review races fail safely and leave no public or abandoned temp file.
-- Aadhaar masking: the web flow must create and visually confirm an opaque mask in a new local image before upload; original bytes must never be sent. Customer and host native app Aadhaar upload controls remain disabled until an equivalent on-device image export is implemented and tested. The user-facing path must explain the limitation.
+- Aadhaar masking: the browser flow now creates a new JPEG with opaque number and QR masks, reopens the exported image and samples pixels inside each mask before it can be submitted. The original bytes are not passed to the upload API by this flow. Automated checks pass, but manually exercise it with synthetic images on desktop and mobile browsers before rollout. Customer native Aadhaar controls remain disabled until equivalent on-device export is implemented and tested; the app links to the browser flow. The host app must continue directing users to the website for identity documents. The user-facing path must explain these limitations.
+- **Server-side masking gap:** the current upload API sanitizes image encoding but does not independently prove Aadhaar numbers/QR codes are masked. A client-side guard can be bypassed by direct API callers. Do not enable production Aadhaar collection until the server can enforce a reliable masking policy or qualified review approves an alternative flow; a client-generated flag is not proof.
 
 ## Gate status
 
 - Branch implementation and automated tests: present; see [six-phase goal](./standalone-business-six-phase-goal.md).
 - Production deployment/storage exercise: **not verified**.
-- Aadhaar image masking in web/native flows: **not complete; native Aadhaar uploads are intentionally disabled**.
+- Aadhaar masking: **browser editor implemented with export checks but not manually exercised end to end; API-side enforcement is missing; native Aadhaar uploads are intentionally disabled**.
 - Qualified privacy/legal review: **not completed**.
 - Production KYC activation: **must remain gated** until both items above have evidence and owner approval.

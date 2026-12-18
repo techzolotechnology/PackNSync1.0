@@ -72,6 +72,7 @@ export default function VerificationScreen({ user, setTab, layout }) {
       </Surface>;
     })}
     <Notice>Aadhaar photo upload is temporarily disabled in this app until safe on-device masking is verified. Use the website only after masking the number and QR code.</Notice>
+    <AppButton variant="ghost" onPress={() => Linking.openURL(`${WEBSITE_URL}/verify`)}>Continue securely on website</AppButton>
     <Notice>Driving licence verification is requested when you choose to rent or drive a vehicle.</Notice>
     <AppButton variant="ghost" onPress={load}>Refresh status</AppButton>
   </View>;

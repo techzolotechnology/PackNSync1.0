@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import './VerificationPage.css';
 import { verificationsApi, vehiclesApi } from '../api/index.js';
+import AadhaarRedactionEditor from './AadhaarRedactionEditor.jsx';
+import { isSafeAadhaarUpload } from './aadhaarRedaction.js';
 
 const DOCUMENTS = [
     { type: 'AADHAAR_FRONT', title: 'Aadhaar · front', group: 'Identity' },
@@ -22,6 +24,7 @@ export default function VerificationPage() {
     const [loading, setLoading] = useState(true);
     const [busyType, setBusyType] = useState('');
     const [files, setFiles] = useState({});
+    const [aadhaarErrors, setAadhaarErrors] = useState({});
     const [consent, setConsent] = useState(false);
     const [plate, setPlate] = useState('');
     const [rcFile, setRcFile] = useState(null);
@@ -49,6 +52,7 @@ export default function VerificationPage() {
     const submit = async (type) => {
         const file = files[type];
         if (!file) return toast.error('Choose a photo or capture it with your camera.');
+        if (type.startsWith('AADHAAR_') && !isSafeAadhaarUpload(file)) return toast.error('Prepare and review the redacted Aadhaar copy before submitting.');
         if (!consent) return toast.error('Review and accept the document privacy notice first.');
         setBusyType(type);
         try {
@@ -87,15 +91,21 @@ export default function VerificationPage() {
                 <span className={`verify-pill tone-${tone}`}>{stateLabel}</span>
                 {record?.status !== 'VERIFIED' && record?.status !== 'PENDING' && (
                     <form className="verify-rc-form verify-document-upload" onSubmit={(event) => { event.preventDefault(); submit(type); }}>
-                        <label className="verify-file">
+                        {type.startsWith('AADHAAR_') ? <>
+                            <AadhaarRedactionEditor
+                                type={type}
+                                onRedacted={(file) => setFiles((old) => ({ ...old, [type]: file }))}
+                                onError={(message) => setAadhaarErrors((old) => ({ ...old, [type]: message }))}
+                            />
+                            {aadhaarErrors[type] && <p className="verify-mask-error" role="alert">{aadhaarErrors[type]}</p>}
+                        </> : <label className="verify-file">
                             {files[type]?.name || 'Choose photo or use camera'}
                             <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(event) => {
                                 const file = event.target.files?.[0] || null;
                                 setFiles((old) => ({ ...old, [type]: file }));
                             }} />
-                        </label>
-                        {type.startsWith('AADHAAR_') && <p className="verify-mask-blocked">Aadhaar upload is temporarily unavailable here until the masked-image tool is ready. Use the website to mask the number and QR code first.</p>}
-                        <button type="submit" className="btn btn-ghost verify-rc-btn" disabled={Boolean(busyType) || type.startsWith('AADHAAR_')}>{busyType === type ? 'Submitting…' : 'Submit'}</button>
+                        </label>}
+                        <button type="submit" className="btn btn-ghost verify-rc-btn" disabled={Boolean(busyType) || (type.startsWith('AADHAAR_') && !isSafeAadhaarUpload(files[type]))}>{busyType === type ? 'Submitting…' : 'Submit'}</button>
                     </form>
                 )}
             </li>
@@ -120,11 +130,11 @@ export default function VerificationPage() {
                 <section className="verify-panel">
                     <div className="verify-panel-head">
                         <h2>Identity documents</h2>
-                        <p>Submit front and back photos of Aadhaar and PAN. Aadhaar numbers and QR codes must be covered or redacted before upload.</p>
+                        <p>Submit front and back photos of Aadhaar and PAN. Use the redaction tool below to permanently cover Aadhaar numbers and QR codes; only the verified redacted copy is sent.</p>
                     </div>
                     <label className="verify-consent">
                         <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-                        I consent to PickAndSync securely reviewing these images for account, driver, or vehicle checks. Images are stored privately and deleted after a review decision or 30 days if still pending. I have masked Aadhaar numbers and QR codes.
+                        I consent to PickAndSync securely reviewing these images for account, driver, or vehicle checks. Images are stored privately and deleted after a review decision or 30 days if still pending. I will review the redacted Aadhaar copy before submitting.
                     </label>
                     <ul className="verify-list">{DOCUMENTS.filter((item) => item.group === 'Identity').map(renderDocument)}</ul>
                 </section>
