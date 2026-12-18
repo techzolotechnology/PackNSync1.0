@@ -9,7 +9,7 @@ import { cloudinary } from '../utils/cloudinary.js';
 
 vi.mock('../utils/prisma.js', () => ({ prisma: {
     user: { findUnique: vi.fn() },
-    verification: { findUnique: vi.fn() },
+    verification: { findUnique: vi.fn(), findFirst: vi.fn() },
     adminAuditLog: { create: vi.fn() },
 } }));
 vi.mock('../utils/cloudinary.js', () => ({
@@ -60,6 +60,16 @@ it('withholds expired documents', async () => {
     prisma.verification.findUnique.mockResolvedValueOnce({ status: 'EXPIRED', digiLockerId: 'cloudinary://fixture' });
     await read().expect(404);
     expect(fetch).not.toHaveBeenCalled();
+});
+
+it('withholds legacy local files without a current pending review record', async () => {
+    const filename = '1234567890_0123456789abcdef0123456789abcdef.jpg';
+    prisma.verification.findFirst.mockResolvedValue(null);
+    await read(Date.now(), `/api/admin/verification-files/${filename}`).expect(404);
+    expect(prisma.verification.findFirst).toHaveBeenCalledWith({ where: {
+        documentUrl: `/api/admin/verification-files/${filename}`, status: 'PENDING', createdAt: { gt: expect.any(Date) },
+    }, select: { id: true } });
+    expect(prisma.adminAuditLog.create).not.toHaveBeenCalled();
 });
 
 it('withholds the image when the audit write fails', async () => {

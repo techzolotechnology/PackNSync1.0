@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { RC_UPLOAD_DIR } from '../middleware/rcUpload.middleware.js';
 import { VERIFICATION_UPLOAD_DIR } from '../middleware/verificationUpload.middleware.js';
+import { verificationCutoff } from '../utils/verificationRetention.js';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { authenticate, authorize } from '../middleware/auth.middleware.js';
@@ -781,6 +782,9 @@ adminRouter.get('/rc-files/:filename', requireRecentAdminMfa, async (req, res) =
 adminRouter.get('/verification-files/:filename', requireRecentAdminMfa, async (req, res) => {
     const filename = String(req.params.filename || '');
     if (!/^\d+_[a-f0-9]{32}\.jpg$/.test(filename)) throw new AppError('File not found.', 404);
+    const documentUrl = `/api/admin/verification-files/${filename}`;
+    const record = await prisma.verification.findFirst({ where: { documentUrl, status: 'PENDING', createdAt: { gt: verificationCutoff() } }, select: { id: true } });
+    if (!record) throw new AppError('File not found.', 404);
     const filePath = path.join(VERIFICATION_UPLOAD_DIR, filename);
     if (!filename || !fs.existsSync(filePath)) throw new AppError('File not found.', 404);
     await sendReviewFile(req, res, filePath, filename);
