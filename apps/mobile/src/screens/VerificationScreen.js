@@ -12,7 +12,7 @@ const DOCUMENTS = [
   ['DL_FRONT', 'Driving licence front'], ['DL_BACK', 'Driving licence back'],
 ];
 
-export default function VerificationScreen({ user, setTab }) {
+export default function VerificationScreen({ user, setTab, layout }) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -52,9 +52,9 @@ export default function VerificationScreen({ user, setTab }) {
     finally { setBusy(''); }
   };
 
-  if (!user) return <View><PageIntro title="Identity verification" /><Notice>Sign in before submitting documents.</Notice><AppButton onPress={() => setTab('Account')}>Sign in</AppButton></View>;
+  if (!user) return <View><PageIntro title="Identity verification" layout={layout} /><Notice>Sign in before submitting documents.</Notice><AppButton onPress={() => setTab('Account')}>Sign in</AppButton></View>;
   return <View style={styles.page}>
-    <PageIntro title="Identity verification" eyebrow="TRUST & SAFETY" icon="3d-identity" />
+    <PageIntro title="Identity verification" eyebrow="TRUST & SAFETY" icon="3d-identity" layout={layout} />
     <Notice>PickAndSync staff review these photos manually. This is not government verification. Mask your Aadhaar number and QR code before uploading. Only send your own documents. Images are scheduled for deletion after a decision or after 30 days if still pending.</Notice>
     <AppButton variant="ghost" onPress={() => Linking.openURL(`${WEBSITE_URL}/privacy-policy`)}>Read Privacy Policy</AppButton>
     <AppButton variant="ghost" icon={consent ? 'checkbox-outline' : 'square-outline'} onPress={() => setConsent(!consent)}>
