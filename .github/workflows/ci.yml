@@ -52,6 +52,9 @@ jobs:
       - name: Backend tests
         run: npm test --workspace=backend
 
+      - name: Customer app tests
+        run: npm test --workspace=apps/mobile
+
       - name: Host app lint and tests
         run: |
           npm run lint --workspace=apps/host-mobile
@@ -90,6 +93,10 @@ jobs:
         run: npm ci --workspace=backend --include-workspace-root --ignore-scripts
       - name: Initialize isolated test schema
         run: npx prisma db push --schema=backend/prisma/schema.prisma
+      - name: Test manual identity and vehicle review with synthetic photos
+        run: node backend/scripts/test-manual-review.mjs
+      - name: Test private trip links through the API, share Worker and Android parser
+        run: node backend/scripts/test-trip-links.mjs
       - name: Validate trip expense settlement migration
         run: node backend/scripts/test-trip-expense-migration.mjs
       - name: Inspect decoding and workflow rules

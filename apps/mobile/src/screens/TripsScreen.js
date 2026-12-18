@@ -37,7 +37,7 @@ function Meta({ icon, children }) {
   );
 }
 
-export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
+export default function TripsScreen({ user, setTab, layout, registerRefresh, sharedTripLink, clearSharedTripLink }) {
   const [mode, setMode] = useState('discover');
   const [form, setForm] = useState(defaultForm);
   const [trips, setTrips] = useState([]);
@@ -57,6 +57,8 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
   const [myTripsMore, setMyTripsMore] = useState(false);
   const [loadingMine, setLoadingMine] = useState(false);
   const [expenseTrip, setExpenseTrip] = useState(null);
+  const [linkedTrip, setLinkedTrip] = useState(null);
+  const [loadingLinkedTrip, setLoadingLinkedTrip] = useState(false);
 
   const say = (text, nextTone = 'gold') => { setMessage(text); setTone(nextTone); };
 
@@ -74,6 +76,24 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
   }, []);
 
   useEffect(() => { loadTrips(); }, [loadTrips]);
+  useEffect(() => {
+    if (!sharedTripLink?.tripId) {
+      setLoadingLinkedTrip(false);
+      setLinkedTrip(null);
+      return;
+    }
+    let active = true;
+    setExpenseTrip(null);
+    setLinkedTrip(null);
+    setMessage('');
+    setMode('discover');
+    setLoadingLinkedTrip(true);
+    api.get(`/trips/${encodeURIComponent(sharedTripLink.tripId)}`, sharedTripLink.inviteCode ? { invite: sharedTripLink.inviteCode } : undefined)
+      .then((response) => { if (active) setLinkedTrip({ ...response.data, inviteCode: sharedTripLink.inviteCode }); })
+      .catch((error) => { if (active) say(error.message || 'This trip link is unavailable.', 'error'); })
+      .finally(() => { if (active) setLoadingLinkedTrip(false); });
+    return () => { active = false; };
+  }, [sharedTripLink]);
   const loadMyTrips = useCallback(async (page = 1) => {
     setLoadingMine(true);
     try {
@@ -161,11 +181,11 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
       let text = `Check out this trip to ${trip.destination} on PickAndSync:`;
       if (isMine(trip)) {
         const res = await api.post(`/trips/${trip.id}/invite`, {});
-        url = res.data?.shareUrl || res.data?.url || url;
+        url = res.data?.appShareUrl || res.data?.shareUrl || url;
         text = `Join my trip "${trip.title}" to ${trip.destination} on PickAndSync — tap to join:`;
       } else {
         const res = await api.get(`/trips/${trip.id}`).catch(() => null);
-        url = res?.data?.shareUrl || url;
+        url = res?.data?.appShareUrl || url;
       }
       await Share.share({ message: `${text} ${url}`, title: trip.title });
     } catch (error) {
@@ -180,7 +200,7 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
     Linking.openURL(url).catch(() => say('Could not open the shared trip plan. Try again in your browser.', 'error'));
   };
 
-  const joinTrip = async (trip) => {
+  const joinTrip = async (trip, inviteCode = null) => {
     if (!user) {
       say('Sign in first, then you can join a trip.');
       setTab('Account');
@@ -190,7 +210,7 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
     say('');
     setNeedsVerification(false);
     try {
-      const res = await api.post(`/trips/${trip.id}/join`, {});
+      const res = await api.post(`/trips/${trip.id}/join`, inviteCode ? { inviteCode } : {});
       if (res.approved) {
         setTrips((current) => current.map((item) => item.id === trip.id ? { ...item, canCheckBudget: true } : item));
         setPendingJoinIds(current => { const next = new Set(current); next.delete(trip.id); return next; });
@@ -264,7 +284,7 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
     <View>
       <PageIntro
         eyebrow="GROUP TRIPS"
-        icon="people"
+        icon="3d-trips"
         title="Travel together, plan together."
         description="Join an open trip or start your own and invite friends with one link."
         layout={layout}
@@ -330,6 +350,15 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
         <>
           <SectionHeader title="Open trips" subtitle="Public trips looking for travellers." actionLabel="New trip" actionIcon="add" onAction={() => setMode('create')} />
           <Notice tone={tone}>{message}</Notice>
+          {(loadingLinkedTrip || linkedTrip) && (
+            <Surface style={styles.listGap}>
+              <SectionHeader title={loadingLinkedTrip ? 'Opening shared trip…' : linkedTrip.title} subtitle={linkedTrip?.destination || 'Loading trip details'} />
+              {!!linkedTrip?.description && <Text style={styles.tripText}>{linkedTrip.description}</Text>}
+              {!!linkedTrip?.startDate && <Meta icon="calendar-outline">{shortDate(linkedTrip.startDate)}</Meta>}
+              {!!linkedTrip && <AppButton icon="people-outline" onPress={() => joinTrip(linkedTrip, linkedTrip.inviteCode)} loading={busyId === linkedTrip.id}>Join this trip</AppButton>}
+              <AppButton variant="ghost" onPress={() => { setLinkedTrip(null); clearSharedTripLink?.(); }}>Close</AppButton>
+            </Surface>
+          )}
           {needsVerification && (
             <AppButton variant="ghost" icon="shield-checkmark-outline" onPress={() => Linking.openURL(`${WEBSITE_URL}/verify`)}>Verify your ID on the website</AppButton>
           )}
@@ -389,7 +418,7 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
                 );
               })}
             </ResponsiveGrid>
-          ) : (
+          ) : loadingLinkedTrip || linkedTrip ? null : (
             <Surface style={styles.listGap}>
               <EmptyState icon="map-outline" title="No open trips yet" text="Start the first one, then invite friends with a link." actionLabel="Create a trip" actionIcon="add-circle-outline" onAction={() => setMode('create')} />
             </Surface>

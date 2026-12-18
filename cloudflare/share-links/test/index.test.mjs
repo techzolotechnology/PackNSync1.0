@@ -27,6 +27,32 @@ test('people are redirected to the trip page without calling the API', () => wit
     },
 ));
 
+test('Android app-originated share uses a distinct app link with a website fallback', async () => {
+    const res = await worker.fetch(get('/a/t/t1?invite=ABC23', PHONE), env, ctx);
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('location'), 'intent://go.pickandsync.com/a/t/t1?invite=ABC23#Intent;scheme=https;package=com.packandsync.app;S.browser_fallback_url=https%3A%2F%2Fpickandsync.com%2Ftrips%2Ft1%3Finvite%3DABC23;end');
+});
+
+test('an app-originated share falls back to the website on non-Android devices', async () => {
+    const res = await worker.fetch(new Request('https://go.pickandsync.com/a/t/t1?invite=ABC23', { headers: { 'user-agent': 'iPhone Safari' } }), env, ctx);
+    assert.equal(res.headers.get('location'), 'https://pickandsync.com/trips/t1?invite=ABC23');
+});
+
+test('web-originated and non-Android links stay on the website', async () => {
+    const plain = await worker.fetch(get('/t/t1?invite=ABC23', PHONE), env, ctx);
+    assert.equal(plain.headers.get('location'), 'https://pickandsync.com/trips/t1?invite=ABC23');
+    const ios = await worker.fetch(new Request('https://go.pickandsync.com/t/t1?openApp=1', { headers: { 'user-agent': 'iPhone Safari' } }), env, ctx);
+    assert.equal(ios.headers.get('location'), 'https://pickandsync.com/trips/t1');
+});
+
+test('asset links expose the configured Android package fingerprints', async () => {
+    const response = await worker.fetch(get('/.well-known/assetlinks.json'), { ...env, ANDROID_APP_SHA256_CERT_FINGERPRINTS: 'AA'.repeat(32) }, ctx);
+    assert.equal(response.status, 200);
+    const [link] = await response.json();
+    assert.equal(link.target.package_name, 'com.packandsync.app');
+    assert.equal(link.target.sha256_cert_fingerprints[0], 'AA:'.repeat(31) + 'AA');
+});
+
 test('preview bots get the API preview page', () => withFetch(
     () => new Response('<meta property="og:title" content="Coorg weekend" />', { status: 200 }),
     async (calls) => {

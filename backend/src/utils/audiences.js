@@ -12,8 +12,9 @@ export function audienceWhere(audience, city) {
             return {
                 ...base,
                 AND: [
-                    { verifications: { some: { documentType: 'DL', status: 'VERIFIED' } } },
-                    { verifications: { some: { documentType: 'AADHAAR', status: 'VERIFIED' } } },
+                    ...['AADHAAR_FRONT', 'AADHAAR_BACK', 'PAN_FRONT', 'PAN_BACK'].map((documentType) => ({
+                        verifications: { some: { documentType, status: 'VERIFIED' } },
+                    })),
                 ],
             };
         case 'CITY': {

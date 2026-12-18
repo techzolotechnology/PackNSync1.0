@@ -14,7 +14,7 @@ const AUDIENCES = [
     { id: 'SELECTED', label: 'Selected people', hint: 'Pick people by name or email' },
     { id: 'HOSTS', label: 'Hosts', hint: 'Users with a vehicle listing' },
     { id: 'ORGANIZERS', label: 'Trip organizers', hint: 'Users who posted a trip' },
-    { id: 'VERIFIED', label: 'KYC verified', hint: 'Aadhaar + DL approved' },
+    { id: 'VERIFIED', label: 'Identity reviewed', hint: 'Aadhaar + PAN approved' },
     { id: 'CITY', label: 'By city', hint: 'Profile city or listing location' },
 ];
 

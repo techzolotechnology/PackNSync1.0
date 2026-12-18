@@ -72,6 +72,7 @@ export default function HostDashboard() {
     const [uploadingImage, setUploadingImage] = useState(false);
     const [savingVehicle, setSavingVehicle] = useState(false);
     const [rcUploadTarget, setRcUploadTarget] = useState(null);
+    const [rcConsent, setRcConsent] = useState(false);
     const [listingForm, setListingForm] = useState(initialListingForm);
     const [message, setMessage] = useState('');
     const [earnings, setEarnings] = useState(null);
@@ -147,12 +148,21 @@ export default function HostDashboard() {
         setFormData(initialVehicleForm);
         setVehicleImages([]);
         setRcFile(null);
+        setRcConsent(false);
     };
 
     const handleAddVehicle = async (e) => {
         e.preventDefault();
+        if (vehicleImages.length < 3) {
+            toast.error('Add at least three clear vehicle photos: front, rear, and side or interior.');
+            return;
+        }
         if (!rcFile) {
             toast.error('Upload a clear photo of the vehicle RC.');
+            return;
+        }
+        if (!rcConsent) {
+            toast.error('Consent is required before submitting vehicle documents.');
             return;
         }
         await requireListingCompliance(async () => {
@@ -161,7 +171,7 @@ export default function HostDashboard() {
             try {
                 const plate = String(formData.licensePlate || '').trim().toUpperCase();
                 await vehiclesApi.create({ ...formData, licensePlate: plate, images: vehicleImages });
-                const rcRes = await verificationsApi.uploadRcOcr(plate, rcFile);
+                const rcRes = await verificationsApi.uploadRc(plate, rcFile, rcConsent);
                 toast.success(rcRes.data.message || 'Vehicle added and RC submitted for review.');
                 resetAddForm();
                 fetchDashboard();
@@ -180,13 +190,18 @@ export default function HostDashboard() {
             toast.error('Choose a clear photo of the RC.');
             return;
         }
+        if (!rcConsent) {
+            toast.error('Consent is required before submitting vehicle documents.');
+            return;
+        }
         setSavingVehicle(true);
         setMessage('');
         try {
-            const res = await verificationsApi.uploadRcOcr(rcUploadTarget.licensePlate, rcFile);
+            const res = await verificationsApi.uploadRc(rcUploadTarget.licensePlate, rcFile, rcConsent);
             toast.success(res.data.message || 'RC submitted for review.');
             setRcUploadTarget(null);
             setRcFile(null);
+            setRcConsent(false);
             fetchDashboard();
         } catch (err) {
             setMessage(err.response?.data?.message || 'RC upload failed.');
@@ -227,6 +242,7 @@ export default function HostDashboard() {
                 toast.error('Upload the vehicle RC first.');
                 setRcUploadTarget(vehicle);
                 setRcFile(null);
+                setRcConsent(false);
                 return;
             }
             toast.error('Wait for admin to approve this vehicle RC before listing.');
@@ -366,7 +382,7 @@ export default function HostDashboard() {
                                                 <button
                                                     type="button"
                                                     className="host-v-action"
-                                                    onClick={() => { setRcUploadTarget(vehicle); setRcFile(null); }}
+                                                    onClick={() => { setRcUploadTarget(vehicle); setRcFile(null); setRcConsent(false); }}
                                                 >
                                                     Upload RC
                                                 </button>
@@ -492,7 +508,7 @@ export default function HostDashboard() {
                             </select>
                             <label className="vehicle-photo-label">
                                 Photos (up to 5)
-                                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleVehiclePhoto} disabled={uploadingImage || savingVehicle} />
+                                <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={handleVehiclePhoto} disabled={uploadingImage || savingVehicle} />
                             </label>
                             {vehicleImages.length > 0 && (
                                 <div className="vehicle-photo-preview">
@@ -506,13 +522,15 @@ export default function HostDashboard() {
                                 <input
                                     type="file"
                                     accept="image/jpeg,image/png,image/webp"
+                                    capture="environment"
                                     required
                                     disabled={savingVehicle}
                                     onChange={(e) => setRcFile(e.target.files?.[0] || null)}
                                 />
                             </label>
                             {rcFile && <p className="host-file-name">{rcFile.name}</p>}
-                            <p className="host-form-hint">We scan the RC against the plate and send it to admin for approval before listing.</p>
+                            <label className="host-rc-consent"><input type="checkbox" checked={rcConsent} onChange={(event) => setRcConsent(event.target.checked)} />I consent to PickAndSync staff reviewing this RC image for vehicle ownership checks. It is stored privately and deleted after a review decision or 30 days if still pending.</label>
+                            <p className="host-form-hint">PickAndSync staff review the RC photo. The vehicle stays unavailable until the RC and vehicle photos are approved.</p>
                             <div className="modal-btns">
                                 <button type="submit" className="save-btn" disabled={savingVehicle}>
                                     {savingVehicle ? 'Saving…' : `Save ${typeLabel(formData.type).toLowerCase()}`}
@@ -535,12 +553,14 @@ export default function HostDashboard() {
                                 <input
                                     type="file"
                                     accept="image/jpeg,image/png,image/webp"
+                                    capture="environment"
                                     required
                                     disabled={savingVehicle}
                                     onChange={(e) => setRcFile(e.target.files?.[0] || null)}
                                 />
                             </label>
                             {rcFile && <p className="host-file-name">{rcFile.name}</p>}
+                            <label className="host-rc-consent"><input type="checkbox" checked={rcConsent} onChange={(event) => setRcConsent(event.target.checked)} />I consent to PickAndSync staff reviewing this RC image for vehicle ownership checks. It is stored privately and deleted after a review decision or 30 days if still pending.</label>
                             <div className="modal-btns">
                                 <button type="submit" className="save-btn" disabled={savingVehicle}>
                                     {savingVehicle ? 'Uploading…' : 'Submit RC'}
@@ -549,7 +569,7 @@ export default function HostDashboard() {
                                     type="button"
                                     className="cancel-btn"
                                     disabled={savingVehicle}
-                                    onClick={() => { setRcUploadTarget(null); setRcFile(null); }}
+                                    onClick={() => { setRcUploadTarget(null); setRcFile(null); setRcConsent(false); }}
                                 >
                                     Cancel
                                 </button>

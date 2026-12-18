@@ -46,6 +46,7 @@ import { prepareOfferClaims } from './utils/prepareOfferClaims.js';
 import { reconcileHostRefreshMigration } from './utils/reconcileHostRefreshMigration.js';
 import { releaseDueEarnings } from './utils/hostEarnings.js';
 import { expireDuePromoGrants, remindExpiringPromoGrants } from './utils/promoGrants.js';
+import { expirePendingVerificationDocuments } from './utils/verificationRetention.js';
 import { reconcileStuckTopups } from './controllers/wallet.controller.js';
 import { remindPremiumSubscriptions } from './utils/premiumSubscriptions.js';
 import { reconcileReferralRewards } from './utils/referrals.js';
@@ -275,6 +276,12 @@ async function runSweeps() {
         if (premium.reminded) console.log('[sweep] premium reminders', premium);
     } catch (err) {
         console.error('[sweep] premium reminders failed:', err.message || err);
+    }
+    try {
+        const verification = await expirePendingVerificationDocuments();
+        if (verification.markedExpired || verification.deleted || verification.pendingDeletion) console.log('[sweep] verification documents', verification);
+    } catch (err) {
+        console.error('[sweep] verification document retention failed:', err.message || err);
     }
 }
 if (process.env.NODE_ENV !== 'test' && process.env.DISABLE_SWEEPS !== 'true') {

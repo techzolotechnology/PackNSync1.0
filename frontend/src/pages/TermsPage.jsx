@@ -59,7 +59,7 @@ const TERMS = {
         sections: [
             {
                 heading: 'Eligibility',
-                body: 'Only verified hosts with approved KYC (Aadhaar, Driving License) and verified vehicle RC may list cars on PickAndSync.',
+                body: 'Hosts must have approved Aadhaar and PAN document reviews. Each vehicle needs an approved registration certificate and at least three clear vehicle photos before listing.',
             },
             {
                 heading: 'Accurate listings',

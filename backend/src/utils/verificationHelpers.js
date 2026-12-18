@@ -5,9 +5,11 @@ export const POLICY_VERSIONS = {
     RIDE_TERMS: '1.0',
     RENTAL_TERMS: '1.0',
     LISTING_TERMS: '1.0',
+    VERIFICATION_DOCUMENT_REVIEW: '1.1',
 };
 
-const REQUIRED_KYC = ['DL', 'AADHAAR'];
+export const REQUIRED_IDENTITY_DOCUMENTS = ['AADHAAR_FRONT', 'AADHAAR_BACK', 'PAN_FRONT', 'PAN_BACK'];
+export const REQUIRED_DRIVER_DOCUMENTS = ['DL_FRONT', 'DL_BACK'];
 
 export const latestVerificationsByType = (verifications = []) => {
     const latestByType = {};
@@ -22,11 +24,12 @@ export const latestVerificationsByType = (verifications = []) => {
 
 export const buildVerificationState = (verifications = [], policies = []) => {
     const latestByType = latestVerificationsByType(verifications);
-    const isFullyVerified = REQUIRED_KYC.every((type) => latestByType[type]?.status === 'VERIFIED');
-    // A KYC document may be pending emergency review or processing with Cashfree.
-    const hasPendingKyc = REQUIRED_KYC.some((type) => ['PENDING', 'PROCESSING'].includes(latestByType[type]?.status));
-    const hasMissingKyc = REQUIRED_KYC.some((type) => !latestByType[type]);
-    const hasRejectedKyc = REQUIRED_KYC.some((type) => latestByType[type]?.status === 'REJECTED');
+    const isFullyVerified = REQUIRED_IDENTITY_DOCUMENTS.every((type) => latestByType[type]?.status === 'VERIFIED');
+    const isDriverVerified = isFullyVerified && REQUIRED_DRIVER_DOCUMENTS.every((type) => latestByType[type]?.status === 'VERIFIED');
+    const required = [...REQUIRED_IDENTITY_DOCUMENTS, ...REQUIRED_DRIVER_DOCUMENTS];
+    const hasPendingKyc = required.some((type) => latestByType[type]?.status === 'PENDING');
+    const hasMissingKyc = REQUIRED_IDENTITY_DOCUMENTS.some((type) => !latestByType[type]);
+    const hasRejectedKyc = required.some((type) => ['REJECTED', 'EXPIRED'].includes(latestByType[type]?.status));
     const policiesAccepted = {};
     for (const policy of policies) {
         policiesAccepted[policy.policyType] = policy;
@@ -36,6 +39,7 @@ export const buildVerificationState = (verifications = [], policies = []) => {
         verifications: Object.values(latestByType),
         latestByType,
         isFullyVerified,
+        isDriverVerified,
         hasPendingKyc,
         hasMissingKyc,
         hasRejectedKyc,
@@ -46,7 +50,10 @@ export const buildVerificationState = (verifications = [], policies = []) => {
 
 export const getUserVerificationState = async (userId) => {
     const [verifications, policies] = await Promise.all([
-        prisma.verification.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
+        prisma.verification.findMany({
+            where: { userId }, orderBy: { createdAt: 'desc' },
+            select: { id: true, documentType: true, status: true, rejectionReason: true, verifiedAt: true, createdAt: true },
+        }),
         prisma.policyAcceptance.findMany({ where: { userId }, orderBy: { acceptedAt: 'desc' } }),
     ]);
     return buildVerificationState(verifications, policies);
@@ -65,6 +72,12 @@ export const assertFullyVerified = async (userId) => {
     return state;
 };
 
+export const assertDriverVerified = async (userId) => {
+    const state = await getUserVerificationState(userId);
+    if (!state.isDriverVerified) throw new AppError('Verified Aadhaar, PAN, and both sides of your driving licence are required to rent or drive.', 403);
+    return state;
+};
+
 export const assertPolicyAccepted = async (userId, policyType) => {
     const version = POLICY_VERSIONS[policyType];
     if (!version) throw new AppError('Unknown policy type.', 400);
@@ -79,6 +92,9 @@ export const assertPolicyAccepted = async (userId, policyType) => {
 };
 
 export const assertVehicleVerified = async (vehicle) => {
+    if (!Array.isArray(vehicle.images) || vehicle.images.length < 3) {
+        throw new AppError('Add at least three clear vehicle photos before creating a rental listing.', 403);
+    }
     if (!vehicle.isVerified) {
         throw new AppError(
             vehicle.rcUrl

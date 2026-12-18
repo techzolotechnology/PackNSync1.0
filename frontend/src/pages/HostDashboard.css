@@ -241,6 +241,20 @@
     line-height: 1.4;
 }
 
+.host-rc-consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    color: var(--clr-text-secondary);
+    font-size: 0.82rem;
+    line-height: 1.45;
+}
+
+.host-rc-consent input {
+    flex: 0 0 auto;
+    margin-top: 0.15rem;
+}
+
 .host-file-name {
     margin: -0.35rem 0 0;
     font-size: 0.8rem;

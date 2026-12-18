@@ -20,10 +20,10 @@ const request = async (path, options = {}) => {
     method: options.method || 'GET',
     credentials: 'include',
     headers: {
-      'Content-Type': 'application/json',
+      ...(options.form ? {} : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {})
     },
-    body: options.body ? JSON.stringify(options.body) : undefined
+    body: options.form || (options.body ? JSON.stringify(options.body) : undefined)
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || json.success === false) {
@@ -101,6 +101,7 @@ export const api = {
   },
   get: (path, params) => requestWithRefresh(withQuery(path, params)),
   post: (path, body) => requestWithRefresh(path, { method: 'POST', body }),
+  upload: (path, form) => requestWithRefresh(path, { method: 'POST', form }),
   put: (path, body) => requestWithRefresh(path, { method: 'PUT', body }),
   patch: (path, body) => requestWithRefresh(path, { method: 'PATCH', body }),
   delete: (path) => requestWithRefresh(path, { method: 'DELETE' })

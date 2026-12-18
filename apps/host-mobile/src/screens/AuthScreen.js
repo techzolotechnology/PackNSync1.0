@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { api } from '../api';
 import { Body, Button, c, Card, Field, Icon, Label, Logo, Notice, Row, Title } from '../ui';
 
 export default function AuthScreen({ onSignedIn }) {
+  const { width, fontScale } = useWindowDimensions();
   const [register, setRegister] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -12,6 +13,7 @@ export default function AuthScreen({ onSignedIn }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [wait, setWait] = useState(0);
+  const wide = width >= 800 && fontScale < 1.2 && !sent;
   useEffect(() => { if (!wait) return; const timer = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(timer); }, [wait]);
   const requestCode = async () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || register && !name.trim()) return setError('Enter your email address' + (register ? ' and full name.' : '.'));
@@ -30,12 +32,18 @@ export default function AuthScreen({ onSignedIn }) {
       onSignedIn(result.user);
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
-  return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 24, paddingTop: 42, flexGrow: 1, justifyContent: 'center', maxWidth: 520, width: '100%', alignSelf: 'center' }}>
-    <Row style={{ marginBottom: 35 }}><Logo size={49} /><View><Label>PickAndSync</Label><Body>HOST APP</Body></View></Row>
-    <BadgeHeading />
-    <Title style={{ fontSize: 40, lineHeight: 45, marginTop: 17 }}>Your keys.{'\n'}Your business.</Title>
-    <Body style={{ fontSize: 16, marginTop: 12, marginBottom: 28 }}>Your fleet, bookings and earnings.{"\n"}One place to stay in control.</Body>
-    <Card style={{ padding: 23 }}>
+  return <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, wide && styles.contentWide, width < 360 && { paddingHorizontal: 14 }]}>
+    <Row style={styles.brand}><Logo size={42} /><Label style={styles.brandText}>PickAndSync Host</Label></Row>
+    <View style={[styles.columns, wide && styles.columnsWide]}>
+    {!sent && <ImageBackground source={require('../../assets/travel-city-diorama.png')} resizeMode="cover" style={[styles.hero, wide && styles.panelWide]}>
+      <View pointerEvents="none" style={styles.scrim} />
+      <View style={styles.heroCopy}>
+        <Icon name="3d-car" size={42} />
+        <Title style={[styles.heroTitle, { fontSize: width < 360 ? 24 : 29 }]}>Run your rentals from one place</Title>
+        <Body style={styles.heroText}>Manage your fleet, booking requests and earnings.</Body>
+      </View>
+    </ImageBackground>}
+    <Card style={[styles.form, wide && styles.panelWide]}>
       <Title style={{ fontSize: 23, marginBottom: 7 }}>{sent ? 'Check your inbox' : register ? 'Start hosting' : 'Welcome back'}</Title>
       <Body style={{ marginBottom: 22 }}>{sent ? `We sent a sign-in code to ${email.trim()}.` : 'Use your existing PickAndSync account or create one.'}</Body>
       {error ? <Notice error>{error}</Notice> : null}
@@ -51,7 +59,22 @@ export default function AuthScreen({ onSignedIn }) {
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setSent(false); setCode(''); setError(''); }} style={{ paddingVertical: 16, alignItems: 'center' }}><Text style={{ color: c.blue }}>Use a different email</Text></Pressable>
       </>}
     </Card>
-    <Row style={{ justifyContent: 'center', marginVertical: 20 }}><Icon name="shield-checkmark-outline" size={16} color={c.muted} /><Body>Secure email sign-in · No password to remember</Body></Row>
+    </View>
   </ScrollView></KeyboardAvoidingView>;
 }
-const BadgeHeading = () => <Row style={{ alignSelf: 'flex-start', backgroundColor: c.amberBg, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 9 }}><Icon name="key-outline" size={15} color={c.amber} /><Text style={{ color: c.amber, fontWeight: '700', fontSize: 11, letterSpacing: 1 }}>BUILT FOR VEHICLE HOSTS</Text></Row>;
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  content: { paddingHorizontal: 18, paddingVertical: 26, flexGrow: 1, justifyContent: 'center', maxWidth: 520, width: '100%', alignSelf: 'center' },
+  contentWide: { maxWidth: 900 },
+  brand: { marginBottom: 18 },
+  brandText: { fontSize: 15, flexShrink: 1 },
+  columns: { gap: 14 },
+  columnsWide: { flexDirection: 'row', alignItems: 'stretch', gap: 18 },
+  hero: { borderRadius: 21, overflow: 'hidden', backgroundColor: c.navy, justifyContent: 'center' },
+  scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(9, 29, 56, 0.76)' },
+  heroCopy: { padding: 20, gap: 7 },
+  heroTitle: { color: c.white },
+  heroText: { color: '#e0edfa' },
+  form: { marginBottom: 0 },
+  panelWide: { flex: 1, minWidth: 0 },
+});

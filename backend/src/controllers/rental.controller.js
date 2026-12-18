@@ -4,6 +4,7 @@ import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import {
     assertFullyVerified,
+    assertDriverVerified,
     assertPolicyAccepted,
     assertVehicleVerified,
 } from '../utils/verificationHelpers.js';
@@ -195,7 +196,7 @@ export const getListingById = async (req, res) => {
 
 // POST /api/rentals/bookings
 export const bookRental = async (req, res) => {
-    await assertFullyVerified(req.user.id);
+    await assertDriverVerified(req.user.id);
     await assertPolicyAccepted(req.user.id, 'RENTAL_TERMS');
 
     const { listingId, startDate, endDate } = req.body;

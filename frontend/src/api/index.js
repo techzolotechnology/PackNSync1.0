@@ -288,20 +288,18 @@ export const waitlistApi = {
 export const verificationsApi = {
     getStatus: () => api.get('/verifications/status'),
     getPolicyStatus: () => api.get('/verifications/policies/status'),
-    submit: (documentType, file, emergencyToken) => {
+    submit: (documentType, file, consent, redactionMasks = null) => {
         const form = new FormData();
         form.append('documentType', documentType);
-        form.append('emergencyToken', emergencyToken);
+        form.append('consent', String(Boolean(consent)));
+        if (documentType.startsWith('AADHAAR_') && redactionMasks) form.append('redactionMasks', JSON.stringify(redactionMasks));
         form.append('document', file);
         return api.post('/verifications/submit', form, { timeout: 45000 });
     },
-    connectDigiLocker: () => api.post('/verifications/digilocker/connect'),
-    syncCashfreeDigiLockerStatus: (verificationId) => api.post('/verifications/cashfree/digilocker/status', { verificationId }),
-    verifyDrivingLicenseWithCashfree: (licenseNumber, dateOfBirth) => api.post('/verifications/cashfree/driving-license', { licenseNumber, dateOfBirth }),
-    submitRc: (licensePlate) => api.post('/verifications/digilocker/rc', { licensePlate }),
-    uploadRcOcr: (licensePlate, file) => {
+    uploadRc: (licensePlate, file, consent) => {
         const form = new FormData();
         form.append('licensePlate', licensePlate);
+        form.append('consent', String(Boolean(consent)));
         form.append('rcImage', file);
         return api.post('/verifications/rc/upload', form, { timeout: 120000 });
     },

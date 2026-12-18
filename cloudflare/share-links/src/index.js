@@ -15,7 +15,7 @@
 // Keep in sync with backend/src/utils/linkPreview.js.
 const PREVIEW_BOT = /whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|telegrambot|slackbot|slack-imgproxy|linkedinbot|discordbot|pinterest|skypeuripreview|redditbot|applebot|googlebot|google-inspectiontool|bingbot|embedly|iframely|vkshare|snapchat|viber|line\/|kakaotalk|zalo|mastodon|bitlybot/i;
 
-const TRIP_PATH = /^\/t\/([A-Za-z0-9-]{1,64})\/?$/;
+const TRIP_PATH = /^\/(a\/)?t\/([A-Za-z0-9-]{1,64})\/?$/;
 const PREVIEW_TIMEOUT_MS = 8000;
 const PREVIEW_CACHE_SECONDS = 300;
 
@@ -94,15 +94,39 @@ export default {
     async fetch(request, env, ctx) {
         const { site, api } = settings(env);
         const url = new URL(request.url);
+        if (url.pathname === '/.well-known/assetlinks.json') {
+            const fingerprints = String(env.ANDROID_APP_SHA256_CERT_FINGERPRINTS || '')
+                .split(',')
+                .map((value) => value.replace(/:/g, '').trim().toUpperCase())
+                .filter((value) => /^[A-F0-9]{64}$/.test(value))
+                .map((value) => value.match(/.{2}/g).join(':'));
+            if (!fingerprints.length) return new Response('Android signing fingerprints are not configured.', { status: 503 });
+            return Response.json([{
+                relation: ['delegate_permission/common.handle_all_urls'],
+                target: {
+                    namespace: 'android_app',
+                    package_name: 'com.packandsync.app',
+                    sha256_cert_fingerprints: fingerprints,
+                },
+            }], { headers: { 'cache-control': 'public, max-age=3600' } });
+        }
         const match = url.pathname.match(TRIP_PATH);
         if (!match) return Response.redirect(`${site}/`, 302);
 
-        const tripId = match[1];
+        const appPath = Boolean(match[1]);
+        const tripId = match[2];
         const invite = url.searchParams.get('invite');
         const query = invite ? `?invite=${encodeURIComponent(invite)}` : '';
         const target = `${site}/trips/${tripId}${query}`;
+        const openApp = appPath || url.searchParams.get('openApp') === '1';
+        const isAndroid = /android/i.test(request.headers.get('user-agent') || '');
 
         if (!isLinkPreviewBot(request.headers.get('user-agent'))) {
+            if (openApp && isAndroid) {
+                const fallback = encodeURIComponent(target);
+                const intent = `intent://go.pickandsync.com/a/t/${tripId}${query}#Intent;scheme=https;package=com.packandsync.app;S.browser_fallback_url=${fallback};end`;
+                return new Response(null, { status: 302, headers: { location: intent, 'cache-control': 'no-store' } });
+            }
             return new Response(null, {
                 status: 302,
                 headers: { location: target, 'cache-control': 'no-store' },

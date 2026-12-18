@@ -246,6 +246,105 @@
     align-items: end;
 }
 
+.verify-document-upload {
+    grid-column: 2 / -1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+}
+
+.verify-document-upload .aadhaar-redaction,
+.verify-document-upload .verify-mask-error {
+    grid-column: 1 / -1;
+}
+
+.aadhaar-redaction {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 0;
+}
+
+.aadhaar-redaction > p,
+.verify-mask-error {
+    margin: 0;
+    color: var(--clr-text-secondary);
+    font-size: 0.82rem;
+    line-height: 1.5;
+}
+
+.verify-mask-error { color: #b91c1c; }
+
+.aadhaar-redaction-preview {
+    position: relative;
+    width: min(100%, 32rem);
+    overflow: hidden;
+    border: 1px solid var(--clr-border);
+    border-radius: var(--radius-md);
+    background: #101820;
+    touch-action: none;
+    cursor: crosshair;
+    user-select: none;
+}
+
+.aadhaar-redaction-preview img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    pointer-events: none;
+}
+
+.aadhaar-mask {
+    position: absolute;
+    background: #000;
+    border: 1px solid #fff;
+    pointer-events: none;
+}
+
+.aadhaar-mask-controls {
+    display: grid;
+    gap: 0.65rem;
+}
+
+.aadhaar-mask-controls fieldset {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.7rem;
+    border: 1px solid var(--clr-border);
+    border-radius: var(--radius-md);
+}
+
+.aadhaar-mask-controls legend {
+    padding: 0 0.35rem;
+    color: var(--clr-text-secondary);
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.aadhaar-mask-controls label {
+    display: grid;
+    gap: 0.2rem;
+    color: var(--clr-text-secondary);
+    font-size: 0.75rem;
+}
+
+.aadhaar-mask-controls input { width: 100%; }
+
+.aadhaar-redaction-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.aadhaar-redaction-actions > span {
+    flex: 1 1 100%;
+    color: var(--clr-text-secondary);
+    font-size: 0.8rem;
+}
+
 .verify-rc-form label {
     display: flex;
     flex-direction: column;
@@ -367,6 +466,7 @@
 
     .verify-row-mark { grid-area: mark; align-self: start; }
     .verify-row-copy { grid-area: copy; }
+    .verify-document-upload { grid-column: 2 / -1; }
     .verify-pill {
         grid-area: pill;
         justify-self: start;

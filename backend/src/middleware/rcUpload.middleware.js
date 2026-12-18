@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { VERIFICATION_UPLOAD_DIR } from './verificationUpload.middleware.js';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
@@ -10,16 +12,10 @@ if (!fs.existsSync(RC_UPLOAD_DIR)) {
     fs.mkdirSync(RC_UPLOAD_DIR, { recursive: true });
 }
 
-const MIME_EXT = { 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 
 const storage = multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, RC_UPLOAD_DIR),
-    filename: (req, file, cb) => {
-        // Extension from the validated mimetype, never the client filename (no .html uploads).
-        const ext = MIME_EXT[file.mimetype] || '.jpg';
-        const safePlate = String(req.body?.licensePlate || 'rc').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-        cb(null, `${req.user.id}_${safePlate}_${Date.now()}${ext}`);
-    },
+    destination: (_req, _file, cb) => cb(null, VERIFICATION_UPLOAD_DIR),
+    filename: (_req, _file, cb) => cb(null, randomUUID() + '.jpg'),
 });
 
 const fileFilter = (_req, file, cb) => {

@@ -1,11 +1,11 @@
+import { verificationCutoff } from '../utils/verificationRetention.js';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { notifyUser } from '../utils/notify.js';
 import { logAdminAction } from '../utils/audit.js';
 import { assertRoadVehicle, ROAD_TYPES } from '../utils/vehicleCategories.js';
-import { removeVerificationUpload } from '../middleware/verificationUpload.middleware.js';
-
-const identityKyc = (record) => ['AADHAAR', 'DL'].includes(record.documentType);
+import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
+import { deletePrivateVerificationDocument } from '../utils/privateVerificationDocuments.js';
 
 // GET /api/admin/verifications
 export const listVerifications = async (req, res) => {
@@ -27,7 +27,11 @@ export const listVerifications = async (req, res) => {
         prisma.verification.count({ where }),
     ]);
 
-    res.json({ success: true, data: verifications, pagination: { page: Number(page), total } });
+    const safeVerifications = verifications.map(({ id, userId, documentType, documentNumber, documentUrl, status, rejectionReason, verifiedAt, createdAt, user }) => ({
+        id, userId, documentType, documentNumber: documentType === 'RC' ? documentNumber : null,
+        documentUrl, status, rejectionReason, verifiedAt, createdAt, user,
+    }));
+    res.set('Cache-Control', 'private, no-store').json({ success: true, data: safeVerifications, pagination: { page: Number(page), total } });
 };
 
 // PUT /api/admin/verifications/:id/approve
@@ -37,26 +41,42 @@ export const approveVerification = async (req, res) => {
         include: { user: true },
     });
     if (!verification) throw new AppError('Verification not found.', 404);
-    if (identityKyc(verification) && verification.status !== 'PENDING') {
-        throw new AppError('Only documents submitted for emergency review can be approved here.', 409);
-    }
-
-    const updated = await prisma.verification.update({
-        where: { id: verification.id, ...(identityKyc(verification) ? { status: 'PENDING' } : {}) },
-        data: { status: 'VERIFIED', verifiedAt: new Date(), rejectionReason: null },
-    });
-    removeVerificationUpload(verification.documentUrl);
-
-    if (verification.documentType === 'RC' && verification.documentNumber) {
-        await prisma.vehicle.updateMany({
-            where: {
-                ownerId: verification.userId,
-                licensePlate: verification.documentNumber,
-                type: { in: ROAD_TYPES },
-            },
-            data: { isVerified: true },
+    if (verification.status !== 'PENDING') throw new AppError('Only pending documents can be approved.', 409);
+    if (verification.createdAt <= verificationCutoff()) throw new AppError('This submission has expired.', 409);
+    let rcVehicle = null;
+    if (verification.documentType === 'RC') {
+        if (!verification.documentNumber?.trim()) throw new AppError('A registration number is required to approve an RC.', 409);
+        rcVehicle = await prisma.vehicle.findFirst({
+            where: { ownerId: verification.userId, licensePlate: verification.documentNumber, type: { in: ROAD_TYPES } },
+            select: { id: true, images: true, ownerId: true, licensePlate: true },
         });
+        if (!rcVehicle) throw new AppError('The vehicle record for this RC no longer exists.', 409);
+        const latest = await latestVehicleRc(prisma, rcVehicle);
+        if (latest?.id !== verification.id || latest.status !== 'PENDING') {
+            throw new AppError('This RC is no longer current. Refresh the review queue.', 409);
+        }
+        if (!Array.isArray(rcVehicle.images) || rcVehicle.images.length < 3) {
+            throw new AppError('This vehicle needs at least three clear photos before its RC can be approved.', 409);
+        }
     }
+    const updated = await prisma.$transaction(async (db) => {
+        const record = await db.verification.update({
+            where: { id: verification.id, status: 'PENDING' },
+            data: { status: 'VERIFIED', verifiedAt: new Date(), rejectionReason: null },
+        });
+        if (rcVehicle) await db.vehicle.update({ where: { id: rcVehicle.id, ownerId: verification.userId, licensePlate: verification.documentNumber }, data: { isVerified: true, rcUrl: null } });
+        await db.adminAuditLog.create({ data: {
+            adminId: req.user?.id || null, action: 'KYC_APPROVE', targetType: 'VERIFICATION', targetId: verification.id,
+            summary: `Approved ${verification.documentType}`,
+            metadata: { userId: verification.userId },
+        } });
+        return record;
+    });
+    try {
+        if (await deletePrivateVerificationDocument(verification)) {
+            await prisma.verification.updateMany({ where: { id: verification.id, status: 'VERIFIED' }, data: { documentUrl: null, digiLockerId: null } });
+        } else console.warn('[KYC] Approved document deletion queued for retry.');
+    } catch { console.warn('[KYC] Approved document cleanup queued for retry.'); }
 
     await notifyUser({
         userId: verification.userId,
@@ -66,12 +86,7 @@ export const approveVerification = async (req, res) => {
         data: { verificationId: verification.id, documentType: verification.documentType },
     });
 
-    await logAdminAction(req, {
-        action: 'KYC_APPROVE', targetType: 'VERIFICATION', targetId: verification.id,
-        summary: `Approved ${verification.documentType} for ${verification.user?.name || verification.userId}`,
-    });
-
-    res.json({ success: true, data: updated, message: 'Verification approved.' });
+    res.json({ success: true, data: { id: updated.id, documentType: updated.documentType, status: updated.status, verifiedAt: updated.verifiedAt }, message: 'Verification approved.' });
 };
 
 // PUT /api/admin/verifications/:id/reject
@@ -79,29 +94,38 @@ export const rejectVerification = async (req, res) => {
     const { reason } = req.body;
     const verification = await prisma.verification.findUnique({ where: { id: req.params.id } });
     if (!verification) throw new AppError('Verification not found.', 404);
-    if (identityKyc(verification) && verification.status !== 'PENDING') {
-        throw new AppError('Only documents submitted for emergency review can be rejected here.', 409);
-    }
-
-    const updated = await prisma.verification.update({
-        where: { id: verification.id, ...(identityKyc(verification) ? { status: 'PENDING' } : {}) },
-        data: {
-            status: 'REJECTED',
-            verifiedAt: null,
-            rejectionReason: reason ? String(reason).slice(0, 300) : null,
-        },
-    });
-    removeVerificationUpload(verification.documentUrl);
-
-    if (verification.documentType === 'RC' && verification.documentNumber) {
-        await prisma.vehicle.updateMany({
-            where: {
-                ownerId: verification.userId,
-                licensePlate: verification.documentNumber,
+    if (verification.status !== 'PENDING') throw new AppError('Only pending documents can be rejected.', 409);
+    const updated = await prisma.$transaction(async (db) => {
+        const record = await db.verification.update({
+            where: { id: verification.id, status: 'PENDING' },
+            data: {
+                status: 'REJECTED', verifiedAt: null,
+                rejectionReason: reason ? String(reason).slice(0, 300) : null,
             },
-            data: { isVerified: false },
         });
-    }
+        if (verification.documentType === 'RC' && verification.documentNumber) {
+            const vehicles = await db.vehicle.findMany({
+                where: { ownerId: verification.userId, licensePlate: verification.documentNumber },
+                select: { id: true },
+            });
+            const vehicleIds = vehicles.map(({ id }) => id);
+            if (vehicleIds.length) {
+                await db.vehicle.updateMany({ where: { id: { in: vehicleIds } }, data: { isVerified: false, rcUrl: null } });
+                await db.rentalListing.updateMany({ where: { vehicleId: { in: vehicleIds } }, data: { isActive: false } });
+            }
+        }
+        await db.adminAuditLog.create({ data: {
+            adminId: req.user?.id || null, action: 'KYC_REJECT', targetType: 'VERIFICATION', targetId: record.id,
+            summary: `Rejected ${record.documentType}`,
+            metadata: { userId: record.userId },
+        } });
+        return record;
+    });
+    try {
+        if (await deletePrivateVerificationDocument(verification)) {
+            await prisma.verification.updateMany({ where: { id: verification.id, status: 'REJECTED' }, data: { documentUrl: null, digiLockerId: null } });
+        } else console.warn('[KYC] Rejected document deletion queued for retry.');
+    } catch { console.warn('[KYC] Rejected document cleanup queued for retry.'); }
 
     await notifyUser({
         userId: verification.userId,
@@ -113,13 +137,36 @@ export const rejectVerification = async (req, res) => {
         data: { verificationId: verification.id, documentType: verification.documentType, reason: reason || null },
     });
 
-    await logAdminAction(req, {
-        action: 'KYC_REJECT', targetType: 'VERIFICATION', targetId: updated.id,
-        summary: `Rejected ${updated.documentType}${reason ? `: ${reason}` : ''}`,
-        metadata: { userId: updated.userId, reason: reason || null },
-    });
+    res.json({ success: true, data: { id: updated.id, documentType: updated.documentType, status: updated.status, rejectionReason: updated.rejectionReason }, message: 'Verification rejected.' });
+};
 
-    res.json({ success: true, data: updated, message: 'Verification rejected.' });
+// GET /api/admin/verification-documents/:id — time-limited access after admin MFA.
+export const getVerificationDocument = async (req, res) => {
+    const record = await prisma.verification.findUnique({ where: { id: req.params.id } });
+    const privateRef = String(record?.digiLockerId || '');
+    if (!record || record.status !== 'PENDING' || record.createdAt <= verificationCutoff() || !privateRef.startsWith('cloudinary://') || !isCloudinaryConfigured()) {
+        throw new AppError('Private document is unavailable. Ask the user to submit it again.', 404);
+    }
+    const publicId = privateRef.slice('cloudinary://'.length);
+    const url = cloudinary.utils.private_download_url(publicId, 'jpg', {
+        expires_at: Math.floor(Date.now() / 1000) + 60,
+        resource_type: 'image',
+        type: 'authenticated',
+    });
+    let image;
+    try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+        if (!response.ok) throw new Error();
+        image = Buffer.from(await response.arrayBuffer());
+    } catch {
+        // Storage errors can contain signed URLs.
+        throw new AppError('Private document could not be retrieved.', 502);
+    }
+    await logAdminAction(req, {
+        action: 'KYC_DOCUMENT_VIEW', targetType: 'VERIFICATION', targetId: record.id,
+        summary: 'Accessed a private verification document.',
+    });
+    res.set('Cache-Control', 'private, no-store').type('image/jpeg').send(image);
 };
 
 // GET /api/admin/vehicles
@@ -136,29 +183,31 @@ export const listVehiclesForReview = async (req, res) => {
     res.json({ success: true, data: vehicles });
 };
 
+async function latestVehicleRc(db, vehicle) {
+    if (!vehicle.licensePlate?.trim()) return null;
+    return db.verification.findFirst({
+        where: { userId: vehicle.ownerId, documentType: 'RC', documentNumber: vehicle.licensePlate },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, status: true },
+    });
+}
+
 // PUT /api/admin/vehicles/:id/verify
 export const verifyVehicle = async (req, res) => {
     const vehicle = await prisma.vehicle.findUnique({ where: { id: req.params.id } });
     if (!vehicle) throw new AppError('Vehicle not found.', 404);
     assertRoadVehicle(vehicle);
-
-    const updated = await prisma.vehicle.update({
-        where: { id: vehicle.id },
-        data: { isVerified: true },
-    });
-
-    if (vehicle.licensePlate) {
-        const existing = await prisma.verification.findFirst({
-            where: { userId: vehicle.ownerId, documentType: 'RC', documentNumber: vehicle.licensePlate },
-            orderBy: { createdAt: 'desc' },
-        });
-        if (existing && existing.status !== 'VERIFIED') {
-            await prisma.verification.update({
-                where: { id: existing.id },
-                data: { status: 'VERIFIED', verifiedAt: new Date(), rejectionReason: null },
-            });
-        }
+    if (!Array.isArray(vehicle.images) || vehicle.images.length < 3) {
+        throw new AppError('The host must add at least three vehicle photos before approval.', 409);
     }
+    const updated = await prisma.$transaction(async (db) => {
+        const rc = await latestVehicleRc(db, vehicle);
+        if (rc?.status !== 'VERIFIED') throw new AppError('Approve the latest uploaded RC in document review first.', 409);
+        return db.vehicle.update({
+            where: { id: vehicle.id, ownerId: vehicle.ownerId, licensePlate: vehicle.licensePlate },
+            data: { isVerified: true },
+        });
+    }, { isolationLevel: 'Serializable' });
 
     await notifyUser({
         userId: vehicle.ownerId,
@@ -183,33 +232,27 @@ export const rejectVehicle = async (req, res) => {
     if (!vehicle) throw new AppError('Vehicle not found.', 404);
     assertRoadVehicle(vehicle);
 
-    const updated = await prisma.vehicle.update({
-        where: { id: vehicle.id },
-        data: { isVerified: false },
-    });
-
-    // Deactivate listings for unverified vehicles
-    await prisma.rentalListing.updateMany({
-        where: { vehicleId: vehicle.id },
-        data: { isActive: false },
-    });
-
-    if (vehicle.licensePlate) {
-        const existing = await prisma.verification.findFirst({
-            where: { userId: vehicle.ownerId, documentType: 'RC', documentNumber: vehicle.licensePlate },
-            orderBy: { createdAt: 'desc' },
-        });
-        if (existing && existing.status !== 'REJECTED') {
-            await prisma.verification.update({
-                where: { id: existing.id },
+    const updated = await prisma.$transaction(async (db) => {
+        const rc = await latestVehicleRc(db, vehicle);
+        if (rc?.status === 'PENDING') {
+            throw new AppError('Reject the pending RC in document review so its private photo is deleted.', 409);
+        }
+        if (rc?.status === 'VERIFIED') {
+            await db.verification.update({
+                where: { id: rc.id, status: 'VERIFIED' },
                 data: {
-                    status: 'REJECTED',
-                    verifiedAt: null,
+                    status: 'REJECTED', verifiedAt: null,
                     rejectionReason: reason ? String(reason).slice(0, 300) : null,
                 },
             });
         }
-    }
+        const record = await db.vehicle.update({
+            where: { id: vehicle.id, ownerId: vehicle.ownerId, licensePlate: vehicle.licensePlate },
+            data: { isVerified: false },
+        });
+        await db.rentalListing.updateMany({ where: { vehicleId: vehicle.id }, data: { isActive: false } });
+        return record;
+    }, { isolationLevel: 'Serializable' });
 
     await notifyUser({
         userId: vehicle.ownerId,
