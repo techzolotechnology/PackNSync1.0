@@ -60,11 +60,11 @@
 - [ ] Measure conversion, refunds, support burden, and repeat usage by cohort; verify payment settlement independently.
 - [ ] Expand geography/features only after repeat group use and reliable unit economics are demonstrated.
 
-## Current evidence and limits (17 Dec 2026)
+## Current evidence and limits (19 Dec 2026)
 
-- Share-link and manual-verification code is in open draft PR [#72](https://github.com/techzolotechnology/PackNSync1.0/pull/72), head `7b0fb2aa764257bb766822f6fc1a396f54e3886b`. Both GitHub Actions checks passed on this revision; the PR is not merged and has not been deployed.
-- Local customer deep-link tests pass 5/5, including malformed URL encoding. Backend verification controller, admin review, verification state, and retention tests pass 15/15. Worker tests pass 10/10 and `wrangler deploy --dry-run` succeeds with the public Play App Signing certificate fingerprint configured.
-- Rechecked live: `https://go.pickandsync.com/.well-known/assetlinks.json` and `https://go.pickandsync.com/a/t/phase1-live-probe` both return `302` to `https://pickandsync.com/`; the Android association file and app-aware route are therefore not live. Cloudflare authentication is required to publish the Worker. `https://api.pickandsync.com/health` timed out in this check; this is not evidence that the API is healthy or down.
+- Share-link and manual-verification code is in open draft PR [#72](https://github.com/techzolotechnology/PackNSync1.0/pull/72). It is not merged and KYC is not deployed. The latest GitHub CI run was still in progress when checked; prior green runs do not establish this revision's status.
+- Local customer deep-link tests passed 5/5; the latest backend suite passed 295/295. Customer and host web exports and host lint passed after adding in-app KYC upload. These checks do not prove the Play-signed device flow or live private storage behavior.
+- Rechecked live: `https://api.pickandsync.com/health`, `/api/trips?limit=1`, and `https://pickandsync.com/` returned HTTP 200. The Cloudflare share Worker passed all eight checks with a real public trip ID, including `assetlinks.json`, browser fallback and Android intent. The app-aware route is live; actual Android app opening remains unverified.
 - ADB currently reports no connected devices. Earlier inspection found customer and host apps installed at Android version code 18 (customer 1.1.2; host 1.2.2), but app-link behavior cannot be retested while disconnected. Both manifests reserve version code 19. No new build has been started; owner screen review and explicit build approval are required first.
 - Manual verification code and UI exist, but production Aadhaar handling is gated on qualified legal/privacy review and real storage/access/deletion verification using synthetic documents. The reviewer handoff checklist at [kyc-production-review-checklist.md](./kyc-production-review-checklist.md) records implementation facts and questions, not legal approval.
 - Phase 1 remains open. Later phases need real groups, real pilot evidence, and production operational measurements; they cannot be marked complete from code inspection alone.
