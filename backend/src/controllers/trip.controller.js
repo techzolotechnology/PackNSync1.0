@@ -174,10 +174,17 @@ export const getTripById = async (req, res) => {
         : false;
     // 404 rather than 403 so private trip ids are not confirmed to outsiders.
     if (!trip || (!canViewTrip(trip, req.user) && !viaInvite)) throw new AppError('Trip not found.', 404);
+    const canReviewRequests = req.user?.role === 'ADMIN' || trip.organizerId === req.user?.id;
+    const visibleTrip = {
+        ...trip,
+        members: (trip.members || []).filter((member) => (
+            canReviewRequests || member.status === 'APPROVED' || member.userId === req.user?.id
+        )),
+    };
     res.json({
         success: true,
         data: {
-            ...(await withVerificationFlags(trip)), viaInvite,
+            ...(await withVerificationFlags(visibleTrip)), viaInvite,
             shareUrl: shareTripUrl(req, trip.id), appShareUrl: appShareTripUrl(req, trip.id),
         },
     });

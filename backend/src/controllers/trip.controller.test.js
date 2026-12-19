@@ -2,13 +2,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../utils/prisma.js', () => ({
   prisma: {
-    trip: { findMany: vi.fn(), count: vi.fn() },
+    trip: { findMany: vi.fn(), findUnique: vi.fn(), count: vi.fn() },
     tripMember: { findMany: vi.fn() },
   },
 }));
+vi.mock('../utils/verificationHelpers.js', () => ({
+  getUserVerificationState: vi.fn(async () => ({ isFullyVerified: false })),
+  assertFullyVerified: vi.fn(),
+}));
+vi.mock('../utils/tripInvites.js', () => ({
+  appShareTripUrl: vi.fn(() => 'https://go.example.test/trip'),
+  isValidTripInvite: vi.fn(async () => false),
+  shareTripUrl: vi.fn(() => 'https://example.test/trip'),
+}));
 
 import { prisma } from '../utils/prisma.js';
-import { getTrips } from './trip.controller.js';
+import { getTripById, getTrips } from './trip.controller.js';
 
 describe('public trip list budget access flags', () => {
   const trips = [
@@ -41,5 +50,60 @@ describe('public trip list budget access flags', () => {
     const result = await list(undefined);
     expect(result.every(trip => trip.canCheckBudget === false)).toBe(true);
     expect(prisma.tripMember.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('trip detail membership privacy', () => {
+  const trip = {
+    id: 'trip-1', isPublic: true, organizerId: 'organizer',
+    organizer: { id: 'organizer', name: 'Organizer' },
+    members: [
+      { userId: 'organizer', status: 'APPROVED', user: { id: 'organizer', name: 'Organizer' } },
+      { userId: 'member', status: 'APPROVED', user: { id: 'member', name: 'Member' } },
+      { userId: 'pending-a', status: 'PENDING', user: { id: 'pending-a', name: 'Pending A' } },
+      { userId: 'pending-b', status: 'PENDING', user: { id: 'pending-b', name: 'Pending B' } },
+      { userId: 'declined', status: 'REJECTED', user: { id: 'declined', name: 'Declined' } },
+    ],
+    itineraryItems: [], announcements: [],
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prisma.trip.findUnique.mockResolvedValue(trip);
+  });
+
+  async function read(user, source = trip, query = {}) {
+    prisma.trip.findUnique.mockResolvedValue(source);
+    const res = { json: vi.fn() };
+    await getTripById({ params: { id: source.id }, query, user }, res);
+    return res.json.mock.calls[0][0].data;
+  }
+
+  it('shows only approved members to a logged-out public visitor', async () => {
+    const result = await read(undefined);
+    expect(result.members.map(({ status }) => status)).toEqual(['APPROVED', 'APPROVED']);
+    expect(result.members.some(({ userId }) => userId.startsWith('pending'))).toBe(false);
+  });
+
+  it('shows approved members and only the viewer’s own pending request to a non-organizer', async () => {
+    const result = await read({ id: 'pending-a', role: 'USER' });
+    expect(result.members.map(({ userId, status }) => [userId, status])).toEqual([
+      ['organizer', 'APPROVED'], ['member', 'APPROVED'], ['pending-a', 'PENDING'],
+    ]);
+  });
+
+  it('keeps all membership states visible to the organizer and admin reviewer', async () => {
+    const organizer = await read({ id: 'organizer', role: 'USER' });
+    expect(organizer.members).toHaveLength(5);
+    const admin = await read({ id: 'moderator', role: 'ADMIN' });
+    expect(admin.members).toHaveLength(5);
+  });
+
+  it('shows only approved members to an invited visitor of a private trip', async () => {
+    const privateTrip = { ...trip, isPublic: false };
+    const { isValidTripInvite } = await import('../utils/tripInvites.js');
+    isValidTripInvite.mockResolvedValueOnce(true);
+    const result = await read({ id: 'invitee', role: 'USER' }, privateTrip, { invite: 'valid-code' });
+    expect(result.members.map(({ userId }) => userId)).toEqual(['organizer', 'member']);
   });
 });
