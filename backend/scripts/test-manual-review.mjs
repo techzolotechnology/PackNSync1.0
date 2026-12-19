@@ -1,7 +1,6 @@
 // Run only against the disposable PostgreSQL database used by integration CI.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import express from 'express';
 import 'express-async-errors';
 import jwt from 'jsonwebtoken';
@@ -24,14 +23,17 @@ const { verificationRouter } = await import('../src/routes/verification.routes.j
 const { adminRouter } = await import('../src/routes/admin.routes.js');
 const { expirePendingVerificationDocuments } = await import('../src/utils/verificationRetention.js');
 const images = new Map();
-cloudinary.uploader.upload = async (file, options) => {
-    assert.equal(options.type, 'authenticated');
-    const id = randomUUID();
-    const bytes = await readFile(file);
-    assert.equal((await sharp(bytes).metadata()).format, 'jpeg');
-    images.set(id, bytes);
-    return { public_id: id };
-};
+cloudinary.uploader.upload_stream = (options, callback) => ({
+    end: (bytes) => {
+        void (async () => {
+            assert.equal(options.type, 'authenticated');
+            const id = randomUUID();
+            assert.equal((await sharp(bytes).metadata()).format, 'jpeg');
+            images.set(id, Buffer.from(bytes));
+            callback(null, { public_id: id });
+        })().catch(callback);
+    },
+});
 cloudinary.uploader.destroy = async (id, options) => {
     assert.equal(options.type, 'authenticated');
     return { result: images.delete(id) ? 'ok' : 'not found' };
