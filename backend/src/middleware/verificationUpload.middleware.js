@@ -6,10 +6,12 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import sharp from 'sharp';
 import { createWorker } from 'tesseract.js';
-import {
+import ZXing from '@zxing/library';
+
+const {
     BinaryBitmap, ChecksumException, FormatException,
     HybridBinarizer, NotFoundException, QRCodeReader, RGBLuminanceSource,
-} from '@zxing/library';
+} = ZXing;
 
 const require = createRequire(import.meta.url);
 const aadhaarOcrLanguagePath = path.join(path.dirname(require.resolve('@tesseract.js-data/eng')), '4.0.0_best_int');
