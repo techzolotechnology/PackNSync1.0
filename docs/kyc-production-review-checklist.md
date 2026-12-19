@@ -24,6 +24,16 @@ Record the reviewer, organization, review date, jurisdiction(s), written advice,
 - Are access logging, reviewer least privilege, MFA recovery, incident response, breach notification and user deletion workflows sufficient and assigned to named owners?
 - Does the policy accurately distinguish manual platform review from government, UIDAI, issuer or official licence verification?
 
+### Aadhaar regulatory research — 20 December 2026
+
+This is issue-spotting from primary UIDAI/MeitY materials, not legal advice or a determination that PickAndSync may collect these documents.
+
+- UIDAI's Aadhaar (Sharing of Information) Regulations require an entity collecting an Aadhaar number or a document containing it to state the lawful purpose, explain whether submission is mandatory or voluntary and any alternatives, obtain consent, protect confidentiality, transmit securely, and not retain it longer than necessary for the consented purpose. See [UIDAI regulations 2016, regulations 5–6](https://www.uidai.gov.in/images/8_The_Aadhaar_Sharing_of_Information_Regulations_2016.pdf).
+- The [UIDAI Aadhaar offline verification handbook (January 2026)](https://www.uidai.gov.in/images/OVSE_Playbook.pdf) describes secure QR, paperless offline e-KYC, e-Aadhaar and Aadhaar-app credentials as verification methods. The current feature instead asks people to obscure the number and QR, uploads the remaining card image for human review, and does not validate a UIDAI signature. It must not be described as Aadhaar/UIDAI verification; counsel must decide whether this collection and manual check are lawful and necessary for the stated platform purposes.
+- UIDAI's current regulations state that an Offline Verification Seeking Entity must verify UIDAI's digital signature in the secure QR before accepting Aadhaar as proof of identity. Counsel must determine PickAndSync's legal status and the route that applies. If Aadhaar is to be accepted as proof, implement an applicable UIDAI-compatible signature-verification flow; otherwise use an alternative identity method that counsel approves. Do not treat a visually reviewed, masked image as Aadhaar-authenticated. Do not infer that OVSE registration is always required: UIDAI distinguishes Aadhaar-app verifiable-credential flows from secure-QR/e-Aadhaar checks.
+- The [Digital Personal Data Protection Rules, 2025 Gazette](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf) was notified 13 November 2025 with staggered commencement. Counsel should map the operative provisions and dates to the planned launch and notice; do not treat the whole instrument as already commenced based only on its publication.
+- Preserve a viable alternative for a person who does not or cannot submit Aadhaar unless counsel confirms a specific legal basis for requiring it. The app's current mandatory identity gate needs explicit review against that principle and the product's actual service model.
+
 ## Required production storage/security evidence
 
 Run only with synthetic, non-identifying images in staging or an approved isolated test account; never use an employee's real identity documents as test fixtures.
@@ -52,4 +62,5 @@ Run only with synthetic, non-identifying images in staging or an approved isolat
 - Production deployment/storage exercise: **not verified**.
 - Aadhaar masking: **browser editor and server-side mask application implemented with synthetic pixel checks; semantic placement and authenticated end-to-end testing remain open; native Aadhaar editor is implemented but device upload remains unverified**.
 - Qualified privacy/legal review: **not completed**.
+- Aadhaar route decision: **open**. Current masked-card manual review is not a UIDAI signature-verified offline flow; no production Aadhaar collection until counsel records an approved route and notice.
 - Production KYC activation: **must remain gated** until both items above have evidence and owner approval.
