@@ -2,6 +2,8 @@
 
 **Goal:** Make PickAndSync a trusted, focused group-trip coordination product, prove repeat use with real groups, and grow only after evidence of demand.
 
+**Current status:** Phase 1 remains active. The proposed KYC changes are in open draft PR [#72](https://github.com/techzolotechnology/PackNSync1.0/pull/72) and are not live. The separate share Worker is deployed and currently passes its live route checks.
+
 ## Gate 0 — Required product changes
 
 - [x] Backend and website support manual Aadhaar/PAN sides, driver licence sides, and host RC review with private storage, consent, admin MFA, audit trail, and retention cleanup.
@@ -9,16 +11,16 @@
 - [x] App-originated trip links have a distinct Android App Link route and website fallback; website shares remain website URLs.
 - [x] Set the next Android release metadata above the installed production builds (version code 19; customer 1.1.3, host 1.2.3). Test-signed QA APKs are prepared with separate `.phaseone` package names; installation and screen review are still pending because ADB currently detects no device.
 - [x] Deploy Cloudflare route and Android `assetlinks.json` using the configured Play App Signing SHA-256 certificate. The live association and redirect checks pass. Device association with a Play-signed release remains unverified.
-- [ ] Review affected screens with the owner before any release build or Play submission. The current approval covers local QA only.
+- [ ] Owner review of affected Android screens is incomplete. Show the actual screens and obtain separate build approval before any Play submission.
 - [ ] Complete qualified privacy/legal review of Aadhaar collection, masking, retention, and reviewer access before production KYC rollout, using the [production review checklist](./kyc-production-review-checklist.md).
 - [ ] Verify document storage and deletion behavior against the production storage account, not only mocked tests.
 - [x] Add in-app document capture/upload and review status for supported document types in the signed-in customer and host apps. Aadhaar masking editor is now wired into both app screens and server-side masking is applied before private storage; Android device upload with synthetic documents remains unverified and production collection remains gated.
-- [x] Make admin document decisions durable before deleting private images. Reviewed images cannot be fetched through the reviewer endpoint, and failed deletions retain references for scheduled retry. Backend suite now passes 307/307; production storage and deletion still need direct verification.
+- [x] Make admin document decisions durable before deleting private images. Reviewed images cannot be fetched through the reviewer endpoint, and failed deletions retain references for scheduled retry. Backend suite passes 308 tests; production storage and deletion still need direct verification.
 
 ## Phase 1 — Production and release reliability
 
 - [ ] Merge the implementation PR only after review and gates above.
-- [ ] Deploy website, backend, and share Worker; verify live health, migrations, short links, Android association file, and website fallback.
+- [ ] Deploy the PR's website/backend changes after review and legal gate; verify production migrations and KYC behavior. The existing website/API health endpoints and separately deployed share Worker are currently healthy, with live link/fallback checks passing.
 - [ ] Owner reviews affected Android screens, then separately authorizes a build; install and test app links on devices with and without the app.
 - [ ] Verify KYC upload, restricted reviewer access, approval/rejection, deletion, retention job, and notifications with synthetic documents in staging.
 - [ ] Record outages, crash-free sessions, response latency, and support incidents. Do not call the phase complete while a release or live check is pending.
@@ -79,3 +81,11 @@
 - Backend and frontend production dependency audits report zero vulnerabilities. Electron, Electron Builder, Vite and Vitest were upgraded; the tar dependency used by Electron packaging and node-gyp is resolved to 8.1.10, eliminating the high advisory. The complete workspace audit still reports 17 moderate advisories in development/build dependencies, including Electron packaging, Expo fingerprint and ESLint tooling. These remain an unclosed release-engineering gate.
 - Aadhaar scan now uses a bundled English language model, a reused serialized OCR worker, and a private OS-temp model cache; automated runtime integration test with synthetic images passed, and no repository model artifact is produced. No real identity document was used.
 - Phase 1 remains open. Later phases need real groups, real pilot evidence, and production operational measurements; they cannot be marked complete from code inspection alone.
+
+### Evidence refresh — 20 December 2026 (latest)
+
+- PR #72 is open and draft at head `5cf4c9ce02b416f433524a6fbfa7cec92e1ce2a2`. Its CI passes on this exact revision: both `Owned inspections · PostgreSQL and HTTP` and `Install · Lint · Build` succeeded. The test fixture was updated to mock Cloudinary's streaming upload API; PostgreSQL-backed synthetic manual-review and trip-link integration scripts also pass locally against a disposable database.
+- Rechecked the live API health and readiness endpoints and website root: all returned HTTP 200. The live trip-link checker passed all 8 assertions for API/website links, Android intent fallback, browser fallback, and Play association metadata. This does not prove the app opens on a physical device.
+- After the owner reported reconnecting and unlocking the Motorola, `adb devices -l` still returned no devices. Windows PnP also reported no present Motorola/Android/ADB device. The QA APKs exist in `C:/Users/hp/Downloads/PickAndSync-Phase1-QA/`, but neither has been installed or reviewed on-device in this check. No Play submission is authorized.
+- The production KYC path remains unverified: no synthetic upload, reviewer access, provider deletion, retention cleanup, or production database/storage exercise has been run. Do not enable collection until qualified legal/privacy review chooses an Aadhaar-compliant path and the owner approves the exact notices and flow.
+- PR #72 contains the proposed KYC/frontend/backend changes and is not merged or deployed. The live website/API checks above describe the currently deployed service only; they are not evidence that the proposed KYC behavior is live.
