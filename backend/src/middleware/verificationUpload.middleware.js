@@ -2,8 +2,54 @@ import multer from 'multer';
 import path from 'node:path';
 import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import sharp from 'sharp';
+import { createWorker } from 'tesseract.js';
+import {
+    BinaryBitmap, ChecksumException, FormatException,
+    HybridBinarizer, NotFoundException, QRCodeReader, RGBLuminanceSource,
+} from '@zxing/library';
+
+const require = createRequire(import.meta.url);
+const aadhaarOcrLanguagePath = path.join(path.dirname(require.resolve('@tesseract.js-data/eng')), '4.0.0_best_int');
+const aadhaarOcrCachePath = path.join(tmpdir(), 'pickandsync-aadhaar-ocr');
+fs.mkdirSync(aadhaarOcrCachePath, { recursive: true, mode: 0o700 });
+let aadhaarOcrWorkerPromise;
+let aadhaarOcrQueue = Promise.resolve();
+
+function getAadhaarOcrWorker() {
+    if (!aadhaarOcrWorkerPromise) {
+        aadhaarOcrWorkerPromise = createWorker('eng', 1, {
+            langPath: aadhaarOcrLanguagePath,
+            cachePath: aadhaarOcrCachePath,
+            gzip: true,
+            logger: () => {},
+        }).then((worker) => {
+            // Reuse OCR across uploads without letting its idle thread keep a CLI/test process alive.
+            worker.worker?.unref?.();
+            return worker;
+        }).catch((error) => {
+            aadhaarOcrWorkerPromise = null;
+            throw error;
+        });
+    }
+    return aadhaarOcrWorkerPromise;
+}
+
+function recognizeAadhaarText(image) {
+    const task = aadhaarOcrQueue.then(async () => {
+        const worker = await getAadhaarOcrWorker();
+        worker.worker?.ref?.();
+        try {
+            return await worker.recognize(image);
+        } finally {
+            worker.worker?.unref?.();
+        }
+    });
+    aadhaarOcrQueue = task.then(() => undefined, () => undefined);
+    return task;
+}
 
 export const VERIFICATION_UPLOAD_DIR = path.join(tmpdir(), 'pickandsync-verification');
 fs.mkdirSync(VERIFICATION_UPLOAD_DIR, { recursive: true, mode: 0o700 });
@@ -43,6 +89,44 @@ export function validateAadhaarRedactionMasks(value) {
     return normalized;
 }
 
+export function hasVisibleAadhaarNumber(text = '') {
+    return /\b(?:\d[\s-]?){12}\b/.test(String(text));
+}
+
+export function hasVisibleQrCode(luminance, width, height) {
+    const reader = new QRCodeReader();
+    try {
+        reader.decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(luminance, width, height))));
+        return true;
+    } catch (error) {
+        if (error instanceof NotFoundException || error instanceof FormatException || error instanceof ChecksumException) return false;
+        throw error;
+    } finally {
+        reader.reset();
+    }
+}
+
+async function assertAadhaarSecretsMasked(filePath) {
+    try {
+        // Bound CPU and memory even for images near the upload pixel limit.
+        const boundedImage = await sharp(filePath, { limitInputPixels: 40000000 })
+            .resize({ width: 2200, height: 2200, fit: 'inside', withoutEnlargement: true })
+            .greyscale().png({ compressionLevel: 6 }).toBuffer();
+        const { data: luminance, info } = await sharp(boundedImage).greyscale()
+            .raw().toBuffer({ resolveWithObject: true });
+        if (hasVisibleQrCode(new Uint8ClampedArray(luminance), info.width, info.height)) {
+            throw Object.assign(new Error('A QR code is still visible. Add a mask over it and submit again.'), { statusCode: 400 });
+        }
+        const { data } = await recognizeAadhaarText(boundedImage);
+        if (hasVisibleAadhaarNumber(data?.text)) {
+            throw Object.assign(new Error('A 12-digit number is still visible. Add a mask over it and submit again.'), { statusCode: 400 });
+        }
+    } catch (error) {
+        if (error.statusCode) throw error;
+        throw Object.assign(new Error('We could not safely check the Aadhaar masks. Please try again later.'), { statusCode: 503 });
+    }
+}
+
 export async function sanitizeVerificationUpload(filePath, redactionMasks = null) {
     const temporaryPath = `${filePath}.sanitized`;
     try {
@@ -58,13 +142,15 @@ export async function sanitizeVerificationUpload(filePath, redactionMasks = null
             }).join('');
             const overlay = Buffer.from(`<svg width="${info.width}" height="${info.height}" xmlns="http://www.w3.org/2000/svg">${shapes}</svg>`);
             await sharp(normalized).composite([{ input: overlay }]).jpeg({ quality: 88 }).toFile(temporaryPath);
+            await assertAadhaarSecretsMasked(temporaryPath);
         } else {
             await source.jpeg({ quality: 88 }).toFile(temporaryPath);
         }
         fs.renameSync(temporaryPath, filePath);
-    } catch {
+    } catch (error) {
         if (fs.existsSync(temporaryPath)) fs.unlinkSync(temporaryPath);
         if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+        if (error.statusCode) throw error;
         throw Object.assign(new Error('The uploaded file is not a valid document image.'), { statusCode: 400 });
     }
 }
