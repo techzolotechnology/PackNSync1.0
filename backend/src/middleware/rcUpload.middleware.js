@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-import { VERIFICATION_UPLOAD_DIR } from './verificationUpload.middleware.js';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
@@ -13,11 +11,6 @@ if (!fs.existsSync(RC_UPLOAD_DIR)) {
 }
 
 
-const storage = multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, VERIFICATION_UPLOAD_DIR),
-    filename: (_req, _file, cb) => cb(null, randomUUID() + '.jpg'),
-});
-
 const fileFilter = (_req, file, cb) => {
     const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
     if (allowed.includes(file.mimetype)) return cb(null, true);
@@ -25,7 +18,7 @@ const fileFilter = (_req, file, cb) => {
 };
 
 export const rcUpload = multer({
-    storage,
+    storage: multer.memoryStorage(),
     fileFilter,
     limits: { fileSize: 8 * 1024 * 1024 },
 });

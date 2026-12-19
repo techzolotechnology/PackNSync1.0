@@ -115,11 +115,11 @@ export default function VerificationScreen({ user, setTab, layout }) {
         </View>}
         {type.startsWith('AADHAAR_') && aadhaarAssets[type] && <>
           <AadhaarMaskEditor asset={aadhaarAssets[type]} masks={aadhaarMasks[type] || []} onChange={(next) => setAadhaarMasks((old) => ({ ...old, [type]: next }))} />
-          <AppButton disabled={!!busy || (aadhaarMasks[type] || []).length < 2} onPress={() => submitAadhaar(type)}>{busy === type ? 'Submitting…' : 'Submit masked copy'}</AppButton>
+          <AppButton disabled={!!busy || (aadhaarMasks[type] || []).length < 2} onPress={() => submitAadhaar(type)}>{busy === type ? 'Submitting…' : 'Submit for secure masking'}</AppButton>
         </>}
       </Surface>;
     })}
-    <Notice>Aadhaar photos are sent over an encrypted connection; our server applies the black masks before private storage. Check that the full number and QR code are covered before submitting.</Notice>
+    <Notice>The selected original photo is sent to our server over an encrypted connection. We apply your masks and check for visible Aadhaar numbers or QR codes in memory; only the processed image is sent to private storage. Check the full number and QR code are covered. Do not submit if you do not agree to this processing.</Notice>
     <Notice>Driving licence front and back must be approved before you rent or drive a vehicle.</Notice>
     <AppButton variant="ghost" onPress={load}>Refresh status</AppButton>
   </View>;

@@ -1,7 +1,6 @@
 import multer from 'multer';
 import path from 'node:path';
 import fs from 'node:fs';
-import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import sharp from 'sharp';
@@ -59,10 +58,7 @@ fs.mkdirSync(VERIFICATION_UPLOAD_DIR, { recursive: true, mode: 0o700 });
 const MIME_EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 
 export const verificationUpload = multer({
-    storage: multer.diskStorage({
-        destination: (_req, _file, done) => done(null, VERIFICATION_UPLOAD_DIR),
-        filename: (_req, _file, done) => done(null, `${Date.now()}_${randomBytes(16).toString('hex')}.jpg`),
-    }),
+    storage: multer.memoryStorage(),
     limits: { fileSize: 6 * 1024 * 1024 },
     fileFilter: (_req, file, done) => {
         if (MIME_EXT[file.mimetype]) return done(null, true);
@@ -108,10 +104,10 @@ export function hasVisibleQrCode(luminance, width, height) {
     }
 }
 
-async function assertAadhaarSecretsMasked(filePath) {
+async function assertAadhaarSecretsMasked(imageBuffer) {
     try {
         // Bound CPU and memory even for images near the upload pixel limit.
-        const boundedImage = await sharp(filePath, { limitInputPixels: 40000000 })
+        const boundedImage = await sharp(imageBuffer, { limitInputPixels: 40000000 })
             .resize({ width: 2200, height: 2200, fit: 'inside', withoutEnlargement: true })
             .greyscale().png({ compressionLevel: 6 }).toBuffer();
         const { data: luminance, info } = await sharp(boundedImage).greyscale()
@@ -129,10 +125,12 @@ async function assertAadhaarSecretsMasked(filePath) {
     }
 }
 
-export async function sanitizeVerificationUpload(filePath, redactionMasks = null) {
-    const temporaryPath = `${filePath}.sanitized`;
+export async function sanitizeVerificationUpload(imageBuffer, redactionMasks = null) {
+    if (!Buffer.isBuffer(imageBuffer)) {
+        throw Object.assign(new Error('The uploaded file is not a valid document image.'), { statusCode: 400 });
+    }
     try {
-        const source = sharp(filePath, { failOn: 'error', limitInputPixels: 40000000 }).rotate();
+        const source = sharp(imageBuffer, { failOn: 'error', limitInputPixels: 40000000 }).rotate();
         if (redactionMasks) {
             const { data: normalized, info } = await source.toBuffer({ resolveWithObject: true });
             const shapes = redactionMasks.map(({ x, y, width, height }) => {
@@ -143,15 +141,12 @@ export async function sanitizeVerificationUpload(filePath, redactionMasks = null
                 return `<rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" fill="#000"/>`;
             }).join('');
             const overlay = Buffer.from(`<svg width="${info.width}" height="${info.height}" xmlns="http://www.w3.org/2000/svg">${shapes}</svg>`);
-            await sharp(normalized).composite([{ input: overlay }]).jpeg({ quality: 88 }).toFile(temporaryPath);
-            await assertAadhaarSecretsMasked(temporaryPath);
-        } else {
-            await source.jpeg({ quality: 88 }).toFile(temporaryPath);
+            const sanitized = await sharp(normalized).composite([{ input: overlay }]).jpeg({ quality: 88 }).toBuffer();
+            await assertAadhaarSecretsMasked(sanitized);
+            return sanitized;
         }
-        fs.renameSync(temporaryPath, filePath);
+        return await source.jpeg({ quality: 88 }).toBuffer();
     } catch (error) {
-        if (fs.existsSync(temporaryPath)) fs.unlinkSync(temporaryPath);
-        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
         if (error.statusCode) throw error;
         throw Object.assign(new Error('The uploaded file is not a valid document image.'), { statusCode: 400 });
     }

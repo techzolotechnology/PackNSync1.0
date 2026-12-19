@@ -4,7 +4,8 @@ import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
 import { notifyUser } from '../utils/notify.js';
 import { submitVerification, uploadRcForOcr } from './verification.controller.js';
 
-vi.mock('node:fs/promises', () => ({ default: { unlink: vi.fn().mockResolvedValue(undefined) } }));
+const { uploadedBufferSnapshots } = vi.hoisted(() => ({ uploadedBufferSnapshots: [] }));
+
 vi.mock('../utils/prisma.js', () => ({ prisma: {
     $transaction: vi.fn(), $queryRaw: vi.fn(),
     verification: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() },
@@ -12,12 +13,18 @@ vi.mock('../utils/prisma.js', () => ({ prisma: {
     vehicle: { findFirst: vi.fn() },
 } }));
 vi.mock('../utils/cloudinary.js', () => ({
-    cloudinary: { uploader: { upload: vi.fn(), destroy: vi.fn() } },
+    cloudinary: { uploader: {
+        upload_stream: vi.fn((_options, callback) => ({ end: vi.fn((buffer) => {
+            uploadedBufferSnapshots.push(Buffer.from(buffer));
+            callback(null, { public_id: 'private/kyc-doc' });
+        }) })),
+        destroy: vi.fn(),
+    } },
     isCloudinaryConfigured: vi.fn(),
 }));
 vi.mock('../utils/notify.js', () => ({ notifyUser: vi.fn() }));
 vi.mock('../middleware/verificationUpload.middleware.js', () => ({
-    sanitizeVerificationUpload: vi.fn().mockResolvedValue(undefined),
+    sanitizeVerificationUpload: vi.fn().mockImplementation(() => Promise.resolve(Buffer.from('sanitized-image'))),
     validateAadhaarRedactionMasks: vi.fn((value) => {
         if (!value) throw Object.assign(new Error('Add Aadhaar redaction masks.'), { statusCode: 400 });
         return JSON.parse(value);
@@ -27,10 +34,10 @@ vi.mock('../middleware/verificationUpload.middleware.js', () => ({
 describe('private identity document submission', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        uploadedBufferSnapshots.length = 0;
         prisma.$transaction.mockImplementation(fn => fn(prisma));
         cloudinary.uploader.destroy.mockResolvedValue({ result: "ok" });
         isCloudinaryConfigured.mockReturnValue(true);
-        cloudinary.uploader.upload.mockResolvedValue({ public_id: 'private/kyc-doc' });
         prisma.verification.findFirst.mockResolvedValue({ id: 'old', status: 'REJECTED', digiLockerId: null });
         prisma.policyAcceptance.findFirst.mockResolvedValue(null);
         prisma.verification.create.mockResolvedValue({
@@ -42,7 +49,7 @@ describe('private identity document submission', () => {
 
     it.each(['PENDING', 'VERIFIED'])('protects a %s image from replacement', async status => {
         prisma.verification.findFirst.mockResolvedValueOnce({ status });
-        const req = { body: { documentType: 'PAN_FRONT', consent: 'true' }, user: { id: 'user-1' }, file: { path: 'temp.jpg' } };
+        const req = { body: { documentType: 'PAN_FRONT', consent: 'true' }, user: { id: 'user-1' }, file: { buffer: Buffer.from('synthetic-image') } };
         await expect(submitVerification(req, {})).rejects.toMatchObject({ statusCode: 409 });
         expect(prisma.verification.create).not.toHaveBeenCalled();
         expect(prisma.verification.update).not.toHaveBeenCalled();
@@ -50,15 +57,15 @@ describe('private identity document submission', () => {
     });
 
     it('requires explicit consent before storing an identity image', async () => {
-        const req = { body: { documentType: 'PAN_FRONT', consent: 'false' }, user: { id: 'user-1' }, file: { path: 'temp.jpg' } };
+        const req = { body: { documentType: 'PAN_FRONT', consent: 'false' }, user: { id: 'user-1' }, file: { buffer: Buffer.from('synthetic-image') } };
         await expect(submitVerification(req, { status: vi.fn(), json: vi.fn() })).rejects.toMatchObject({ statusCode: 400 });
-        expect(cloudinary.uploader.upload).not.toHaveBeenCalled();
+        expect(cloudinary.uploader.upload_stream).not.toHaveBeenCalled();
     });
 
     it('requires number and QR redaction geometry before accepting an Aadhaar image', async () => {
-        const req = { body: { documentType: 'AADHAAR_FRONT', consent: 'true' }, user: { id: 'user-1' }, file: { path: 'temp.jpg' } };
+        const req = { body: { documentType: 'AADHAAR_FRONT', consent: 'true' }, user: { id: 'user-1' }, file: { buffer: Buffer.from('synthetic-image') } };
         await expect(submitVerification(req, {})).rejects.toMatchObject({ statusCode: 400 });
-        expect(cloudinary.uploader.upload).not.toHaveBeenCalled();
+        expect(cloudinary.uploader.upload_stream).not.toHaveBeenCalled();
     });
 
     it('passes Aadhaar masks to the server image sanitizer before private storage', async () => {
@@ -66,16 +73,34 @@ describe('private identity document submission', () => {
             { x: 0.1, y: 0.2, width: 0.4, height: 0.04 },
             { x: 0.6, y: 0.4, width: 0.2, height: 0.2 },
         ];
-        const req = { body: { documentType: 'AADHAAR_FRONT', consent: 'true', redactionMasks: JSON.stringify(redactionMasks) }, user: { id: 'user-1' }, file: { path: 'temp.jpg' } };
+        const sourceBuffer = Buffer.from('synthetic-image');
+        const req = { body: { documentType: 'AADHAAR_FRONT', consent: 'true', redactionMasks: JSON.stringify(redactionMasks) }, user: { id: 'user-1' }, file: { buffer: sourceBuffer } };
         const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
         await submitVerification(req, res);
         const { sanitizeVerificationUpload } = await import('../middleware/verificationUpload.middleware.js');
-        expect(sanitizeVerificationUpload).toHaveBeenCalledWith('temp.jpg', redactionMasks);
-        expect(cloudinary.uploader.upload).toHaveBeenCalledOnce();
+        expect(sanitizeVerificationUpload).toHaveBeenCalledWith(sourceBuffer, redactionMasks);
+        expect(cloudinary.uploader.upload_stream).toHaveBeenCalledWith({
+            folder: 'packandsync/verification', resource_type: 'image', type: 'authenticated',
+        }, expect.any(Function));
+        expect(cloudinary.uploader.upload_stream.mock.results[0].value.end).toHaveBeenCalledOnce();
+        expect(uploadedBufferSnapshots[0]).toEqual(Buffer.from('sanitized-image'));
+        expect(sourceBuffer.every((byte) => byte === 0)).toBe(true);
+    });
+
+    it('clears raw upload bytes and does not create a review row when private storage fails', async () => {
+        cloudinary.uploader.upload_stream.mockImplementationOnce((_options, callback) => ({
+            end: vi.fn(() => callback(new Error('synthetic provider failure'))),
+        }));
+        const sourceBuffer = Buffer.from('synthetic-identity-image');
+        const req = { body: { documentType: 'PAN_FRONT', consent: 'true' }, user: { id: 'user-1' }, file: { buffer: sourceBuffer } };
+
+        await expect(submitVerification(req, {})).rejects.toThrow('synthetic provider failure');
+        expect(prisma.verification.create).not.toHaveBeenCalled();
+        expect(sourceBuffer.every((byte) => byte === 0)).toBe(true);
     });
 
     it('does not return the private storage reference or admin image URL to the user', async () => {
-        const payload = { body: { documentType: 'PAN_FRONT', consent: 'true' }, user: { id: 'user-1' }, file: { path: 'temp.jpg' } };
+        const payload = { body: { documentType: 'PAN_FRONT', consent: 'true' }, user: { id: 'user-1' }, file: { buffer: Buffer.from('synthetic-image') } };
         const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
         await submitVerification(payload, res);
         const result = res.json.mock.calls[0][0].data;
@@ -95,7 +120,7 @@ describe('private identity document submission', () => {
 
     it('does not create duplicate consent records when the current version is already accepted', async () => {
         prisma.policyAcceptance.findFirst.mockResolvedValue({ id: 'consent-1' });
-        const req = { body: { documentType: 'PAN_FRONT', consent: 'true' }, user: { id: 'user-1' }, file: { path: 'temp.jpg' } };
+        const req = { body: { documentType: 'PAN_FRONT', consent: 'true' }, user: { id: 'user-1' }, file: { buffer: Buffer.from('synthetic-image') } };
         const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
         await submitVerification(req, res);
         expect(prisma.policyAcceptance.findFirst).toHaveBeenCalledWith({
@@ -105,9 +130,9 @@ describe('private identity document submission', () => {
     });
 
     it('requires consent before accepting a host vehicle registration document', async () => {
-        const req = { body: { licensePlate: 'HR26AB1234', consent: 'false' }, user: { id: 'user-1' }, file: { path: 'temp.jpg' } };
+        const req = { body: { licensePlate: 'HR26AB1234', consent: 'false' }, user: { id: 'user-1' }, file: { buffer: Buffer.from('synthetic-image') } };
         await expect(uploadRcForOcr(req, { status: vi.fn(), json: vi.fn() })).rejects.toMatchObject({ statusCode: 400 });
         expect(prisma.vehicle.findFirst).not.toHaveBeenCalled();
-        expect(cloudinary.uploader.upload).not.toHaveBeenCalled();
+        expect(cloudinary.uploader.upload_stream).not.toHaveBeenCalled();
     });
 });

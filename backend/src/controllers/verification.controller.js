@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import fs from 'node:fs/promises';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { sanitizeVerificationUpload, validateAadhaarRedactionMasks } from '../middleware/verificationUpload.middleware.js';
@@ -27,10 +26,13 @@ async function recordVerificationConsent(userId) {
     });
 }
 
-async function storePrivateImage(filePath) {
+async function storePrivateImage(imageBuffer) {
     if (!isCloudinaryConfigured()) throw new AppError('Secure document storage is temporarily unavailable. Please try again later.', 503);
-    const uploaded = await cloudinary.uploader.upload(filePath, {
-        folder: 'packandsync/verification', resource_type: 'image', type: 'authenticated',
+    const uploaded = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream({
+            folder: 'packandsync/verification', resource_type: 'image', type: 'authenticated',
+        }, (error, result) => error ? reject(error) : resolve(result));
+        stream.end(imageBuffer);
     });
     return `cloudinary://${uploaded.public_id}`;
 }
@@ -41,10 +43,12 @@ async function deletePrivateImage(reference) {
     await cloudinary.uploader.destroy(publicId, { resource_type: 'image', type: 'authenticated' }).catch(() => {});
 }
 
-async function saveSubmission({ userId, documentType, filePath, documentNumber = null, redactionMasks = null }) {
-    await sanitizeVerificationUpload(filePath, redactionMasks);
-    const privateRef = await storePrivateImage(filePath);
+async function saveSubmission({ userId, documentType, fileBuffer, documentNumber = null, redactionMasks = null }) {
+    let sanitizedBuffer;
+    let privateRef;
     try {
+        sanitizedBuffer = await sanitizeVerificationUpload(fileBuffer, redactionMasks);
+        privateRef = await storePrivateImage(sanitizedBuffer);
         return await prisma.$transaction(async (db) => {
             // Serialize uploads per account, including simultaneous first submissions.
             await db.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
@@ -61,8 +65,11 @@ async function saveSubmission({ userId, documentType, filePath, documentNumber =
             });
         });
     } catch (error) {
-        await deletePrivateImage(privateRef);
+        if (privateRef) await deletePrivateImage(privateRef);
         throw error;
+    } finally {
+        fileBuffer.fill(0);
+        sanitizedBuffer?.fill(0);
     }
 }
 
@@ -77,7 +84,7 @@ export const submitVerification = async (req, res) => {
             ? validateAadhaarRedactionMasks(req.body?.redactionMasks)
             : null;
         await recordVerificationConsent(req.user.id);
-        const verification = await saveSubmission({ userId: req.user.id, documentType, filePath: req.file.path, redactionMasks });
+        const verification = await saveSubmission({ userId: req.user.id, documentType, fileBuffer: req.file.buffer, redactionMasks });
         await notifyUser({
             userId: req.user.id, type: 'SYSTEM', title: 'Document submitted for review',
             body: `Your ${documentType.replace('_', ' ').toLowerCase()} photo is waiting for PickAndSync review.`,
@@ -85,7 +92,7 @@ export const submitVerification = async (req, res) => {
         });
         res.status(201).json({ success: true, data: publicSubmission(verification), message: 'Document submitted for manual review.' });
     } finally {
-        if (req.file?.path) await fs.unlink(req.file.path).catch(() => {});
+        req.file?.buffer?.fill(0);
     }
 };
 
@@ -103,7 +110,7 @@ export const uploadRcForOcr = async (req, res) => {
             throw new AppError('Upload at least three clear vehicle photos before submitting its RC.', 409);
         }
         await recordVerificationConsent(req.user.id);
-        const verification = await saveSubmission({ userId: req.user.id, documentType: 'RC', documentNumber: plate, filePath: req.file.path });
+        const verification = await saveSubmission({ userId: req.user.id, documentType: 'RC', documentNumber: plate, fileBuffer: req.file.buffer });
         await prisma.vehicle.update({ where: { id: vehicle.id }, data: { rcUrl: verification.documentUrl, isVerified: false } });
         await notifyUser({
             userId: req.user.id, type: 'SYSTEM', title: 'Vehicle RC submitted for review',
@@ -112,7 +119,7 @@ export const uploadRcForOcr = async (req, res) => {
         });
         res.status(201).json({ success: true, data: { verification: publicSubmission(verification) }, message: 'RC submitted for manual review.' });
     } finally {
-        if (req.file?.path) await fs.unlink(req.file.path).catch(() => {});
+        req.file?.buffer?.fill(0);
     }
 };
 
