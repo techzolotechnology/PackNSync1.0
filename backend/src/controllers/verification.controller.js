@@ -26,11 +26,12 @@ async function recordVerificationConsent(userId) {
     });
 }
 
-async function storePrivateImage(imageBuffer) {
+async function storePrivateImage(imageBuffer, publicId) {
     if (!isCloudinaryConfigured()) throw new AppError('Secure document storage is temporarily unavailable. Please try again later.', 503);
     const uploaded = await new Promise((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream({
-            folder: 'packandsync/verification', resource_type: 'image', type: 'authenticated',
+            folder: 'packandsync/verification', public_id: publicId,
+            resource_type: 'image', type: 'authenticated',
         }, (error, result) => error ? reject(error) : resolve(result));
         stream.end(imageBuffer);
     });
@@ -39,16 +40,33 @@ async function storePrivateImage(imageBuffer) {
 
 async function deletePrivateImage(reference) {
     const publicId = String(reference || '').replace(/^cloudinary:\/\//, '');
-    if (!publicId || !isCloudinaryConfigured()) return;
-    await cloudinary.uploader.destroy(publicId, { resource_type: 'image', type: 'authenticated' }).catch(() => {});
+    if (!publicId || !isCloudinaryConfigured()) return false;
+    try {
+        const result = await cloudinary.uploader.destroy(publicId, { resource_type: 'image', type: 'authenticated' });
+        return result.result === 'ok' || result.result === 'not found';
+    } catch {
+        return false;
+    }
 }
 
 async function saveSubmission({ userId, documentType, fileBuffer, documentNumber = null, redactionMasks = null }) {
     let sanitizedBuffer;
     let privateRef;
+    let cleanupId;
     try {
         sanitizedBuffer = await sanitizeVerificationUpload(fileBuffer, redactionMasks);
-        privateRef = await storePrivateImage(sanitizedBuffer);
+        if (!isCloudinaryConfigured()) throw new AppError('Secure document storage is temporarily unavailable. Please try again later.', 503);
+        const publicId = randomUUID();
+        privateRef = `cloudinary://packandsync/verification/${publicId}`;
+        cleanupId = randomUUID();
+        await prisma.privateDocumentCleanup.create({ data: {
+            id: cleanupId, storageProvider: 'CLOUDINARY_UPLOADING', storageReference: privateRef,
+        } });
+        privateRef = await storePrivateImage(sanitizedBuffer, publicId);
+        await prisma.privateDocumentCleanup.updateMany({
+            where: { id: cleanupId, storageProvider: 'CLOUDINARY_UPLOADING' },
+            data: { storageProvider: 'CLOUDINARY_CLEANUP', storageReference: privateRef },
+        });
         return await prisma.$transaction(async (db) => {
             // Serialize uploads per account, including simultaneous first submissions.
             await db.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
@@ -60,12 +78,24 @@ async function saveSubmission({ userId, documentType, fileBuffer, documentNumber
             if (previous?.status === 'VERIFIED') throw new AppError('This document side is already verified.', 409);
             if (previous?.status === 'PENDING') throw new AppError('This document is already waiting for review.', 409);
             const id = randomUUID();
-            return db.verification.create({
+            const verification = await db.verification.create({
                 data: { id, userId, documentType, documentNumber, documentUrl: '/api/admin/verification-documents/' + id, digiLockerId: privateRef, status: 'PENDING', createdAt: new Date() },
             });
+            await db.privateDocumentCleanup.deleteMany({ where: { id: cleanupId, storageProvider: 'CLOUDINARY_CLEANUP' } });
+            return verification;
         });
     } catch (error) {
-        if (privateRef) await deletePrivateImage(privateRef);
+        if (cleanupId && privateRef) {
+            if (await deletePrivateImage(privateRef)) {
+                await prisma.privateDocumentCleanup.deleteMany({ where: { id: cleanupId } }).catch((queueError) => {
+                    console.error('[KYC] Private upload cleanup queue update failed.', queueError.name);
+                });
+            } else {
+                await prisma.privateDocumentCleanup.updateMany({
+                    where: { id: cleanupId }, data: { storageProvider: 'CLOUDINARY_CLEANUP' },
+                }).catch((queueError) => console.error('[KYC] Private upload cleanup queue update failed.', queueError.name));
+            }
+        }
         throw error;
     } finally {
         fileBuffer.fill(0);

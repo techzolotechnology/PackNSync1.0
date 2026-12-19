@@ -11,6 +11,7 @@ vi.mock('../utils/prisma.js', () => ({ prisma: {
     verification: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() },
     policyAcceptance: { findFirst: vi.fn(), create: vi.fn() },
     vehicle: { findFirst: vi.fn() },
+    privateDocumentCleanup: { create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
 } }));
 vi.mock('../utils/cloudinary.js', () => ({
     cloudinary: { uploader: {
@@ -36,6 +37,8 @@ describe('private identity document submission', () => {
         vi.clearAllMocks();
         uploadedBufferSnapshots.length = 0;
         prisma.$transaction.mockImplementation(fn => fn(prisma));
+        prisma.privateDocumentCleanup.updateMany.mockResolvedValue({ count: 1 });
+        prisma.privateDocumentCleanup.deleteMany.mockResolvedValue({ count: 1 });
         cloudinary.uploader.destroy.mockResolvedValue({ result: "ok" });
         isCloudinaryConfigured.mockReturnValue(true);
         prisma.verification.findFirst.mockResolvedValue({ id: 'old', status: 'REJECTED', digiLockerId: null });
@@ -79,9 +82,10 @@ describe('private identity document submission', () => {
         await submitVerification(req, res);
         const { sanitizeVerificationUpload } = await import('../middleware/verificationUpload.middleware.js');
         expect(sanitizeVerificationUpload).toHaveBeenCalledWith(sourceBuffer, redactionMasks);
-        expect(cloudinary.uploader.upload_stream).toHaveBeenCalledWith({
-            folder: 'packandsync/verification', resource_type: 'image', type: 'authenticated',
-        }, expect.any(Function));
+        expect(cloudinary.uploader.upload_stream).toHaveBeenCalledWith(expect.objectContaining({
+            folder: 'packandsync/verification', public_id: expect.any(String),
+            resource_type: 'image', type: 'authenticated',
+        }), expect.any(Function));
         expect(cloudinary.uploader.upload_stream.mock.results[0].value.end).toHaveBeenCalledOnce();
         expect(uploadedBufferSnapshots[0]).toEqual(Buffer.from('sanitized-image'));
         expect(sourceBuffer.every((byte) => byte === 0)).toBe(true);
@@ -96,6 +100,29 @@ describe('private identity document submission', () => {
 
         await expect(submitVerification(req, {})).rejects.toThrow('synthetic provider failure');
         expect(prisma.verification.create).not.toHaveBeenCalled();
+        expect(sourceBuffer.every((byte) => byte === 0)).toBe(true);
+    });
+
+    it('retains a pre-upload cleanup reference if an upload cannot be deleted after a DB failure', async () => {
+        let transactionCount = 0;
+        prisma.$transaction.mockImplementation(async (fn) => {
+            transactionCount += 1;
+            if (transactionCount === 2) throw new Error('synthetic database write failure');
+            return fn(prisma);
+        });
+        cloudinary.uploader.destroy.mockRejectedValueOnce(new Error('synthetic storage deletion failure'));
+        const sourceBuffer = Buffer.from('synthetic-identity-image');
+        const req = { body: { documentType: 'PAN_FRONT', consent: 'true' }, user: { id: 'user-1' }, file: { buffer: sourceBuffer } };
+
+        await expect(submitVerification(req, {})).rejects.toThrow('synthetic database write failure');
+        expect(prisma.privateDocumentCleanup.create).toHaveBeenCalledWith({ data: expect.objectContaining({
+            storageProvider: 'CLOUDINARY_UPLOADING', storageReference: expect.stringMatching(/^cloudinary:\/\/packandsync\/verification\//),
+        }) });
+        expect(prisma.privateDocumentCleanup.updateMany).toHaveBeenCalledWith({
+            where: { id: expect.any(String), storageProvider: 'CLOUDINARY_UPLOADING' },
+            data: { storageProvider: 'CLOUDINARY_CLEANUP', storageReference: 'cloudinary://private/kyc-doc' },
+        });
+        expect(prisma.privateDocumentCleanup.deleteMany).not.toHaveBeenCalled();
         expect(sourceBuffer.every((byte) => byte === 0)).toBe(true);
     });
 

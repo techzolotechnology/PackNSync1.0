@@ -948,6 +948,16 @@ model Verification {
   @@map("verifications")
 }
 
+model PrivateDocumentCleanup {
+  id               String   @id @default(uuid())
+  storageProvider  String
+  storageReference String
+  createdAt        DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("private_document_cleanups")
+}
+
 model PolicyAcceptance {
   id              String   @id @default(uuid())
   userId          String

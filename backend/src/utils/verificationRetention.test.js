@@ -7,6 +7,7 @@ import { cloudinary, isCloudinaryConfigured } from './cloudinary.js';
 
 vi.mock('./prisma.js', () => ({ prisma: {
     verification: { findMany: vi.fn(), updateMany: vi.fn() },
+    privateDocumentCleanup: { findMany: vi.fn(), deleteMany: vi.fn() },
     vehicle: { findMany: vi.fn(), updateMany: vi.fn() },
     rentalListing: { updateMany: vi.fn() },
 } }));
@@ -21,6 +22,8 @@ describe('pending KYC document retention', () => {
         vi.clearAllMocks();
         prisma.verification.findMany.mockResolvedValue([]);
         prisma.verification.updateMany.mockResolvedValue({ count: 1 });
+        prisma.privateDocumentCleanup.findMany.mockResolvedValue([]);
+        prisma.privateDocumentCleanup.deleteMany.mockResolvedValue({ count: 1 });
         prisma.vehicle.findMany.mockResolvedValue([]);
         prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
         prisma.rentalListing.updateMany.mockResolvedValue({ count: 1 });
@@ -100,6 +103,31 @@ describe('pending KYC document retention', () => {
     it('accepts Cloudinary not-found as already deleted', async () => {
         cloudinary.uploader.destroy.mockResolvedValue({ result: 'not found' });
         await expect(deletePrivateVerificationDocument({ digiLockerId: 'cloudinary://private/a' })).resolves.toBe(true);
+    });
+
+    it('retries and removes orphaned private uploads from the durable cleanup queue', async () => {
+        prisma.privateDocumentCleanup.findMany.mockResolvedValueOnce([{
+            id: 'cleanup-1', storageProvider: 'CLOUDINARY_CLEANUP', storageReference: 'cloudinary://private/orphan',
+        }]);
+
+        const result = await expirePendingVerificationDocuments(new Date());
+
+        expect(cloudinary.uploader.destroy).toHaveBeenCalledWith('private/orphan', {
+            resource_type: 'image', type: 'authenticated',
+        });
+        expect(prisma.privateDocumentCleanup.deleteMany).toHaveBeenCalledWith({ where: { id: 'cleanup-1' } });
+        expect(result).toEqual({ markedExpired: 0, deleted: 1, pendingDeletion: 0 });
+    });
+
+    it('leaves active uploads alone and only sweeps stale pre-upload reservations', async () => {
+        const now = new Date('2026-12-20T12:00:00Z');
+        await expirePendingVerificationDocuments(now);
+        expect(prisma.privateDocumentCleanup.findMany).toHaveBeenCalledWith(expect.objectContaining({
+            where: { OR: [
+                { storageProvider: 'CLOUDINARY_CLEANUP' },
+                { storageProvider: 'CLOUDINARY_UPLOADING', createdAt: { lte: new Date(now.getTime() - 60 * 60 * 1000) } },
+            ] },
+        }));
     });
 
     it('retries every expired file even when the pending-expiry batch is capped', async () => {

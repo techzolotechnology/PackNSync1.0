@@ -1,6 +1,6 @@
 import { prisma } from './prisma.js';
 import { notifyUser } from './notify.js';
-import { deletePrivateVerificationDocument } from './privateVerificationDocuments.js';
+import { deletePrivateStorageReference, deletePrivateVerificationDocument } from './privateVerificationDocuments.js';
 
 export const VERIFICATION_PENDING_RETENTION_DAYS = 30;
 export const VERIFICATION_EXPIRY_REASON = 'This submission expired because it was not reviewed within 30 days. Please upload it again.';
@@ -62,5 +62,24 @@ export async function expirePendingVerificationDocuments(now = new Date(), batch
         });
         if (result.count) deleted += 1;
     }
-    return { markedExpired, deleted, pendingDeletion: cleanup.length - deleted };
+
+    const staleUploadCutoff = new Date(now.getTime() - 60 * 60 * 1000);
+    const orphanedUploads = await prisma.privateDocumentCleanup.findMany({
+        where: { OR: [
+            { storageProvider: 'CLOUDINARY_CLEANUP' },
+            { storageProvider: 'CLOUDINARY_UPLOADING', createdAt: { lte: staleUploadCutoff } },
+        ] },
+        orderBy: { createdAt: 'asc' }, take: batchSize,
+        select: { id: true, storageProvider: true, storageReference: true },
+    });
+    let orphanedDeleted = 0;
+    for (const upload of orphanedUploads) {
+        if (!await deletePrivateStorageReference(upload.storageProvider, upload.storageReference)) continue;
+        const result = await prisma.privateDocumentCleanup.deleteMany({ where: { id: upload.id } });
+        if (result.count) orphanedDeleted += 1;
+    }
+    return {
+        markedExpired, deleted: deleted + orphanedDeleted,
+        pendingDeletion: cleanup.length - deleted + orphanedUploads.length - orphanedDeleted,
+    };
 }
