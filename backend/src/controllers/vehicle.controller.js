@@ -88,7 +88,9 @@ export const getVehicleById = async (req, res) => {
         where: { id: req.params.id },
         include: { owner: { select: { id: true, name: true, avatarUrl: true } } },
     });
-    if (!vehicle) throw new AppError('Vehicle not found.', 404);
+    if (!vehicle || (vehicle.ownerId !== req.user.id && req.user.role !== 'ADMIN')) {
+        throw new AppError('Vehicle not found.', 404);
+    }
     res.json({ success: true, data: vehicle });
 };
 
