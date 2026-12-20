@@ -1,0 +1,69 @@
+# Phase 2 — Trip Pakki Hai validation and security test plan
+
+## Gate and objective
+
+Phase 2 begins only after Phase 1 is complete. See the latest dated evidence below and [the six-phase goal](./standalone-business-six-phase-goal.md) for remaining Phase 1 gates. This file prepares Phase 2 and does not claim it has started or passed.
+
+Validate that Trip Pakki Hai helps real groups choose a trip, agree on key details, and move into a shared plan. At the same time, test the website, API, and customer app for authorization and input-handling flaws in environments PickAndSync owns.
+
+## Authorized scope
+
+- **Allowed:** local development, disposable PostgreSQL, local Android emulator, and a staging environment explicitly confirmed as PickAndSync-owned and isolated from production data.
+- **Not in scope:** production attack traffic; other companies' services; real KYC documents, customer accounts, OTPs, payment methods, or money movement; denial-of-service or high-volume scans.
+- Use synthetic accounts and trip data. Create a unique run ID, record requests and expected responses, then remove test fixtures and verify cleanup.
+- Do not use destructive payloads. SQL-injection checks must verify parameterization with harmless quote/boolean-like strings and database read-back; never attempt data extraction or modification outside synthetic fixtures.
+
+## Security matrix
+
+| Area | Safe test cases | Pass evidence |
+| --- | --- | --- |
+| SQL injection | Search/query/body fields and route IDs containing quotes, comment markers, boolean-like text, and encoded variants | Validation/ordinary empty result or safe 4xx; no broadened results, stack trace, or database mutation |
+| URL and ID modification | Change trip, poll, expense, member, booking, and document IDs; duplicate IDs in path/query/body; encoded separators and traversal strings | Request is rejected or returns only caller-authorized data; no cross-record changes |
+| IDOR and role access | Guest, signed-in member, non-member, trip owner, host, and admin attempt reads/writes outside their role | Expected 401/403/404; state and private fields remain unchanged |
+| Authentication/session | Missing, expired, malformed, replayed, and rotated access/refresh tokens; logout replay; cookie origin checks | No protected access; one-time rotation and logout behavior remain correct |
+| Input and upload validation | Oversized/deep JSON, unexpected fields, invalid enums, MIME spoofing, malformed images, oversized files, HTML/script bytes | Bounded 4xx response; no stored object, row, or reflected executable content |
+| Business logic | Join/leave races, duplicate submissions, poll vote changes, expense amounts/currency, split rounding, invite reuse, state-transition races | Invariants hold; duplicate or losing race gets deterministic conflict; no negative or double-applied balance |
+| Output and privacy | Error bodies, logs, list/detail serializers, share previews, admin views | No secrets, tokens, document storage URLs, full identity numbers, or stack traces |
+| Abuse controls | Repeated OTP, search, AI, upload and invite actions at low test volume | Documented rate limit and safe error; no provider cost escalation or account lockout side effect |
+
+For every issue, capture a sanitized request summary, response status, before/after synthetic state, severity, and regression-test reference. Never store raw credentials or sensitive documents in the report.
+
+## Product pilot
+
+1. Recruit 5–10 consented groups with a clear trip-planning need. Use the same onboarding and support path intended for new users.
+2. Observe whether a group creates a trip decision, gets at least two members to participate, reaches a choice, and turns that choice into a plan.
+3. Track only event counts and timestamps needed for the funnel: `trip_decision_started`, `invite_sent`, `member_joined`, `vote_submitted`, `decision_reached`, and `plan_created`. Do not log message text or personal data in analytics.
+4. Ask participants what was confusing, what they did outside PickAndSync, and whether they would use the flow for their next group trip.
+5. Review results weekly. Fix severe blockers before recruiting more groups; do not claim product-market fit from a small pilot.
+
+## Completion criteria
+
+- Phase 1 release and AVD gates pass first, including customer and host startup, relevant public flows, share-link behavior, and required privacy/legal/storage gates.
+- The entire security matrix is executed against local or approved staging targets, and every high/critical finding is fixed and retested. Medium/low findings have an owner and due date.
+- Product pilot results are recorded with cohort size, funnel counts, qualitative themes, and limitations; no fabricated or synthetic participant results.
+- Relevant automated suites pass, `git diff --check` passes, and test data cleanup is verified.
+- The user reviews affected screens before any new Android build intended for release; Play submission requires separate explicit approval.
+
+## Current preparation evidence
+
+- Existing integration-branch regression evidence: 48/48 scoped black-box assertions passed twice on disposable PostgreSQL after all 39 migrations; root Vitest previously passed 428/428. These checks cover selected auth, KYC, URL/ID tampering, SQL-shaped input, privacy, rates, payment webhook tampering, and concurrency cases. They are not the complete matrix above.
+- Current-source Pixel 7 AVD attempt found a customer startup crash. This is a Phase 1 blocker and prevents Phase 2 execution.
+- No Phase 2 participant pilot or production security probe has been run.
+
+## Follow-up work — 21 December 2026
+
+- Hardened `GET /api/trips` and `GET /api/trips/mine`: page must be 1–10,000, page size 1–50, search/destination at most 120 characters, and status/schedule must be known values. Invalid or repeated query parameters now return 400 before Prisma is called. This limits oversized reads and malformed query inputs without changing ordinary list behavior.
+- Added regression checks for oversized pagination, repeated parameters, long search/destination values, invalid status/schedule, and valid bounded pagination. Focused auth/IDOR/SQL-shaped input/URL-modification/privacy/share-link suite passed **96/96** tests across 12 files. Full workspace Vitest passed **436/436** tests. `npm audit --omit=dev` found **0 vulnerabilities**. `node --check backend/src/controllers/trip.controller.js` and `git diff --check` passed.
+- Static review of runtime Prisma SQL found tagged, parameter-bound queries for request data. The `$executeRawUnsafe` calls located in backend startup helpers execute SQL read from fixed, version-controlled migration files; no request-supplied SQL interpolation was observed in those call sites. This is source review, not proof against all SQL injection.
+- The black-box security runner was not started in this turn: it seeds a database and needs explicit disposable database and API secrets; none are configured in this shell. Running it against an unknown `.env` database would risk touching live data. Earlier disposable-database results above remain the only black-box evidence.
+- Phase 1 remains open. The current-source customer APK still fails at startup (`main` component not registered); the current host QA build also failed before app compilation in the custom isolated Expo/Gradle setup. The AVD build/install approval does not clear these failures. Phase 2 remains preparation-only until Phase 1’s release and device gates pass.
+- A follow-up customer QA build was attempted after adding `react-native/setup-env` before Expo registration in `apps/mobile/index.js`. The first temporary build path failed because Metro saw both `D:` and `Q:` roots. A second isolated copy reached React Native codegen, but codegen mixed the QA dependency junction with Android module paths resolved through the main worktree and failed with `this and base files have different roots`. No new APK was produced or installed, so the bootstrap fix remains unverified. Backend regression suite was rerun on this branch: 392/392 backend tests passed; this is a backend-only count and does not replace the earlier 436/436 full-workspace result.
+- No participant pilot, production attack traffic, production data test, or Play submission was performed.
+
+## Superseding device update — 21 December 2026
+
+- The earlier AVD startup/build failure entries above are historical and superseded. From the current source branch, both customer and host release-mode QA APKs built successfully in an isolated short-path workspace and were installed on the Pixel 7 AVD (`emulator-5554`). The APKs use x86_64 and debug signing for local QA only; they are not Play-ready artifacts.
+- Customer app: native `main` registered, the launch/offers dialog appeared, home rendered after dismissing it, and Sync In opened the email sign-in screen. Focusing the email field displayed the Android keyboard (`mInputShown=true`); screenshot evidence confirms the field and keyboard are both visible. OTP request/delivery was not attempted because the emulator has no usable network.
+- Host app: native `main` registered, the launch/offers dialog appeared, and the sign-in screen rendered after dismissal. The email field also opened the Android keyboard. No real authentication or network-backed flow was attempted.
+- These smoke checks clear the earlier native-startup issue, but do not close Phase 1: signed-in workflows, OTP delivery, KYC storage/reviewer/deletion behavior, legal/privacy review, production deployment checks, and Android App Link OS handoff remain unverified. No production security testing, participant pilot, or Play submission was performed.
+- APK copies retained for local QA: `D:\pns-shortqa-outputs\customer-app-qa.apk` and `D:\pns-shortqa-outputs\host-app-qa.apk`.

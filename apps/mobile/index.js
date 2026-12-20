@@ -1,3 +1,4 @@
+import 'react-native/setup-env';
 import { registerRootComponent } from 'expo';
 import App from './App';
 

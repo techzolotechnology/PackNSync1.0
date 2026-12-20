@@ -17,7 +17,7 @@ vi.mock('../utils/tripInvites.js', () => ({
 }));
 
 import { prisma } from '../utils/prisma.js';
-import { getTripById, getTrips } from './trip.controller.js';
+import { getMyOrganizedTrips, getTripById, getTrips } from './trip.controller.js';
 
 describe('public trip list budget access flags', () => {
   const trips = [
@@ -66,6 +66,32 @@ describe('public trip list budget access flags', () => {
         ],
       },
     }));
+  });
+
+  it('rejects oversized and malformed list inputs before querying Prisma', async () => {
+    for (const query of [
+      { limit: '1000000' }, { page: '0' }, { page: ['1', '2'] },
+      { search: 'x'.repeat(121) }, { destination: ['Goa'] }, { status: 'NOT_A_STATUS' },
+      { schedule: 'all', limit: '12' },
+    ]) {
+      await expect(getTrips({ query }, { json: vi.fn() })).rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(prisma.trip.findMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects oversized private-list pagination before querying Prisma', async () => {
+    await expect(getMyOrganizedTrips(
+      { query: { limit: '51' }, user: { id: 'viewer' } },
+      { json: vi.fn() },
+    )).rejects.toMatchObject({ statusCode: 400 });
+    expect(prisma.trip.findMany).not.toHaveBeenCalled();
+  });
+
+  it('applies bounded pagination to public trip lists', async () => {
+    const res = { json: vi.fn() };
+    await getTrips({ query: { page: '3', limit: '50' } }, res);
+    expect(prisma.trip.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 100, take: 50 }));
+    expect(res.json.mock.calls[0][0].pagination).toMatchObject({ page: 3, limit: 50 });
   });
 });
 
