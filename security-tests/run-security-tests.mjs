@@ -212,6 +212,12 @@ async function run(ctx) {
   check({ id: 'B10', name: 'Normal user cannot fetch a private KYC document by URL ID', category: 'access-control', severity: 'high', pass: r.status === 403 && !r.text?.includes('sectest/private-document-placeholder'), detail: `status ${r.status}, synthetic storage reference hidden ${!r.text?.includes('sectest/private-document-placeholder')}` });
   r = await http('GET', `/admin/verification-documents/${fixtures.victimPendingVerificationId}`, { token: tokens.adminStaleMfa });
   check({ id: 'B11', name: 'Admin with stale MFA cannot fetch a private KYC document', category: 'auth', severity: 'high', pass: r.status === 403 && !r.text?.includes('sectest/private-document-placeholder'), detail: `status ${r.status}, synthetic storage reference hidden ${!r.text?.includes('sectest/private-document-placeholder')}` });
+  r = await http('PUT', `/admin/verifications/${fixtures.victimPendingVerificationId}/approve`, { token: atk, body: {} });
+  let verificationAfterUnauthorizedApprove = await prisma.verification.findUnique({ where: { id: fixtures.victimPendingVerificationId }, select: { status: true } });
+  check({ id: 'B12', name: 'Normal user cannot approve another user KYC record', category: 'access-control', severity: 'high', pass: r.status === 403 && verificationAfterUnauthorizedApprove?.status === 'PENDING', detail: `status ${r.status}, verification remains ${verificationAfterUnauthorizedApprove?.status}` });
+  r = await http('PUT', `/admin/verifications/${fixtures.victimPendingVerificationId}/approve`, { token: tokens.adminStaleMfa, body: {} });
+  verificationAfterUnauthorizedApprove = await prisma.verification.findUnique({ where: { id: fixtures.victimPendingVerificationId }, select: { status: true } });
+  check({ id: 'B13', name: 'Admin with stale MFA cannot approve a KYC record', category: 'auth', severity: 'high', pass: r.status === 403 && verificationAfterUnauthorizedApprove?.status === 'PENDING', detail: `status ${r.status}, verification remains ${verificationAfterUnauthorizedApprove?.status}` });
 
   // C. Privilege escalation & mass assignment
   const profileUpdate = await http('PUT', `/users/${users.attacker.id}`, { token: atk, body: { name: 'Atk', role: 'ADMIN', isBanned: false } });
