@@ -77,6 +77,21 @@ describe('trip expense API', () => {
         expect(db.expense.findMany).not.toHaveBeenCalled();
     });
 
+    it('does not let a modified trip URL reach another member\'s expense', async () => {
+        const modifiedId = "trip-1' OR '1'='1";
+        const response = await request(app)
+            .delete(`/api/trips/${encodeURIComponent(modifiedId)}/expenses/expense-1`)
+            .set('x-user-id', 'outsider');
+
+        expect(response.status).toBe(403);
+        expect(db.expense.findFirst).not.toHaveBeenCalled();
+        expect(db.expense.delete).not.toHaveBeenCalled();
+        const [queryStrings, boundTripId] = db.$queryRaw.mock.calls[0];
+        expect(boundTripId).toBe(modifiedId);
+        expect(queryStrings.join('')).toContain('WHERE id = ');
+        expect(queryStrings.join('')).not.toContain(modifiedId);
+    });
+
     it('rejects over-precision amounts before writing', async () => {
         const response = await request(app).post('/api/trips/trip-1/expenses').send({ title: 'Fuel', amount: '1.001' });
 

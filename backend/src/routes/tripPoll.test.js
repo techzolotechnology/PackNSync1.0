@@ -16,6 +16,7 @@ vi.mock('../utils/prisma.js', () => ({
 }));
 const { tripPollRouter } = await import('./tripPoll.routes.js');
 const app = express();
+app.set('trust proxy', true);
 app.use(express.json({ limit: '64kb' }));
 app.use('/polls', tripPollRouter);
 app.use((error, _req, res, _next) => res.status(error.statusCode || 500).json({ message: error.message }));
@@ -124,5 +125,15 @@ describe('Trip Pakki Hai', () => {
             .send({ secret: 'c'.repeat(64) });
         expect(response.status).toBe(404);
         expect(response.body.message).toBe('This invitation is invalid or expired.');
+    });
+
+    it('rate limits repeated vote requests per client IP', async () => {
+        const send = () => request(app).post('/polls/00000000-0000-0000-0000-000000000000')
+            .set('x-forwarded-for', '198.51.100.40')
+            .send({ secret: 'invalid' });
+        for (let count = 0; count < 60; count++) expect((await send()).status).toBe(400);
+        const limited = await send();
+        expect(limited.status).toBe(429);
+        expect(limited.headers['ratelimit-limit']).toBe('60');
     });
 });
