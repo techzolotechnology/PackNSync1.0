@@ -128,17 +128,29 @@ describe('admin verification queue pagination', () => {
 
     it('caps large queue pages and returns the effective limit', async () => {
         const res = { set: vi.fn().mockReturnThis(), json: vi.fn() };
+        prisma.verification.count.mockResolvedValue(250);
         await listVerifications({ query: { page: '2', limit: '1000000', status: 'pending' } }, res);
 
+        expect(prisma.verification.count).toHaveBeenCalledWith({ where: { status: 'PENDING' } });
         expect(prisma.verification.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 100, take: 100 }));
-        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ pagination: { page: 2, limit: 100, total: 0 } }));
+        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ pagination: { page: 2, limit: 100, total: 250 } }));
         expect(res.set).toHaveBeenCalledWith('Cache-Control', 'private, no-store');
+    });
+
+    it('does not issue a deep database offset for a page beyond the queue', async () => {
+        const res = { set: vi.fn().mockReturnThis(), json: vi.fn() };
+        prisma.verification.count.mockResolvedValue(21);
+        await listVerifications({ query: { page: '9007199254740991', limit: '20' } }, res);
+
+        expect(prisma.verification.findMany).not.toHaveBeenCalled();
+        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+            data: [], pagination: { page: 9007199254740991, limit: 20, total: 21 },
+        }));
     });
 
     it.each([
         [{ page: '0' }, 'Page must be a positive integer.'],
         [{ limit: '-1' }, 'Limit must be a positive integer.'],
-        [{ page: '9007199254740991', limit: '100' }, 'Page is out of range.'],
         [{ status: 'PENDING OR 1=1' }, 'Invalid verification status.'],
     ])('rejects unsafe queue query values %#', async (query, message) => {
         await expect(listVerifications({ query }, {})).rejects.toMatchObject({ message, statusCode: 400 });

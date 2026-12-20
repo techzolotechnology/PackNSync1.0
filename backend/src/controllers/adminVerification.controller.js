@@ -21,26 +21,28 @@ export const listVerifications = async (req, res) => {
     const page = parsePositiveInteger(req.query.page, 1, 'Page');
     const requestedLimit = parsePositiveInteger(req.query.limit, 20, 'Limit');
     const limit = Math.min(requestedLimit, 100);
-    const skip = (page - 1) * limit;
-    if (!Number.isSafeInteger(skip)) throw new AppError('Page is out of range.', 400);
-
     const normalizedStatus = String(status).toUpperCase();
     const allowedStatuses = new Set(['ALL', 'PENDING', 'VERIFIED', 'REJECTED', 'WITHDRAWN', 'EXPIRED']);
     if (!allowedStatuses.has(normalizedStatus)) throw new AppError('Invalid verification status.', 400);
     const where = normalizedStatus === 'ALL' ? {} : { status: normalizedStatus };
+    const total = await prisma.verification.count({ where });
+    const lastPage = Math.max(1, Math.ceil(total / limit));
+    const skip = (page - 1) * limit;
+    if (page > lastPage || !Number.isSafeInteger(skip)) {
+        return res.set('Cache-Control', 'private, no-store').json({
+            success: true, data: [], pagination: { page, limit, total },
+        });
+    }
 
-    const [verifications, total] = await Promise.all([
-        prisma.verification.findMany({
-            where,
-            include: {
-                user: { select: { id: true, name: true, email: true, phoneNumber: true, role: true } },
-            },
-            orderBy: { createdAt: 'desc' },
-            skip,
-            take: limit,
-        }),
-        prisma.verification.count({ where }),
-    ]);
+    const verifications = await prisma.verification.findMany({
+        where,
+        include: {
+            user: { select: { id: true, name: true, email: true, phoneNumber: true, role: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+    });
 
     const safeVerifications = verifications.map(({ id, userId, documentType, documentNumber, documentUrl, status, rejectionReason, verifiedAt, createdAt, user }) => ({
         id, userId, documentType, documentNumber: documentType === 'RC' ? documentNumber : null,
