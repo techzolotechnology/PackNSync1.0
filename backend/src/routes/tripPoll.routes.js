@@ -8,6 +8,7 @@ import { sendMail } from '../utils/mailer.js';
 
 export const tripPollRouter = Router();
 const day = 86400000;
+const pollAccessRateLimit = rateLimit({ windowMs: 60000, max: 60, standardHeaders: true, legacyHeaders: false });
 const integer = (n, min = 0, max = 10000000) => Number.isInteger(n) && n >= min && n <= max;
 const label = (value, max) =>
     typeof value === 'string' && value.trim().length > 0 && value.length <= max && !/[\p{Cc}<>]/u.test(value);
@@ -92,7 +93,7 @@ tripPollRouter.post('/', rateLimit({ windowMs: 3600000, max: 20 }), async (req, 
     res.status(201).json({ id: poll.id });
 });
 
-tripPollRouter.post('/:id', optionalAuth, async (req, res) => {
+tripPollRouter.post('/:id', optionalAuth, pollAccessRateLimit, async (req, res) => {
     const { secret, vote } = req.body || {};
     if (typeof secret !== 'string' || !/^[a-f0-9]{64}$/.test(secret) || !/^[a-f0-9-]{36}$/.test(req.params.id))
         throw new AppError('Invalid invitation or browser key.', 400);

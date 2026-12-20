@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest full run: **31 / 31 passed** on 20 Dec 2026 against a local disposable
+Latest full run: **35 / 35 passed** on 20 Dec 2026 against a local disposable
 standard PostgreSQL 18.7 database after all 37 Prisma migrations were applied.
 No production host or data was contacted. This confirms only the cases listed
 below; it is not a complete proof that every app, browser, or API path is secure.
@@ -92,6 +92,15 @@ below; it is not a complete proof that every app, browser, or API path is secure
 | F4 | POST an oversized (>10 MB) JSON body. | Rejected (413/400). | low |
 | F5 | Burst the auth endpoint. | Starts returning 429 (rate limited). | medium |
 
+## P. Trip Pakki Hai group polls
+
+| ID | Attack | Expected secure result | Severity |
+|----|--------|------------------------|----------|
+| P1 | Supply a forged poll ID and vote array during poll creation. | The server generates the ID and stores no client-injected votes. | high |
+| P2 | Use malformed and substituted poll IDs. | Malformed IDs return 400; well-formed missing IDs return 404. | medium |
+| P3 | Edit the same guest response, then read with a different browser key. | Edits remain one response; another key gets no `mine` fields or raw key values. | high |
+| P4 | Burst the poll read/vote endpoint. | It starts returning 429 after 60 requests per minute per client IP. | medium |
+
 ---
 
 ## Findings (discovered by this suite, fixed)
@@ -118,6 +127,16 @@ Sending `contact` as an object to `POST /api/auth/request-otp` threw inside
 of a clean validation error. No injection reached the database, but a 500 is
 poor input hygiene. **Fix:** `normalizeContact` now rejects non-string input
 with a 400. Covered by D2.
+
+### 3. Unthrottled public Trip Pakki Hai endpoint — **Medium** (fixed)
+
+`POST /api/trips/polls/:id` previously had no request limit. A client could
+repeatedly load or update guest poll responses from one IP and consume the
+poll's finite response slots. The endpoint now allows at most 60 requests per
+minute per client IP. The disposable-database runner confirms the limit with
+P4 and checks ID substitution, creation mass assignment, and guest-key update
+scope with P1–P3. Distributed abuse and behavior behind production proxy
+topologies still require staging verification.
 
 ---
 
