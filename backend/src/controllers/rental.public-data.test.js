@@ -27,17 +27,38 @@ describe('public rental vehicle fields', () => {
 
     it('selects only vehicle display fields for public listing search', async () => {
         await getListings({ query: {} }, response());
-        const select = db.rentalListing.findMany.mock.calls[0][0].include.vehicle.select;
+        const query = db.rentalListing.findMany.mock.calls[0][0];
+        const select = query.include.vehicle.select;
         for (const field of privateVehicleFields) expect(select).not.toHaveProperty(field);
         expect(select).toMatchObject({ make: true, model: true, type: true, images: true });
+        expect(query.where.host).toEqual({ is: { isBanned: false } });
     });
 
     it('selects only vehicle display fields for public listing detail', async () => {
-        db.rentalListing.findUnique.mockResolvedValue({ vehicle: { make: 'Test', model: 'Car', type: 'CAR' } });
+        db.rentalListing.findUnique.mockResolvedValue({
+            isActive: true,
+            vehicle: { make: 'Test', model: 'Car', type: 'CAR' },
+            host: { businessProfile: null },
+        });
         const res = response();
         await getListingById({ params: { id: 'listing-1' } }, res);
-        const select = db.rentalListing.findUnique.mock.calls[0][0].include.vehicle.select;
+        const query = db.rentalListing.findUnique.mock.calls[0][0];
+        const select = query.include.vehicle.select;
         for (const field of privateVehicleFields) expect(select).not.toHaveProperty(field);
+        expect(query.where).toMatchObject({ isActive: true, host: { is: { isBanned: false } } });
         expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    });
+
+    it('hides paused listings and unapproved rental shops from the public detail route', async () => {
+        db.rentalListing.findUnique.mockResolvedValueOnce(null);
+        await expect(getListingById({ params: { id: 'paused-listing' } }, response()))
+            .rejects.toMatchObject({ statusCode: 404 });
+        db.rentalListing.findUnique.mockResolvedValueOnce({
+            isActive: true,
+            vehicle: { type: 'CAR' },
+            host: { businessProfile: { hostType: 'RENTAL_SHOP', status: 'PENDING' } },
+        });
+        await expect(getListingById({ params: { id: 'unapproved-shop-listing' } }, response()))
+            .rejects.toMatchObject({ statusCode: 404 });
     });
 });

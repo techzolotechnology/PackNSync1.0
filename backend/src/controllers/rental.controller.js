@@ -107,6 +107,7 @@ export const getListings = async (req, res) => {
 
     const where = {
         isActive: true,
+        host: { is: { isBanned: false } },
         vehicle: { type: { in: ROAD_TYPES } },
         OR: [
             { host: { businessProfile: { is: null } } },
@@ -194,13 +195,16 @@ export const getListings = async (req, res) => {
 // GET /api/rentals/listings/:id
 export const getListingById = async (req, res) => {
     const listing = await prisma.rentalListing.findUnique({
-        where: { id: req.params.id },
+        where: { id: req.params.id, isActive: true, host: { is: { isBanned: false } } },
         include: {
             vehicle: { select: PUBLIC_VEHICLE_SELECT },
             host: { select: { id: true, name: true, avatarUrl: true, bio: true, businessProfile: { select: publicBusinessSelect } } },
         },
     });
     if (!listing) throw new AppError('Listing not found.', 404);
+    if (listing.host.businessProfile?.hostType === 'RENTAL_SHOP' && listing.host.businessProfile.status !== 'APPROVED') {
+        throw new AppError('Listing not found.', 404);
+    }
     assertRoadVehicle(listing.vehicle);
     res.json({ success: true, data: listing });
 };

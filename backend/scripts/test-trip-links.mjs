@@ -20,9 +20,11 @@ Object.assign(process.env, {
 });
 const { prisma: db } = await import('../src/utils/prisma.js');
 const { tripRouter } = await import('../src/routes/trip.routes.js');
+const { rentalRouter } = await import('../src/routes/rental.routes.js');
 const app = express();
 app.use(express.json());
 app.use('/trips', tripRouter);
+app.use('/rentals', rentalRouter);
 app.use((err, req, res, next) => res.sendStatus(err.statusCode || 500));
 const owner = await db.user.create({ data: { name: 'Synthetic organizer' } });
 try {
@@ -30,6 +32,28 @@ try {
         title: 'Fixture', destination: 'Test', startDate: new Date(), endDate: new Date(Date.now() + 86400000),
         organizerId: owner.id, isPublic: false,
     } });
+    const vehicle = await db.vehicle.create({ data: {
+        ownerId: owner.id, make: 'Synthetic', model: 'Test car', year: 2024, type: 'CAR',
+        licensePlate: 'TEST-' + randomUUID().slice(0, 8), seats: 5, fuelType: 'Petrol',
+        transmission: 'Manual', images: [], rcUrl: '/private/rc-fixture', isVerified: true,
+    } });
+    const listing = await db.rentalListing.create({ data: {
+        vehicleId: vehicle.id, hostId: owner.id, pricePerDay: 1000, location: 'Test city',
+        availableFrom: new Date(Date.now() - 86400000), availableTo: new Date(Date.now() + 30 * 86400000),
+    } });
+    const publicListings = await request(app).get('/rentals/listings').expect(200);
+    const publicListing = publicListings.body.data.find((row) => row.id === listing.id);
+    assert(publicListing, 'An active synthetic rental listing should appear publicly.');
+    for (const secret of ['id', 'ownerId', 'licensePlate', 'rcUrl', 'isVerified']) {
+        assert(!Object.hasOwn(publicListing.vehicle, secret), `Public listing exposed vehicle.${secret}`);
+    }
+    const publicDetail = await request(app).get('/rentals/listings/' + listing.id).expect(200);
+    for (const secret of ['id', 'ownerId', 'licensePlate', 'rcUrl', 'isVerified']) {
+        assert(!Object.hasOwn(publicDetail.body.data.vehicle, secret), `Public detail exposed vehicle.${secret}`);
+    }
+    await db.rentalListing.update({ where: { id: listing.id }, data: { isActive: false } });
+    await request(app).get('/rentals/listings/' + listing.id).expect(404);
+    await db.rentalListing.update({ where: { id: listing.id }, data: { isActive: true } });
     const path = '/trips/' + trip.id;
     for (const attackId of ['1 OR 1=1', "' OR '1'='1", 'not-a-uuid', '00000000-0000-0000-0000-00000000000g']) {
         await request(app).get('/trips/' + encodeURIComponent(attackId)).expect(404);
@@ -64,7 +88,7 @@ try {
     const replacement = await invite(true);
     await open().expect(404);
     await request(app).get(path).query({ invite: replacement.code }).expect(200);
-    console.log('PASS SQL-style search and ID tampering, private link routing, browser fallback and invitation rotation');
+    console.log('PASS private vehicle redaction, inactive listing concealment, SQL-style search and ID tampering, and trip link routing');
 } finally {
     await db.user.delete({ where: { id: owner.id } });
     await db.$disconnect();
