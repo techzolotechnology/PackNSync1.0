@@ -1,14 +1,33 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('./prisma.js', () => ({ prisma: {} }));
+const { prisma } = vi.hoisted(() => ({
+    prisma: {
+        verification: { findMany: vi.fn() },
+        policyAcceptance: { findMany: vi.fn() },
+    },
+}));
+vi.mock('./prisma.js', () => ({ prisma }));
 
-const { buildVerificationState } = await import('./verificationHelpers.js');
+const { buildVerificationState, getUserVerificationState } = await import('./verificationHelpers.js');
 const docs = ['AADHAAR_FRONT', 'AADHAAR_BACK', 'PAN_FRONT', 'PAN_BACK', 'DL_FRONT', 'DL_BACK'];
 const records = (...types) => types.map((documentType, index) => ({
     id: String(index), documentType, status: 'VERIFIED', createdAt: new Date(index),
 }));
 
 describe('manual identity verification state', () => {
+    it('loads only the signed-in user’s status fields, never private document references', async () => {
+        prisma.verification.findMany.mockResolvedValue([]);
+        prisma.policyAcceptance.findMany.mockResolvedValue([]);
+
+        await getUserVerificationState('user-1');
+
+        expect(prisma.verification.findMany).toHaveBeenCalledWith({
+            where: { userId: 'user-1' }, orderBy: { createdAt: 'desc' },
+            select: { id: true, documentType: true, documentNumber: true, status: true, rejectionReason: true, verifiedAt: true, createdAt: true },
+        });
+        expect(prisma.policyAcceptance.findMany).toHaveBeenCalledWith({ where: { userId: 'user-1' }, orderBy: { acceptedAt: 'desc' } });
+    });
+
     it('requires all four identity document sides before enabling identity features', () => {
         const state = buildVerificationState(records(...docs.slice(0, 3)), []);
         expect(state.isFullyVerified).toBe(false);
