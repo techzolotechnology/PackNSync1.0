@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../utils/prisma.js';
 import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
-import { approveVerification, rejectVerification, verifyVehicle, rejectVehicle } from './adminVerification.controller.js';
+import { approveVerification, rejectVerification, verifyVehicle, rejectVehicle, listVerifications } from './adminVerification.controller.js';
 
 vi.mock('../utils/prisma.js', () => ({ prisma: {
-    $transaction: vi.fn(), verification: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    $transaction: vi.fn(), verification: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     adminAuditLog: { create: vi.fn() },
     vehicle: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), findFirst: vi.fn(), update: vi.fn() }, rentalListing: { updateMany: vi.fn() },
 } }));
@@ -116,5 +116,32 @@ describe('admin identity document review', () => {
             where: { id: 'approved', status: 'VERIFIED' },
         }));
         expect(prisma.rentalListing.updateMany).toHaveBeenCalledOnce();
+    });
+});
+
+describe('admin verification queue pagination', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        prisma.verification.findMany.mockResolvedValue([]);
+        prisma.verification.count.mockResolvedValue(0);
+    });
+
+    it('caps large queue pages and returns the effective limit', async () => {
+        const res = { set: vi.fn().mockReturnThis(), json: vi.fn() };
+        await listVerifications({ query: { page: '2', limit: '1000000', status: 'pending' } }, res);
+
+        expect(prisma.verification.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 100, take: 100 }));
+        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ pagination: { page: 2, limit: 100, total: 0 } }));
+        expect(res.set).toHaveBeenCalledWith('Cache-Control', 'private, no-store');
+    });
+
+    it.each([
+        [{ page: '0' }, 'Page must be a positive integer.'],
+        [{ limit: '-1' }, 'Limit must be a positive integer.'],
+        [{ page: '9007199254740991', limit: '100' }, 'Page is out of range.'],
+        [{ status: 'PENDING OR 1=1' }, 'Invalid verification status.'],
+    ])('rejects unsafe queue query values %#', async (query, message) => {
+        await expect(listVerifications({ query }, {})).rejects.toMatchObject({ message, statusCode: 400 });
+        expect(prisma.verification.findMany).not.toHaveBeenCalled();
     });
 });

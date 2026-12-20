@@ -119,6 +119,13 @@
 - Follow-up hardening: replaced the Trip Pakki Hai route's permissive 36-character hex/hyphen ID check with a canonical UUID-shape check. Added regressions for repeated hyphens and a non-hex UUID character; targeted route tests 17/17, full backend 331/331 and frontend 17/17 pass. This prevents malformed IDs from reaching the ORM; valid-shape IDs still need owned staging authorization/IDOR tests.
 ## Phase 2 — Prove the group decision product
 
+#### Security-focused Phase 1 follow-up — 20 December 2026
+
+- Admin verification-queue query handling now rejects invalid page/status values and bounds page size to 100, preventing unbounded database reads and turning malformed pagination into a clear 400 response. The response reports the effective limit and remains `private, no-store`.
+- Focused regression coverage includes oversize limit capping, invalid/overflowing page values, and invalid status filters. Backend suite passed 54 files / 361 tests; `git diff --check` passed.
+- The selected CI disposable-PostgreSQL security runner was previously verified at 31/31 assertions. Its latest status for the current docs/source revision could not be read because the connected GitHub diagnostics connection was unavailable; do not treat the earlier run as CI evidence for this new follow-up.
+- Phase 1 remains open: current-source native AVD validation, Play-signed app-link handoff, legal/privacy approval or a compliant KYC route, and production private-storage/deletion evidence remain outstanding. Phase 2 is still preparation-only; this change is a local defensive fix and not a completed penetration test.
+
 - [ ] Keep the core promise focused: help a group decide whether, when, and how much a trip costs before anyone commits.
 - [ ] Test the shortest path from trip idea to invite, responses, clear decision, and usable itinerary/split with moderated usability sessions.
 - [ ] Remove confusing steps and measure completion; do not infer usefulness from page views alone.

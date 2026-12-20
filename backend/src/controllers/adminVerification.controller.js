@@ -9,10 +9,25 @@ import { deletePrivateVerificationDocument } from '../utils/privateVerificationD
 
 // GET /api/admin/verifications
 export const listVerifications = async (req, res) => {
-    const { status = 'PENDING', page = 1, limit = 20 } = req.query;
-    const skip = (Number(page) - 1) * Number(limit);
+    const { status = 'PENDING' } = req.query;
+    const parsePositiveInteger = (value, fallback, name) => {
+        if (value === undefined) return fallback;
+        const parsed = Number(value);
+        if (!Number.isSafeInteger(parsed) || parsed < 1) {
+            throw new AppError(`${name} must be a positive integer.`, 400);
+        }
+        return parsed;
+    };
+    const page = parsePositiveInteger(req.query.page, 1, 'Page');
+    const requestedLimit = parsePositiveInteger(req.query.limit, 20, 'Limit');
+    const limit = Math.min(requestedLimit, 100);
+    const skip = (page - 1) * limit;
+    if (!Number.isSafeInteger(skip)) throw new AppError('Page is out of range.', 400);
 
-    const where = status === 'ALL' ? {} : { status: String(status).toUpperCase() };
+    const normalizedStatus = String(status).toUpperCase();
+    const allowedStatuses = new Set(['ALL', 'PENDING', 'VERIFIED', 'REJECTED', 'WITHDRAWN', 'EXPIRED']);
+    if (!allowedStatuses.has(normalizedStatus)) throw new AppError('Invalid verification status.', 400);
+    const where = normalizedStatus === 'ALL' ? {} : { status: normalizedStatus };
 
     const [verifications, total] = await Promise.all([
         prisma.verification.findMany({
@@ -22,7 +37,7 @@ export const listVerifications = async (req, res) => {
             },
             orderBy: { createdAt: 'desc' },
             skip,
-            take: Number(limit),
+            take: limit,
         }),
         prisma.verification.count({ where }),
     ]);
@@ -31,7 +46,7 @@ export const listVerifications = async (req, res) => {
         id, userId, documentType, documentNumber: documentType === 'RC' ? documentNumber : null,
         documentUrl, status, rejectionReason, verifiedAt, createdAt, user,
     }));
-    res.set('Cache-Control', 'private, no-store').json({ success: true, data: safeVerifications, pagination: { page: Number(page), total } });
+    res.set('Cache-Control', 'private, no-store').json({ success: true, data: safeVerifications, pagination: { page, limit, total } });
 };
 
 // PUT /api/admin/verifications/:id/approve
