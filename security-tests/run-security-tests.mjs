@@ -218,6 +218,8 @@ async function run(ctx) {
   r = await http('PUT', `/admin/verifications/${fixtures.victimPendingVerificationId}/approve`, { token: tokens.adminStaleMfa, body: {} });
   verificationAfterUnauthorizedApprove = await prisma.verification.findUnique({ where: { id: fixtures.victimPendingVerificationId }, select: { status: true } });
   check({ id: 'B13', name: 'Admin with stale MFA cannot approve a KYC record', category: 'auth', severity: 'high', pass: r.status === 403 && verificationAfterUnauthorizedApprove?.status === 'PENDING', detail: `status ${r.status}, verification remains ${verificationAfterUnauthorizedApprove?.status}` });
+  r = await http('GET', '/admin/verifications', { token: tokens.adminStaleMfa });
+  check({ id: 'B14', name: 'Admin with stale MFA cannot enumerate KYC records', category: 'auth', severity: 'high', pass: r.status === 403 && !r.text?.includes(fixtures.victimPendingVerificationId), detail: `status ${r.status}, synthetic record ID hidden ${!r.text?.includes(fixtures.victimPendingVerificationId)}` });
 
   // C. Privilege escalation & mass assignment
   const profileUpdate = await http('PUT', `/users/${users.attacker.id}`, { token: atk, body: { name: 'Atk', role: 'ADMIN', isBanned: false } });

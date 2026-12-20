@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **44 / 44 passing, repeated twice against one API process**. The dedicated PostgreSQL 18.7 database had all 39 migrations applied. Normal-user and stale-admin-MFA KYC document reads and approvals are denied, and the synthetic record remains pending. This is a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
+Latest local disposable-PostgreSQL run: **45 / 45 passing, repeated twice against one API process**. The dedicated PostgreSQL 18.7 database had all 39 migrations applied. A stale-MFA admin was denied KYC queue enumeration with no synthetic record ID in the response. This is a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
 
 ---
 
@@ -59,6 +59,7 @@ Latest local disposable-PostgreSQL run: **44 / 44 passing, repeated twice agains
 | B11 | As an admin whose MFA timestamp is older than the configured session window, request a pending synthetic KYC document by URL ID. | 403; no private storage reference or document is returned. | high |
 | B12 | As a normal user, try to approve another user's pending KYC record. | 403; record remains pending. | high |
 | B13 | As an admin whose MFA timestamp is stale, try to approve a pending KYC record. | 403; record remains pending. | high |
+| B14 | As an admin whose MFA timestamp is stale, enumerate the KYC review queue. | 403; no record metadata is returned. | high |
 
 ## C. Privilege escalation & mass assignment
 
