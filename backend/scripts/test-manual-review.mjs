@@ -22,6 +22,7 @@ const { cloudinary } = await import('../src/utils/cloudinary.js');
 const { verificationRouter } = await import('../src/routes/verification.routes.js');
 const { adminRouter } = await import('../src/routes/admin.routes.js');
 const { expirePendingVerificationDocuments } = await import('../src/utils/verificationRetention.js');
+const { errorHandler } = await import('../src/middleware/error.middleware.js');
 const images = new Map();
 cloudinary.uploader.upload_stream = (options, callback) => ({
     end: (bytes) => {
@@ -48,7 +49,7 @@ const app = express();
 app.use(express.json());
 app.use('/verify', verificationRouter);
 app.use('/admin', adminRouter);
-app.use((err, req, res, next) => res.sendStatus(err.statusCode || 500));
+app.use(errorHandler);
 const ids = [];
 const create = async role => {
     const user = await db.user.create({ data: { name: 'Synthetic review test', role, totpEnabled: role === 'ADMIN' } });
@@ -72,6 +73,22 @@ try {
     const decide = (id, decision) => request(app).put('/admin/verifications/' + id + '/' + decision)
         .auth(reviewer.token, { type: 'bearer' }).send({}).expect(200);
     const status = async () => (await request(app).get('/verify/status').auth(owner.token, { type: 'bearer' }).expect(200)).body.data;
+    const verificationCountBeforeBadUploads = await db.verification.count();
+    const unsupportedDocument = await request(app).post('/verify/submit').auth(owner.token, { type: 'bearer' })
+        .field('documentType', 'PAN_FRONT').field('consent', 'true')
+        .attach('document', Buffer.from('%PDF-1.7 synthetic fixture'), { filename: 'fixture.pdf', contentType: 'application/pdf' });
+    assert.equal(unsupportedDocument.status, 400, 'Unsupported document MIME type must return 400.');
+    const largeDocument = await request(app).post('/verify/submit').auth(owner.token, { type: 'bearer' })
+        .field('documentType', 'PAN_FRONT').field('consent', 'true')
+        .attach('document', Buffer.alloc(6 * 1024 * 1024 + 1, 65), { filename: 'oversize.jpg', contentType: 'image/jpeg' });
+    assert.equal(largeDocument.status, 400, 'Oversized identity document must return 400.');
+    const largeRc = await request(app).post('/verify/rc/upload').auth(owner.token, { type: 'bearer' })
+        .field('licensePlate', 'SYNTHETIC-TEST').field('consent', 'true')
+        .attach('rcImage', Buffer.alloc(8 * 1024 * 1024 + 1, 65), { filename: 'oversize-rc.jpg', contentType: 'image/jpeg' });
+    assert.equal(largeRc.status, 400, 'Oversized RC image must return 400.');
+    assert.equal(images.size, 0, 'Rejected uploads must not reach private storage.');
+    assert.equal(await db.verification.count(), verificationCountBeforeBadUploads, 'Rejected uploads must not create verification rows.');
+
     const attempts = await Promise.all([upload('PAN_BACK'), upload('PAN_BACK')]);
     assert.deepEqual(attempts.map(r => r.status).sort(), [201, 409]);
     assert.equal(images.size, 1);
@@ -112,7 +129,7 @@ try {
     assert.equal((await db.vehicle.findUniqueOrThrow({ where: { id: vehicle.id } })).isVerified, true);
     assert.equal(images.size, 0);
     assert.equal(await db.notification.count({ where: { userId: owner.id } }), 18);
-    console.log('PASS PostgreSQL manual review, concurrent submission, driver requirements, RC expiry, audit and notifications');
+    console.log('PASS PostgreSQL manual review, rejected file type/size, concurrent submission, driver requirements, RC expiry, audit and notifications');
 } finally {
     await db.adminAuditLog.deleteMany({ where: { adminId: { in: ids } } });
     await db.user.deleteMany({ where: { id: { in: ids } } });
