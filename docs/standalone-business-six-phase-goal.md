@@ -32,6 +32,35 @@
 - Run `node cloudflare/share-links/check-live.mjs PUBLIC_TRIP_ID` from the repository root. On 19 Dec 2026, all eight live checks passed again using the first ID returned by the public `/api/trips?limit=1` endpoint. This covers live API share URLs, redirects, website fallback, Android intent and the association file; it does not prove Android opens the Play-signed app. Render currently uses the API's `openApp=1` fallback because `SHARE_BASE_URL` is unset.
 - Test opening an invitation on a second Android phone with a Play-signed customer build installed, then test the website fallback on a phone without that app. The local QA suffix cannot prove production domain verification.
 
+### Phase 2 preparation — authorized security and product validation
+
+**Phase 2 is preparation-only until Phase 1 is genuinely complete.** Do not treat this checklist as authorization to attack production or bypass the Phase 1 gate. Use local test fixtures, disposable databases, or explicitly approved staging systems owned by PickAndSync. Never test third-party systems, production customer data, payment rails, or KYC documents. Preserve the existing user-approved UI; do not build Android artifacts without the separate screen-review and explicit build approval.
+
+#### Entry gate
+- [ ] Phase 1 release/reliability gates are closed with evidence, including current-source AVD checks and legally approved KYC route/storage controls, or KYC collection is disabled pending approval.
+- [ ] Identify staging base URLs, API versions, app builds, test accounts, test window, rate limits, rollback owner and emergency stop contact. Record authorization and scope.
+- [ ] Use disposable synthetic users/trips/vehicles and a resettable database snapshot. Confirm backups and logs contain no secrets or personal documents.
+
+#### Product proof: Trip Pakki Hai
+- [ ] Map the shortest user path: propose a trip → invite group → members vote/confirm → resolve date/destination/budget → share concise itinerary and split.
+- [ ] Check guest and signed-in use, mobile accessibility, reconnect/refresh behavior, and host/customer app parity without changing navigation styling.
+- [ ] Run moderated task-based sessions with consented participants; record completion, time, confusion, failures and qualitative feedback. Do not infer demand from fabricated accounts.
+- [ ] Define measurable acceptance thresholds before the pilot (activation, decision completion, time-to-decision, invite response and 30-day return); choose thresholds with the owner before interpreting results.
+
+#### Authorized security test matrix (local/staging only)
+- [ ] SQL injection: send harmless quote/boolean/time-delay probes to documented text, filter, sort, pagination, ID and search parameters; assert parameterized handling, bounded latency, no stack traces/data leakage, and unchanged database state. Include ORM/raw-query paths and admin endpoints.
+- [ ] URL/path/object tampering: alter trip, user, vehicle, booking, expense, document, invite and admin identifiers; test IDOR/BOLA across guest, owner, member, host and admin roles. Verify ownership and role checks on every read/write, signed-link expiry, traversal rejection and no cross-account data disclosure.
+- [ ] Authentication/session: missing, expired, malformed and replayed access/refresh tokens; logout/revocation; OTP brute-force/rate limits; role escalation; MFA freshness on privileged actions; session fixation and CSRF on cookie-authenticated web routes.
+- [ ] Input and protocol abuse: oversized/malformed JSON and multipart uploads, MIME/content mismatch, image bombs, Unicode/control chars, XSS payloads, open redirects, SSRF/URL fetch fields, header injection, mass assignment, prototype pollution, duplicate/racing requests and pagination/resource-exhaustion bounds.
+- [ ] App and web: deep-link/invite tampering, WebView or external URL schemes, exported Android components/intent filters, insecure local storage/logging, TLS and cleartext policy, CORS/CSRF, CSP/security headers, dependency and secret scanning, and authorization parity between website and both Android clients.
+- [ ] Business logic: repeated invite/vote/expense/settlement/referral/offer requests; negative or extreme amounts; ownership changes; status transitions; replay/idempotency; concurrent edits; ensure no real payment is triggered and no balance is represented as settled without provider evidence.
+- [ ] Operational evidence: capture request IDs, status and sanitized findings only; redact tokens, OTPs, personal data and document URLs. Record severity, reproduction, fix, regression test and retest result. Stop immediately on unexpected data mutation, production routing, sensitive-data exposure or service degradation.
+
+#### Phase 2 completion evidence
+- [ ] All critical/high findings fixed and independently retested; medium/low findings accepted with owner and due date.
+- [ ] Relevant unit, integration, authorization, fuzz/property and AVD UI checks pass; retain exact commands, revision, environment and results.
+- [ ] Product acceptance thresholds and participant evidence are documented, with clear limitations and no fabricated traction claims.
+- [ ] Only after Phase 1 is complete, owner accepts Phase 2 results and the goal advances.
 ## Phase 2 — Prove the group decision product
 
 - [ ] Keep the core promise focused: help a group decide whether, when, and how much a trip costs before anyone commits.
