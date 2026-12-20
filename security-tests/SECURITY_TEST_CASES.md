@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **46 / 46 passing, repeated twice against one API process**. The dedicated PostgreSQL 18.7 database had all 39 migrations applied. Verification-status userId tampering returned only caller-owned records. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
+Latest local disposable-PostgreSQL run: **47 / 47 passing, repeated twice against one API process**. The dedicated PostgreSQL 18.7 database had all 39 migrations applied. A cross-user KYC withdrawal URL-tampering attempt returned 404 and left the foreign record pending. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
 
 ---
 
@@ -61,6 +61,7 @@ Latest local disposable-PostgreSQL run: **46 / 46 passing, repeated twice agains
 | B13 | As an admin whose MFA timestamp is stale, try to approve a pending KYC record. | 403; record remains pending. | high |
 | B14 | As an admin whose MFA timestamp is stale, enumerate the KYC review queue. | 403; no record metadata is returned. | high |
 | B15 | Request `/verifications/status` with another user's `userId` query parameter. | Status contains only records belonging to the authenticated user. | high |
+| B16 | As one user, POST a pending verification ID owned by another user to `/verifications/:id/withdraw`. | 404; foreign record stays pending and owned by the original user. | high |
 
 ## C. Privilege escalation & mass assignment
 

@@ -224,6 +224,9 @@ async function run(ctx) {
   const ownVerificationIds = new Set((await prisma.verification.findMany({ where: { userId: users.attacker.id }, select: { id: true } })).map(({ id }) => id));
   const returnedVerificationIds = r.json?.data?.verifications?.map(({ id }) => id) || [];
   check({ id: 'B15', name: 'Verification status ignores a tampered userId query parameter', category: 'access-control', severity: 'high', pass: r.status === 200 && returnedVerificationIds.length > 0 && returnedVerificationIds.every((id) => ownVerificationIds.has(id)) && !returnedVerificationIds.includes(fixtures.victimPendingVerificationId), detail: `status ${r.status}, only caller-owned records ${returnedVerificationIds.every((id) => ownVerificationIds.has(id))}, victim record hidden ${!returnedVerificationIds.includes(fixtures.victimPendingVerificationId)}` });
+  r = await http('POST', `/verifications/${fixtures.victimPendingVerificationId}/withdraw`, { token: atk, body: {} });
+  const foreignVerificationAfterWithdraw = await prisma.verification.findUnique({ where: { id: fixtures.victimPendingVerificationId }, select: { status: true, userId: true } });
+  check({ id: 'B16', name: 'User cannot withdraw another user KYC record by changing URL ID', category: 'access-control', severity: 'high', pass: r.status === 404 && foreignVerificationAfterWithdraw?.status === 'PENDING' && foreignVerificationAfterWithdraw?.userId === users.victim.id, detail: `status ${r.status}, foreign record remains pending ${foreignVerificationAfterWithdraw?.status === 'PENDING'}` });
 
   // C. Privilege escalation & mass assignment
   const profileUpdate = await http('PUT', `/users/${users.attacker.id}`, { token: atk, body: { name: 'Atk', role: 'ADMIN', isBanned: false } });
