@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run on the current Phase 2 integration branch: **39 / 39 passing, repeated twice against the same API process**. The database was a dedicated throwaway standard PostgreSQL 18.7 database with all 39 migrations applied. The suite covers concurrent refresh-token replay, nested-resource URL tampering, SQL-shaped trip path IDs, poll mass assignment and guest privacy. This is a focused black-box API suite, not the full Phase 2 security matrix or a penetration-test certification. No production service or data was used.
+Latest local disposable-PostgreSQL run: **41 / 41 passing, repeated twice against the same API process**. The database was a dedicated throwaway standard PostgreSQL 18.7 database with all 39 migrations applied. The suite covers concurrent and post-logout refresh-token replay, synthetic private KYC URL-ID access control, nested-resource URL tampering, SQL-shaped trip path IDs, poll mass assignment and guest privacy. This is a focused black-box API suite, not the full Phase 2 security matrix or a penetration-test certification. No production service or data was used.
 
 ---
 
@@ -55,6 +55,7 @@ Latest local disposable-PostgreSQL run on the current Phase 2 integration branch
 | B7 | Read a private trip's expenses as a non-member (`GET /trips/:id/expenses`). | 403/404. | high |
 | B8 | Combine a member-accessible trip ID with an expense ID from another trip in a nested delete URL. | 404; the foreign expense remains unchanged. | high |
 | B9 | Put SQL-shaped input in a trip ID path segment and request its expenses. | 400/404; no trip data is returned. | high |
+| B10 | As a normal user, request a pending synthetic KYC document by its URL ID. | 403; no private storage reference or document is returned. | high |
 
 ## C. Privilege escalation & mass assignment
 
