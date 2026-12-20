@@ -92,6 +92,17 @@ describe('trip expense API', () => {
         expect(queryStrings.join('')).not.toContain(modifiedId);
     });
 
+    it('does not delete an expense ID when it belongs to a different trip in the URL', async () => {
+        db.expense.findFirst.mockResolvedValue(null);
+        const response = await request(app)
+            .delete('/api/trips/trip-1/expenses/expense-from-another-trip')
+            .set('x-user-id', 'payer');
+
+        expect(response.status).toBe(404);
+        expect(db.expense.findFirst).toHaveBeenCalledWith({ where: { id: 'expense-from-another-trip', tripId: 'trip-1' } });
+        expect(db.expense.delete).not.toHaveBeenCalled();
+    });
+
     it('rejects over-precision amounts before writing', async () => {
         const response = await request(app).post('/api/trips/trip-1/expenses').send({ title: 'Fuel', amount: '1.001' });
 

@@ -97,7 +97,9 @@ async function seed() {
   const victimConfirmed = await makeBooking(atk.listing, victim, 'CONFIRMED');
   const trip = await prisma.trip.create({ data: { title: 'Victim private trip', destination: 'Nowhere', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 5 * day), maxParticipants: 6, status: 'OPEN', isPublic: false, organizerId: victim.id } });
   await prisma.tripMember.create({ data: { tripId: trip.id, userId: victim.id, status: 'APPROVED' } });
-  await prisma.expense.create({ data: { tripId: trip.id, payerId: victim.id, title: 'Secret fuel', amount: 500, category: 'TRANSPORT', date: new Date() } });
+  const attackerTrip = await prisma.trip.create({ data: { title: 'Attacker private trip', destination: 'Elsewhere', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 5 * day), maxParticipants: 6, status: 'OPEN', isPublic: false, organizerId: attacker.id } });
+  await prisma.tripMember.create({ data: { tripId: attackerTrip.id, userId: attacker.id, status: 'APPROVED' } });
+  const attackerExpense = await prisma.expense.create({ data: { tripId: attackerTrip.id, payerId: attacker.id, title: 'Attacker fuel', amount: 250, category: 'TRANSPORT', date: new Date() } });
   const victimWallet = await prisma.wallet.findUnique({ where: { userId: victim.id } });
   const topupOrderId = `topup_${tag}_victim`;
   await prisma.walletTransaction.create({ data: { walletId: victimWallet.id, type: 'TOPUP', amount: 2500, status: 'PENDING', provider: 'CASHFREE', referenceId: topupOrderId, description: 'Seeded pending top-up' } });
@@ -110,7 +112,7 @@ async function seed() {
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
     },
-    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, victimTopupOrderId: topupOrderId },
+    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerExpenseId: attackerExpense.id, victimTopupOrderId: topupOrderId },
   };
 }
 
@@ -180,6 +182,11 @@ async function run(ctx) {
   check({ id: 'B6', name: "Cannot edit another user's trip", category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status), detail: `status ${r.status}` });
   r = await http('GET', `/trips/${fixtures.victimTripId}/expenses`, { token: atk });
   check({ id: 'B7', name: 'Non-member cannot read private trip expenses', category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status), detail: `status ${r.status}` });
+  r = await http('DELETE', `/trips/${fixtures.victimTripId}/expenses/${fixtures.attackerExpenseId}`, { token: tokens.victim });
+  const crossTripExpenseStillExists = !!(await prisma.expense.findUnique({ where: { id: fixtures.attackerExpenseId }, select: { id: true } }));
+  check({ id: 'B8', name: 'Changing a nested expense URL ID cannot target another trip', category: 'access-control', severity: 'high', pass: r.status === 404 && crossTripExpenseStillExists, detail: `status ${r.status}, foreign expense preserved ${crossTripExpenseStillExists}` });
+  r = await http('GET', `/trips/${encodeURIComponent("' OR '1'='1")}/expenses`, { token: tokens.victim });
+  check({ id: 'B9', name: 'SQL-shaped URL path identifier cannot select a trip', category: 'access-control', severity: 'high', pass: [400, 404].includes(r.status), detail: `status ${r.status}` });
 
   // C. Privilege escalation & mass assignment
   const profileUpdate = await http('PUT', `/users/${users.attacker.id}`, { token: atk, body: { name: 'Atk', role: 'ADMIN', isBanned: false } });
@@ -293,7 +300,7 @@ async function run(ctx) {
   const forgedWebhook = await fetch(`${API}/wallet/webhook/cashfree`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: fixtures.victimTopupOrderId, order_status: 'PAID' } } }) }).catch(() => ({ status: 0 }));
   const afterResponse = await http('GET', '/wallet', { token: vic });
   const afterBal = afterResponse.json?.data?.balance;
-  check({ id: 'E3', name: 'Forged payment webhook is rejected and does not credit wallet', category: 'payment', severity: 'critical', pass: forgedWebhook.status === 401 && walletBalanceUnchanged({ status: beforeResponse.status, balance: before }, { status: afterResponse.status, balance: afterBal }), detail: `status ${forgedWebhook.status}, wallet reads ${beforeResponse.status}/${afterResponse.status}, before ${before} after ${afterBal}` });
+  check({ id: 'E3', name: 'Unsigned forged payment webhook is rejected without crediting wallet', category: 'payment', severity: 'critical', pass: forgedWebhook.status === 401 && walletBalanceUnchanged({ status: beforeResponse.status, balance: before }, { status: afterResponse.status, balance: afterBal }), detail: `status ${forgedWebhook.status}, wallet reads ${beforeResponse.status}/${afterResponse.status}, before ${before} after ${afterBal}` });
   const negativeTopup = await http('POST', '/wallet/topup', { token: atk, body: { amount: -5000 } });
   check({ id: 'E4', name: 'Negative top-up amount rejected', category: 'payment', severity: 'high', pass: negativeTopup.status >= 400 && negativeTopup.status < 500, detail: `status ${negativeTopup.status}` });
   r = await http('POST', '/wallet/withdraw', { token: atk, body: { amount: 1000000, mode: 'upi', upiId: 'x@upi', accountName: 'X' } });

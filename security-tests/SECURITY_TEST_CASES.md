@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run on the current Phase 2 integration branch: **36 / 36 passing, repeated twice against the same API process**. The database was a throwaway standard PostgreSQL 18.7 instance with all 39 migrations applied. In addition to D4–D6, the run covers poll-creation mass assignment and the poll endpoint's 60-requests-per-hour-per-IP limit. This is a focused black-box API suite, not the full Phase 2 security matrix or a penetration-test certification. No production service or data was used.
+Latest local disposable-PostgreSQL run on the current Phase 2 integration branch: **38 / 38 passing, repeated twice against the same API process**. The database was a dedicated throwaway standard PostgreSQL 18.7 database with all 39 migrations applied. In addition to D4–D6, the suite covers cross-trip nested-resource URL tampering, SQL-shaped trip path IDs, poll-creation mass assignment and the poll endpoint's rate limit. This is a focused black-box API suite, not the full Phase 2 security matrix or a penetration-test certification. No production service or data was used.
 
 ---
 
@@ -51,6 +51,8 @@ Latest local disposable-PostgreSQL run on the current Phase 2 integration branch
 | B5 | Edit another user's vehicle (`PUT /vehicles/:id`). | 403/404. | high |
 | B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404. | high |
 | B7 | Read a private trip's expenses as a non-member (`GET /trips/:id/expenses`). | 403/404. | high |
+| B8 | Combine a member-accessible trip ID with an expense ID from another trip in a nested delete URL. | 404; the foreign expense remains unchanged. | high |
+| B9 | Put SQL-shaped input in a trip ID path segment and request its expenses. | 400/404; no trip data is returned. | high |
 
 ## C. Privilege escalation & mass assignment
 
@@ -79,7 +81,7 @@ Latest local disposable-PostgreSQL run on the current Phase 2 integration branch
 |----|--------|------------------------|----------|
 | E1 | Pay a booking passing `expectedAmount: 1` to try to underpay. | Rejected; the server prices the booking itself. | critical |
 | E2 | Verify a **victim's** pending top-up order (`POST /wallet/topup/verify`). | 403/404. | high |
-| E3 | POST a **forged** Cashfree "payment success" webhook for a pending order, with no real payment. | Wallet balance unchanged (server re-checks with the provider). | critical |
+| E3 | POST an **unsigned** Cashfree "payment success" webhook for a pending order, with no real payment. | Reject the missing/invalid signature (401); wallet balance stays unchanged. This case does not exercise a validly signed provider-confirmed webhook. | critical |
 | E4 | Top up a negative amount. | Rejected (4xx). | high |
 | E5 | Withdraw far more than the wallet balance. | Rejected. | critical |
 

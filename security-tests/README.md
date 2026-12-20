@@ -41,19 +41,16 @@ node ../security-tests/run-security-tests.mjs
 `DATABASE_URL` must point at the **same** database the server uses, so seeded
 fixtures are visible to it.
 
-> **Run the server with Cashfree *configured* (non-mock).** Case **E3** (forged
-> webhook) is only meaningful when the server has Cashfree keys set and
-> `CASHFREE_MOCK=false`. In mock mode a top-up credits by design, so E3 will
-> report a false failure. Dummy keys are fine — the point is that the webhook
-> path re-checks the order with the provider instead of trusting the payload.
+Case E3 sends a Cashfree-shaped webhook with no signature and asserts HTTP 401
+plus an unchanged wallet. It verifies the signature gate only; it does not
+exercise a validly signed webhook or prove provider-side order rechecking.
 
-The current runner contains 36 black-box API assertions. The latest recorded
-run used a local throwaway database with all 39 migrations applied and passed
-twice against one API process. It includes the Trip Pakki Hai poll injection,
-mass-assignment, identifier and privacy checks plus rate-limit coverage. This
-does not cover every role/route, browser or native-app behavior, infrastructure
-configuration, or replace an independent penetration test. Never point it at
-production.
+The runner contains 38 black-box API assertions. A local throwaway PostgreSQL
+18.7 database with all 39 project migrations applied passed 38/38 assertions
+twice against one API process, including the cross-trip nested-resource URL
+tampering and SQL-shaped trip ID path checks. It does not cover every
+role/route, browser or native-app behavior, infrastructure configuration, or
+replace an independent penetration test. Never point it at production.
 
 The 21 Dec 2026 dependency review found 15 moderate advisories in development
 dependencies, all in the Electron packaging toolchain; `npm audit --omit=dev`
