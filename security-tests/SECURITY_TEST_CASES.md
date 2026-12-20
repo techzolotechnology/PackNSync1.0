@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Last completed full run before the Trip Pakki Hai checks were added: **31 / 31 passing**. The new D4–D6 assertions await the next disposable-PostgreSQL CI run.
+Latest disposable-PostgreSQL CI run: **34 / 34 passing**. This includes D4–D6 for SQL-shaped poll titles, tampered invitation IDs, and guest vote privacy. It is a focused API security suite, not the full Phase 2 security matrix.
 
 ---
 
