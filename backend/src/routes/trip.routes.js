@@ -7,8 +7,13 @@ import {
 } from '../controllers/trip.controller.js';
 import { authenticate, optionalAuth } from '../middleware/auth.middleware.js';
 import { getTripBudgetReadiness, saveTripBudgetReadiness } from '../controllers/tripReadiness.controller.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 
 export const tripRouter = Router();
+
+tripRouter.param('id', uuidRouteParam('Trip not found.'));
+tripRouter.param('userId', uuidRouteParam('Trip member not found.'));
+tripRouter.param('announcementId', uuidRouteParam('Announcement not found.'));
 
 tripRouter.get('/', optionalAuth, getTrips);
 tripRouter.get('/mine', authenticate, getMyOrganizedTrips);

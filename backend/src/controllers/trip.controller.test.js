@@ -51,6 +51,22 @@ describe('public trip list budget access flags', () => {
     expect(result.every(trip => trip.canCheckBudget === false)).toBe(true);
     expect(prisma.tripMember.findMany).not.toHaveBeenCalled();
   });
+
+  it('keeps SQL-style search text as a literal Prisma filter value', async () => {
+    const search = "' OR 1=1 --";
+    const res = { json: vi.fn() };
+    await getTrips({ query: { search } }, res);
+
+    expect(prisma.trip.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        isPublic: true,
+        OR: [
+          { title: { contains: search, mode: 'insensitive' } },
+          { destination: { contains: search, mode: 'insensitive' } },
+        ],
+      },
+    }));
+  });
 });
 
 describe('trip detail membership privacy', () => {

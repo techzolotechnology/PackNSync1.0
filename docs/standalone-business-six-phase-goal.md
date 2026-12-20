@@ -62,6 +62,13 @@
 - [ ] Product acceptance thresholds and participant evidence are documented, with clear limitations and no fabricated traction claims.
 - [ ] Only after Phase 1 is complete, owner accepts Phase 2 results and the goal advances.
 
+#### Phase 1 security regression work completed while preparing Phase 2 — 20 December 2026
+- Added a shared UUID route-parameter guard to `/api/trips/:id`, including nested member and announcement IDs. Malformed SQL-shaped, non-hex, path-like, and non-UUID values now receive the generic resource 404 before a trip controller can call Prisma.
+- Added route-boundary regression tests that prove malformed values never reach the handler, plus a valid UUID control case. Added a trip-list regression that proves SQL-style search text remains a literal Prisma `contains` value rather than changing the filter structure.
+- Focused security regression run passed 24/24 tests across the actual trip router, UUID guard, trip poll, blog routes, and trip controller suites. Full backend suite passed 336/336 tests; `git diff --check` and Node syntax checks passed.
+- Limits: these are application-level regression checks, not a penetration test. No disposable PostgreSQL integration test for hostile search input was run locally (no PostgreSQL/Docker/psql runner available), and no ZAP, MobSF, authenticated role-by-role IDOR, staging, or production attack scan was performed. Production attacks remain out of scope. Add the PostgreSQL probe and complete the scoped Phase 2 matrix in an owned disposable/staging environment before claiming Phase 2 security completion.
+- Phase 1 remains open for unrelated release/KYC/native-app gates listed above; this security change alone does not close Phase 1.
+
 #### Phase 2 usability-session preparation (draft, not yet an approved pass threshold)
 - Session task: organizer creates a “weekend in Jaipur” poll with two dates and a per-person budget, shares an invite, then a synthetic guest responds Yes/Maybe/No with a budget; organizer finds the leading date, expected per-person cost, and whether the group is ready. Finish by opening the concise itinerary and expense-split entry point.
 - Observe without coaching first: task completion, time, backtracking, validation errors, invite comprehension, price comprehension, whether a guest understands that their response can be edited only from the same browser, keyboard/screen-reader issues, and whether anything looks like money has already been collected. Record no real contact details or travel-document information.
