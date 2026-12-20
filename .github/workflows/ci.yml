@@ -107,3 +107,19 @@ jobs:
         run: node "Damage AI Inspection/test/database.integration.mjs"
       - name: Validate JWT authorization, MFA and private evidence routes
         run: node "Damage AI Inspection/test/http.integration.mjs"
+      - name: Run API security checks on disposable PostgreSQL
+        env:
+          JWT_SECRET: ci-disposable-security-secret-at-least-32-chars
+          NODE_ENV: test
+          DISABLE_SWEEPS: 'true'
+          PORT: '5077'
+        run: |
+          npm start --workspace=backend > /tmp/pns-security-api.log 2>&1 &
+          API_PID=$!
+          trap 'kill "$API_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:5077/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:5077/health >/dev/null || { cat /tmp/pns-security-api.log; exit 1; }
+          SEC_BASE=http://127.0.0.1:5077 node security-tests/run-security-tests.mjs
