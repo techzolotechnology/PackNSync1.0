@@ -13,7 +13,10 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Last full run: **31 / 31 passing** after the fixes below.
+Latest full run: **31 / 31 passed** on 20 Dec 2026 against a local disposable
+standard PostgreSQL 18.7 database after all 37 Prisma migrations were applied.
+No production host or data was contacted. This confirms only the cases listed
+below; it is not a complete proof that every app, browser, or API path is secure.
 
 ---
 

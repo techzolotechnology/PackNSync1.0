@@ -18,8 +18,10 @@ responsible for not aiming it at real data.
 
 ## Prerequisites
 
-- The API running locally against a disposable Postgres (e.g. an embedded or
-  Docker Postgres), with migrations applied.
+- The API running locally against a disposable standard PostgreSQL database,
+  with migrations applied. The PGlite TCP substitute is not supported here:
+  Prisma connections from the API and runner collided on prepared-statement
+  names during verification.
 - `@prisma/client` generated and `jsonwebtoken` installed — both are already
   backend dependencies, so run the suite from `backend/` (or anywhere its
   `node_modules` resolves).

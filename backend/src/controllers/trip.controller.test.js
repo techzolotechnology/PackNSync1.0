@@ -1,13 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../utils/prisma.js', () => ({
-  prisma: {
+const { prisma } = vi.hoisted(() => ({ prisma: {
     trip: { findMany: vi.fn(), count: vi.fn() },
     tripMember: { findMany: vi.fn() },
-  },
-}));
+} }));
+vi.mock('../utils/prisma.js', () => ({ prisma }));
 
-import { prisma } from '../utils/prisma.js';
 import { getTrips } from './trip.controller.js';
 
 describe('public trip list budget access flags', () => {
@@ -41,5 +39,22 @@ describe('public trip list budget access flags', () => {
     const result = await list(undefined);
     expect(result.every(trip => trip.canCheckBudget === false)).toBe(true);
     expect(prisma.tripMember.findMany).not.toHaveBeenCalled();
+  });
+
+  it('treats SQL-shaped search input as a parameterized literal', async () => {
+    const payload = "' OR '1'='1'; DROP TABLE users;--";
+    await getTrips({ query: { search: payload }, user: undefined }, { json: vi.fn() });
+    expect(prisma.trip.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ OR: [
+        { title: { contains: payload, mode: 'insensitive' } },
+        { destination: { contains: payload, mode: 'insensitive' } },
+      ] }),
+    }));
+    expect(prisma.trip.count).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ OR: [
+        { title: { contains: payload, mode: 'insensitive' } },
+        { destination: { contains: payload, mode: 'insensitive' } },
+      ] }),
+    }));
   });
 });

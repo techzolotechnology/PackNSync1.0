@@ -1,14 +1,19 @@
 import { describe, it, expect, vi } from 'vitest';
-import { parsePoll, summary, remindPolls } from './tripPoll.routes.js';
-import { prisma } from '../utils/prisma.js';
+import express from 'express';
+import 'express-async-errors';
+import request from 'supertest';
+const { prisma } = vi.hoisted(() => ({ prisma: {
+    tripPoll: { findUnique: vi.fn(), deleteMany: vi.fn() },
+    user: { findUnique: vi.fn() },
+    tripPollVote: { findMany: vi.fn(), updateMany: vi.fn() },
+} }));
+vi.mock('../utils/prisma.js', () => ({ prisma }));
+import { parsePoll, summary, remindPolls, tripPollRouter } from './tripPoll.routes.js';
 
-vi.mock('../utils/prisma.js', () => ({
-    prisma: {
-        tripPoll: { deleteMany: vi.fn() },
-        user: { findUnique: vi.fn() },
-        tripPollVote: { findMany: vi.fn(), updateMany: vi.fn() },
-    },
-}));
+const app = express();
+app.use(express.json());
+app.use('/api/trip-polls', tripPollRouter);
+app.use((err, req, res, next) => res.status(err.statusCode || 500).json({ message: err.message }));
 const date = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 const plan = {
     title: 'Weekend',
@@ -29,6 +34,18 @@ const votes = ['A', 'B', 'C', 'D', 'E'].map((name, i) => ({
 }));
 
 describe('Trip Pakki Hai', () => {
+    it('rejects modified invitation IDs before querying poll data', async () => {
+        await request(app).post('/api/trip-polls/not-a-poll-id').send({ secret: 'a'.repeat(64) }).expect(400);
+        expect(prisma.tripPoll.findUnique).not.toHaveBeenCalled();
+
+        const changedId = '00000000-0000-4000-8000-000000000000';
+        prisma.tripPoll.findUnique.mockResolvedValueOnce(null);
+        await request(app).post(`/api/trip-polls/${changedId}`).send({ secret: 'b'.repeat(64) }).expect(404);
+        expect(prisma.tripPoll.findUnique).toHaveBeenCalledWith({
+            where: { id: changedId }, include: { votes: true },
+        });
+    });
+
     it('sorts dates and rejects impossible dates, oversized groups and invalid money', () => {
         expect(parsePoll(plan).dates[0]).toBe(date(4));
         for (const change of [

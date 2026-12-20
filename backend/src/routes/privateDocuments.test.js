@@ -3,19 +3,18 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { adminRouter } from './admin.routes.js';
-import { prisma } from '../utils/prisma.js';
-import { cloudinary } from '../utils/cloudinary.js';
-
-vi.mock('../utils/prisma.js', () => ({ prisma: {
-    user: { findUnique: vi.fn() },
-    verification: { findUnique: vi.fn(), findFirst: vi.fn() },
-    adminAuditLog: { create: vi.fn() },
-} }));
-vi.mock('../utils/cloudinary.js', () => ({
+const { prisma, cloudinary } = vi.hoisted(() => ({
+    prisma: {
+        user: { findUnique: vi.fn() },
+        verification: { findUnique: vi.fn(), findFirst: vi.fn() },
+        adminAuditLog: { create: vi.fn() },
+    },
     cloudinary: { utils: { private_download_url: vi.fn() } },
-    isCloudinaryConfigured: () => true,
 }));
+vi.mock('../utils/prisma.js', () => ({ prisma }));
+vi.mock('../utils/cloudinary.js', () => ({ cloudinary, isCloudinaryConfigured: () => true }));
+
+import { adminRouter } from './admin.routes.js';
 
 const app = express();
 app.use('/api/admin', adminRouter);
@@ -46,6 +45,16 @@ it('requires authentication and an administrator role', async () => {
     prisma.user.findUnique.mockResolvedValueOnce({ role: 'USER' });
     await read().expect(403);
     expect(prisma.verification.findUnique).not.toHaveBeenCalled();
+});
+
+it('keeps modified document IDs out of private storage access', async () => {
+    prisma.verification.findUnique.mockImplementation(({ where }) => where.id === 'demo'
+        ? { id: 'demo', createdAt: new Date(), status: 'PENDING', digiLockerId: 'cloudinary://fixture' }
+        : null);
+    await read(Date.now(), '/api/admin/verification-documents/..%2F..%2Fuploads%2Frc%2Fanything.jpg').expect(404);
+    expect(prisma.verification.findUnique).toHaveBeenCalledWith({ where: { id: '../../uploads/rc/anything.jpg' } });
+    expect(cloudinary.utils.private_download_url).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
 });
 
 it.each([path, '/api/admin/rc-files/demo.jpg', '/api/admin/verification-files/demo.jpg'])(
