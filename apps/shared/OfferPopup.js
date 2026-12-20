@@ -6,14 +6,14 @@ const dateFormat = new Intl.DateTimeFormat('en-IN', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata',
 });
 
-export default function OfferPopup({ api, ready, userId, onSignIn }) {
+export default function OfferPopup({ api, ready, userId, onSignIn, suppress = false }) {
   const [guestDismissed, setGuestDismissed] = useState(false);
 
   useEffect(() => {
     if (userId) setGuestDismissed(true);
   }, [userId]);
 
-  if (!ready || (!userId && guestDismissed)) return null;
+  if (!ready || suppress || (!userId && guestDismissed)) return null;
 
   return <LaunchOffers key={userId ? 'account:' + userId : 'guest'} api={api} signedIn={Boolean(userId)}
     onSignIn={onSignIn} onDismiss={userId ? undefined : () => setGuestDismissed(true)} />;

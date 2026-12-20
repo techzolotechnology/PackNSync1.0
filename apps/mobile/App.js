@@ -12,7 +12,7 @@ import { loadRefreshToken, saveRefreshToken } from './src/session';
 import { addNotificationResponseListener, registerForPush } from './src/push';
 import { AccountScreen, BookingsScreen, GuestSplitterScreen, HomeScreen, MapScreen, RentalsScreen, TripsScreen, VerificationScreen, WalletScreen } from './src/screens';
 import { colors, createLayout } from './src/theme';
-import { readAppLink } from './src/deepLinks.mjs';
+import { readAppLink, shouldSuppressLaunchOffers } from './src/deepLinks.mjs';
 
 const screens = {
   Home: HomeScreen,
@@ -42,6 +42,7 @@ function AppContent() {
   const finishBoot = useCallback(() => setBooted(true), []);
   const [deepLinkOrderId, setDeepLinkOrderId] = useState(null);
   const [sharedTripLink, setSharedTripLink] = useState(null);
+  const [initialLinkResolved, setInitialLinkResolved] = useState(false);
   const [splitDraft, setSplitDraft] = useState(null);
   const tabRef = useRef('Home');
   const history = useRef([]);
@@ -108,16 +109,18 @@ function AppContent() {
   }, [restoreSession]);
 
   useEffect(() => {
+    let active = true;
     const open = (url) => {
+      if (!active) return;
       const link = readAppLink(url);
       if (!link) return;
       setTab(link.screen);
       if (link.screen === 'Wallet') setDeepLinkOrderId(link.orderId);
       if (link.screen === 'Trips' && link.tripId) setSharedTripLink({ tripId: link.tripId, inviteCode: link.inviteCode });
     };
-    Linking.getInitialURL().then(open).catch(() => {});
+    Linking.getInitialURL().then(open).catch(() => {}).finally(() => { if (active) setInitialLinkResolved(true); });
     const sub = Linking.addEventListener('url', ({ url }) => open(url));
-    return () => sub.remove();
+    return () => { active = false; sub.remove(); };
   }, [setTab]);
 
   // Each screen opens with a short fade and lift.
@@ -216,7 +219,8 @@ function AppContent() {
           </ScrollView>
         </KeyboardAvoidingView>
         <BottomNav activeTab={navigationTab} setTab={setTab} layout={layout} />
-        <OfferPopup api={api} ready={!restoring} userId={user?.id} onSignIn={() => setTab('Account')} />
+        <OfferPopup api={api} ready={!restoring} userId={user?.id} onSignIn={() => setTab('Account')}
+          suppress={shouldSuppressLaunchOffers(initialLinkResolved, sharedTripLink || deepLinkOrderId)} />
       </SafeAreaView>
     </View>
   );

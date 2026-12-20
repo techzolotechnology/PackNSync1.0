@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readAppLink } from '../src/deepLinks.mjs';
+import { readAppLink, shouldSuppressLaunchOffers } from '../src/deepLinks.mjs';
 
 test('reads app trip links and invite codes', () => {
   assert.deepEqual(readAppLink('https://go.pickandsync.com/a/t/trip-42?invite=JOIN%2B42'), {
@@ -33,4 +33,10 @@ test('ignores unrelated links', () => {
   assert.equal(readAppLink('https://example.com/a/t/trip-42'), null);
   assert.equal(readAppLink('packandsync://unknown'), null);
   assert.equal(readAppLink('not a URL'), null);
+});
+
+test('launch offers wait until startup links are checked and stay out of the way of a pending link', () => {
+  assert.equal(shouldSuppressLaunchOffers(false, null), true);
+  assert.equal(shouldSuppressLaunchOffers(true, { screen: 'Trips', tripId: 'trip-42' }), true);
+  assert.equal(shouldSuppressLaunchOffers(true, null), false);
 });

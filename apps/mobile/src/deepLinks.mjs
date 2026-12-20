@@ -13,3 +13,7 @@ export function readAppLink(url) {
   const orderId = /(?:^|&)order_id=([^&#]+)/.exec(match[2] || '');
   return { screen: 'Wallet', orderId: orderId ? decodeQueryValue(orderId[1]) : null };
 }
+
+export function shouldSuppressLaunchOffers(initialUrlResolved, pendingLink) {
+  return !initialUrlResolved || Boolean(pendingLink);
+}
