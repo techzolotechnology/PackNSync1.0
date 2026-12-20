@@ -77,6 +77,11 @@
 - Limits: these are focused regression checks, not a full penetration test. No ZAP, MobSF, authenticated role-by-role IDOR, staging, or production attack scan was performed. Production attacks remain out of scope. Complete the scoped Phase 2 matrix in an owned disposable/staging environment before claiming Phase 2 security completion.
 - Phase 1 remains open for unrelated release/KYC/native-app gates listed above; this security change alone does not close Phase 1.
 
+#### Static website CSP check — 20 December 2026
+- Added a restrictive CSP to the public homepage and nearby-vehicles static entry point (`default-src 'self'`, `object-src 'none'`, explicit API/Maps/Cashfree/Photon/media sources). The homepage structured-data script is allowed by a SHA-256 hash; the dynamic Google Fonts `onload` handler was removed.
+- Local Chrome preview rendered the homepage and nearby-vehicles route. Frontend tests pass 19/19; backend suite 354/354; production backend dependency audit reports 0 vulnerabilities; frontend production build succeeds.
+- Limit: this is a meta CSP because the static GitHub Pages deployment cannot supply response headers from this repo. The image policy is restricted to known app/API/media/map origins; meta CSP cannot enforce `frame-ancestors` or HSTS. A Cloudflare/header-level policy and browser console/network validation for live Maps and Cashfree flows are still needed. No live attack probes were sent.
+
 #### Phase 2 usability-session preparation (draft, not yet an approved pass threshold)
 - Session task: organizer creates a “weekend in Jaipur” poll with two dates and a per-person budget, shares an invite, then a synthetic guest responds Yes/Maybe/No with a budget; organizer finds the leading date, expected per-person cost, and whether the group is ready. Finish by opening the concise itinerary and expense-split entry point.
 - Observe without coaching first: task completion, time, backtracking, validation errors, invite comprehension, price comprehension, whether a guest understands that their response can be edited only from the same browser, keyboard/screen-reader issues, and whether anything looks like money has already been collected. Record no real contact details or travel-document information.
