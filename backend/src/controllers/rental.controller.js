@@ -24,6 +24,17 @@ import { createEarningForBooking } from '../utils/hostEarnings.js';
 import { listingChanges } from './hostListing.controller.js';
 import { assertRoadVehicle, ROAD_TYPES } from '../utils/vehicleCategories.js';
 
+const PUBLIC_VEHICLE_SELECT = {
+    make: true,
+    model: true,
+    year: true,
+    type: true,
+    seats: true,
+    fuelType: true,
+    transmission: true,
+    images: true,
+};
+
 // GET /api/rentals/suggestions — cars matched to trip dates / destination / seats
 export const getCarSuggestions = async (req, res) => {
     const { destination, startDate, endDate, seats, limit } = req.query;
@@ -145,7 +156,7 @@ export const getListings = async (req, res) => {
     const listings = await prisma.rentalListing.findMany({
         where,
         include: {
-            vehicle: true,
+            vehicle: { select: PUBLIC_VEHICLE_SELECT },
             host: { select: { id: true, name: true, avatarUrl: true, businessProfile: { select: publicBusinessSelect } } },
         },
         orderBy: { pricePerDay: 'asc' },
@@ -185,7 +196,7 @@ export const getListingById = async (req, res) => {
     const listing = await prisma.rentalListing.findUnique({
         where: { id: req.params.id },
         include: {
-            vehicle: true,
+            vehicle: { select: PUBLIC_VEHICLE_SELECT },
             host: { select: { id: true, name: true, avatarUrl: true, bio: true, businessProfile: { select: publicBusinessSelect } } },
         },
     });
