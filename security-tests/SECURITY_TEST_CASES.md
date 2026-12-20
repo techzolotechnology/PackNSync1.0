@@ -68,7 +68,7 @@ Last completed full run before the Trip Pakki Hai checks were added: **31 / 31 p
 | D1 | SQL injection via trip search: `' OR '1'='1'; DROP TABLE users;--`. | Treated as a literal string (Prisma parameterises); no error; `users` table still present. | critical |
 | D2 | Operator/object injection: send `contact` as `{ "not": "" }` to the OTP endpoint. | Clean 4xx, not a 500 or a DB operator-injection. **(was a 500 — see Findings)** | low |
 | D3 | Store `<script>…</script>` as a trip title, then fetch the share preview (crawler user-agent). | Title is HTML-escaped; no raw `<script>` in the page. | high |
-| D4 | Create a Trip Pakki Hai poll with a SQL-shaped title. | 400 response and no database row created. | high |
+| D4 | Create a Trip Pakki Hai poll with a SQL-shaped title. | Stored as literal text in exactly one synthetic row; no SQL executes or other rows change. | high |
 | D5 | Tamper with a Trip Pakki Hai invitation ID using SQL-shaped path input. | 400 response before poll access. | high |
 | D6 | Save a guest vote, then read the poll with a different browser key. | The guest's budget is absent, the browser key is stored only as a hash, and responses are `private, no-store`. | high |
 

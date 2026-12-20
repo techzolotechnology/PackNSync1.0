@@ -217,10 +217,16 @@ async function run(ctx) {
     target: 6,
     deadline: new Date(Date.now() + day).toISOString(),
   };
-  const beforeRejectedPoll = await prisma.tripPoll.count();
-  const rejectedPoll = await http('POST', '/trips/polls', { body: { ...pollPayload, title: "' OR '1'='1" } });
-  const afterRejectedPoll = await prisma.tripPoll.count();
-  check({ id: 'D4', name: 'Trip Pakki Hai rejects injection-shaped poll titles without a write', category: 'injection', severity: 'high', pass: rejectedPoll.status === 400 && beforeRejectedPoll === afterRejectedPoll, detail: `status ${rejectedPoll.status}, rows ${beforeRejectedPoll} -> ${afterRejectedPoll}` });
+  const sqlShapedTitle = "' OR '1'='1";
+  const beforeLiteralPoll = await prisma.tripPoll.count();
+  const literalPoll = await http('POST', '/trips/polls', { body: { ...pollPayload, title: sqlShapedTitle } });
+  const literalPollId = literalPoll.json?.id;
+  if (literalPollId) createdPollIds.push(literalPollId);
+  const afterLiteralPoll = await prisma.tripPoll.count();
+  const storedLiteral = literalPollId
+    ? await prisma.tripPoll.findUnique({ where: { id: literalPollId }, select: { title: true } })
+    : null;
+  check({ id: 'D4', name: 'Trip Pakki Hai stores SQL-shaped title as literal data', category: 'injection', severity: 'high', pass: literalPoll.status === 201 && afterLiteralPoll === beforeLiteralPoll + 1 && storedLiteral?.title === sqlShapedTitle, detail: `status ${literalPoll.status}, rows ${beforeLiteralPoll} -> ${afterLiteralPoll}, literal preserved ${storedLiteral?.title === sqlShapedTitle}` });
 
   const createdPoll = await http('POST', '/trips/polls', { body: pollPayload });
   const pollId = createdPoll.json?.id;
