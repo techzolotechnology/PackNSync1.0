@@ -36,6 +36,8 @@
 
 **Phase 2 is preparation-only until Phase 1 is genuinely complete.** Do not treat this checklist as authorization to attack production or bypass the Phase 1 gate. Use local test fixtures, disposable databases, or explicitly approved staging systems owned by PickAndSync. Never test third-party systems, production customer data, payment rails, or KYC documents. Preserve the existing user-approved UI; do not build Android artifacts without the separate screen-review and explicit build approval.
 
+**Phase 2 goal:** after Phase 1 passes its release, privacy, and current-source AVD gates, validate the Trip Pakki Hai product with consented groups and run the scoped security matrix against local or explicitly authorized staging only. Track every finding to a regression test and retest. SQL injection, URL/ID modification, IDOR, auth/session, malformed-input, and business-logic cases are required evidence; production probing is excluded. Current state: preparation checklist and existing local regression coverage are in place; Phase 1 is still open, no scoped end-to-end security run against a disposable/staging API has been recorded, and no participant pilot has occurred. Do not claim Phase 2 execution or completion yet.
+
 #### Entry gate
 - [ ] Phase 1 release/reliability gates are closed with evidence, including current-source AVD checks and legally approved KYC route/storage controls, or KYC collection is disabled pending approval.
 - [ ] Identify staging base URLs, API versions, app builds, test accounts, test window, rate limits, rollback owner and emergency stop contact. Record authorization and scope.
@@ -165,6 +167,12 @@
 - Backend and frontend production dependency audits report zero vulnerabilities. Electron, Electron Builder, Vite and Vitest were upgraded; the tar dependency used by Electron packaging and node-gyp is resolved to 8.1.10, eliminating the high advisory. The complete workspace audit still reports 17 moderate advisories in development/build dependencies, including Electron packaging, Expo fingerprint and ESLint tooling. These remain an unclosed release-engineering gate.
 - Aadhaar scan now uses a bundled English language model, a reused serialized OCR worker, and a private OS-temp model cache; automated runtime integration test with synthetic images passed, and no repository model artifact is produced. No real identity document was used.
 - Phase 1 remains open. Later phases need real groups, real pilot evidence, and production operational measurements; they cannot be marked complete from code inspection alone.
+
+#### Phase 2 preparation check — 20 December 2026
+- Re-ran current-branch automated suites after the test-harness cleanup: root 394/394, backend 354/354, frontend 19/19, customer app 8/8, and host app 21/21 passed.
+- The Trip Pakki Hai route test previously emitted Express Rate Limit's permissive `trust proxy=true` warning. This was a test-harness setting, not the production setting (`1`); aligned the test harness with the production one-hop proxy configuration. Full root/backend retests passed without that warning.
+- The dedicated `security-tests/run-security-tests.mjs` suite writes synthetic fixtures and requires a disposable database plus a running non-production API. It intentionally refuses known production hosts. No local PostgreSQL/Docker runner or approved staging scope was established during this preparation pass, so no live payload suite was run.
+- Phase 1 remains the active gate. Open release evidence includes owner review and separate approval before a new Android build, native AVD validation of current app sources, Play-signed app-link handoff, qualified KYC/privacy review or disabling KYC collection, and production-storage verification. A Pixel 7 AVD is online (`emulator-5554`), but no current-source native APK was built because screen approval remains pending. No production KYC or document tests were run.
 
 ### Evidence refresh — 20 December 2026 (latest)
 

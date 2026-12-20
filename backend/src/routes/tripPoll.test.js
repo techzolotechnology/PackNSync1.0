@@ -16,7 +16,7 @@ vi.mock('../utils/prisma.js', () => ({
 }));
 const { tripPollRouter } = await import('./tripPoll.routes.js');
 const app = express();
-app.set('trust proxy', true);
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '64kb' }));
 app.use('/polls', tripPollRouter);
 app.use((error, _req, res, _next) => res.status(error.statusCode || 500).json({ message: error.message }));
