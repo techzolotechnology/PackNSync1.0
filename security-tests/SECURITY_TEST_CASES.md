@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest disposable-PostgreSQL CI run: **34 / 34 passing**. This includes D4–D6 for SQL-shaped poll titles, tampered invitation IDs, and guest vote privacy. It is a focused API security suite, not the full Phase 2 security matrix.
+Latest local disposable-PostgreSQL run on the current Phase 2 integration branch: **36 / 36 passing, repeated twice against the same API process**. The database was a throwaway standard PostgreSQL 18.7 instance with all 39 migrations applied. In addition to D4–D6, the run covers poll-creation mass assignment and the poll endpoint's 60-requests-per-hour-per-IP limit. This is a focused black-box API suite, not the full Phase 2 security matrix or a penetration-test certification. No production service or data was used.
 
 ---
 
@@ -60,6 +60,7 @@ Latest disposable-PostgreSQL CI run: **34 / 34 passing**. This includes D4–D6 
 | C2 | Send `isVerified: true` while updating your own vehicle. | Ignored; vehicle stays unverified. **(was vulnerable — see Findings)** | high |
 | C3 | Send `ownerId: <victim>` while updating your own vehicle. | Ignored; ownership unchanged. **(was vulnerable — see Findings)** | high |
 | C4 | Call an admin endpoint (`GET /admin/stats`) as a normal user. | 403. | critical |
+| C5 | Include server-controlled `id` and `votes` fields while creating a Trip Pakki Hai poll. | Fields are ignored; the created poll gets a server-generated ID and no injected votes. | high |
 
 ## D. Injection & XSS
 
@@ -91,6 +92,7 @@ Latest disposable-PostgreSQL CI run: **34 / 34 passing**. This includes D4–D6 
 | F3 | Request a private RC/KYC upload (`/uploads/rc/<file>`). | 404 — identity documents are never served publicly. | high |
 | F4 | POST an oversized (>10 MB) JSON body. | Rejected (413/400). | low |
 | F5 | Burst the auth endpoint. | Starts returning 429 (rate limited). | medium |
+| F6 | Send more than 60 poll requests from one client IP in the limiter window. | Further requests receive 429; the black-box test uses a reserved documentation IP and a disposable database. | medium |
 
 ---
 

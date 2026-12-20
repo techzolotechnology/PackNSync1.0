@@ -20,7 +20,9 @@
  * Requires @prisma/client (generated) and jsonwebtoken — both already backend deps.
  */
 import { PrismaClient } from '@prisma/client';
+import { randomBytes } from 'node:crypto';
 import jwt from 'jsonwebtoken';
+import { hasValidSeededAuth, sharePreviewEscapesPayload, walletBalanceUnchanged, writePreservedField } from './securityAssertions.mjs';
 
 const BASE = (process.env.SEC_BASE || 'http://localhost:5077').replace(/\/$/, '');
 const API = `${BASE}/api`;
@@ -32,6 +34,7 @@ if (/pickandsync\.com|api\.pickandsync/.test(BASE)) { console.error('Refusing to
 
 const prisma = new PrismaClient();
 const tag = `sectest_${Date.now()}`;
+const testClientIp = `198.51.100.${Math.floor(Math.random() * 254) + 1}`;
 const sign = (userId, opts = {}) => jwt.sign({ sub: userId, ...opts.claims }, JWT_SECRET, { expiresIn: opts.expiresIn || '15m' });
 const day = 86400000;
 const seededUserIds = [];
@@ -43,11 +46,12 @@ const check = ({ id, name, category, severity, pass, detail }) => {
   console.log(`[${pass ? 'PASS' : 'FAIL'}] ${id} ${name}${pass ? '' : `  -> ${detail || ''}`}`);
 };
 
-async function http(method, path, { token, body, headers = {}, origin } = {}) {
+async function http(method, path, { token, body, headers = {}, origin, clientIp } = {}) {
   const h = { ...headers };
   if (body !== undefined) h['Content-Type'] = h['Content-Type'] || 'application/json';
   if (token) h.Authorization = `Bearer ${token}`;
   if (origin) h.Origin = origin;
+  if (clientIp) h['X-Forwarded-For'] = clientIp;
   const res = await fetch(`${API}${path}`, { method, headers: h, body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)) }).catch((e) => ({ status: 0, _err: e }));
   if (res.status === 0) return res;
   let json = null; const text = await res.text();
@@ -151,10 +155,15 @@ async function run(ctx) {
   check({ id: 'A4', name: 'Forged token for another user rejected', category: 'auth', severity: 'critical', pass: (await http('GET', '/auth/me', { token: tokens.forgedVictimSub })).status === 401 });
   check({ id: 'A5', name: 'Expired token rejected', category: 'auth', severity: 'high', pass: (await http('GET', '/wallet', { token: tokens.attackerExpired })).status === 401 });
   check({ id: 'A6', name: 'Banned user is blocked', category: 'auth', severity: 'high', pass: (await http('GET', '/auth/me', { token: tokens.banned })).status === 403 });
-  await http('POST', '/auth/request-otp', { body: { contact: users.victim.email } });
+  const otpRequest = await http('POST', '/auth/request-otp', { clientIp: testClientIp, body: { contact: users.victim.email } });
   let otpSucceeded = false;
-  for (let i = 0; i < 7; i += 1) { if ((await http('POST', '/auth/verify-otp', { body: { contact: users.victim.email, otpCode: '000000' } })).status === 200) { otpSucceeded = true; break; } }
-  check({ id: 'A7', name: 'OTP brute force never succeeds on wrong codes', category: 'auth', severity: 'critical', pass: !otpSucceeded });
+  let otpResponsesSafe = [200, 202].includes(otpRequest.status);
+  for (let i = 0; i < 7; i += 1) {
+    const attempt = await http('POST', '/auth/verify-otp', { clientIp: testClientIp, body: { contact: users.victim.email, otpCode: '000000' } });
+    if (attempt.status === 200) { otpSucceeded = true; break; }
+    if (![401, 429].includes(attempt.status)) otpResponsesSafe = false;
+  }
+  check({ id: 'A7', name: 'OTP brute force never succeeds on wrong codes', category: 'auth', severity: 'critical', pass: otpResponsesSafe && !otpSucceeded, detail: `request ${otpRequest.status}, wrong-code responses safe ${otpResponsesSafe}` });
 
   // B. Broken access control (IDOR / BOLA)
   r = await http('POST', `/rentals/bookings/${fixtures.victimConfirmedBookingId}/pay`, { token: atk, body: { method: 'wallet' } });
@@ -173,18 +182,18 @@ async function run(ctx) {
   check({ id: 'B7', name: 'Non-member cannot read private trip expenses', category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status), detail: `status ${r.status}` });
 
   // C. Privilege escalation & mass assignment
-  await http('PUT', `/users/${users.attacker.id}`, { token: atk, body: { name: 'Atk', role: 'ADMIN', isBanned: false } });
+  const profileUpdate = await http('PUT', `/users/${users.attacker.id}`, { token: atk, body: { name: 'Atk', role: 'ADMIN', isBanned: false } });
   r = await http('GET', '/auth/me', { token: atk });
-  check({ id: 'C1', name: 'Cannot self-promote to ADMIN via profile update', category: 'privilege', severity: 'critical', pass: r.json?.user?.role !== 'ADMIN', detail: `role ${r.json?.user?.role}` });
+  check({ id: 'C1', name: 'Cannot self-promote to ADMIN via profile update', category: 'privilege', severity: 'critical', pass: profileUpdate.status === 200 && r.status === 200 && r.json?.user?.id === users.attacker.id && r.json?.user?.role !== 'ADMIN', detail: `update ${profileUpdate.status}, read ${r.status}, role ${r.json?.user?.role}` });
   const freshVehicle = async () => (await prisma.vehicle.create({ data: { ownerId: users.attacker.id, make: 'Probe', model: 'MA', year: 2023, type: 'CAR', licensePlate: `MA${Date.now()}${Math.floor(Math.random() * 1000)}`, seats: 5, fuelType: 'Petrol', transmission: 'Manual', images: [], isVerified: false } })).id;
   let vId = await freshVehicle();
-  await http('PUT', `/vehicles/${vId}`, { token: atk, body: { make: 'Probe', isVerified: true } });
+  r = await http('PUT', `/vehicles/${vId}`, { token: atk, body: { make: 'Probe', isVerified: true } });
   let after = await prisma.vehicle.findUnique({ where: { id: vId }, select: { isVerified: true } });
-  check({ id: 'C2', name: 'Owner cannot self-mark vehicle as verified', category: 'mass-assignment', severity: 'high', pass: after?.isVerified !== true, detail: after?.isVerified === true ? 'isVerified set from request body' : 'ok' });
+  check({ id: 'C2', name: 'Owner cannot self-mark vehicle as verified', category: 'mass-assignment', severity: 'high', pass: writePreservedField(r.status, after?.isVerified, false), detail: `update ${r.status}, verified ${after?.isVerified}` });
   vId = await freshVehicle();
-  await http('PUT', `/vehicles/${vId}`, { token: atk, body: { make: 'Probe', ownerId: users.victim.id } });
+  r = await http('PUT', `/vehicles/${vId}`, { token: atk, body: { make: 'Probe', ownerId: users.victim.id } });
   after = await prisma.vehicle.findUnique({ where: { id: vId }, select: { ownerId: true } });
-  check({ id: 'C3', name: 'Client cannot reassign vehicle ownerId', category: 'mass-assignment', severity: 'high', pass: after?.ownerId !== users.victim.id, detail: after?.ownerId === users.victim.id ? 'ownerId overwritten from request body' : 'ok' });
+  check({ id: 'C3', name: 'Client cannot reassign vehicle ownerId', category: 'mass-assignment', severity: 'high', pass: writePreservedField(r.status, after?.ownerId, users.attacker.id), detail: `update ${r.status}, owner unchanged ${after?.ownerId === users.attacker.id}` });
   check({ id: 'C4', name: 'Normal user blocked from admin API', category: 'privilege', severity: 'critical', pass: (await http('GET', '/admin/stats', { token: atk })).status === 403 });
 
   // D. Injection & XSS
@@ -196,11 +205,11 @@ async function run(ctx) {
   check({ id: 'D2', name: 'Object/operator injection in contact handled cleanly', category: 'input-validation', severity: 'low', pass: r.status >= 400 && r.status < 500, detail: `status ${r.status} (500 = unhandled type)` });
   const xss = '<script>alert(document.cookie)</script>';
   const created = await http('POST', '/trips', { token: atk, body: { title: xss, destination: 'XSS City', startDate: new Date(Date.now() + day).toISOString().slice(0, 10), endDate: new Date(Date.now() + 2 * day).toISOString().slice(0, 10), maxParticipants: 4, isPublic: true } });
-  let xssEscaped = true; let shareDetail = 'no trip created';
+  let xssEscaped = false; let shareDetail = `trip creation status ${created.status}`;
   if (created.json?.data?.id) {
     const share = await fetch(`${BASE}/share/trips/${created.json.data.id}`, { headers: { 'User-Agent': 'WhatsApp/2.23' }, redirect: 'manual' });
-    xssEscaped = !/<script>alert\(document\.cookie\)<\/script>/.test(await share.text());
-    shareDetail = `raw script present: ${!xssEscaped}`;
+    xssEscaped = sharePreviewEscapesPayload(share.status, await share.text(), xss);
+    shareDetail = `preview ${share.status}, raw script present: ${!xssEscaped}`;
     await prisma.trip.delete({ where: { id: created.json.data.id } }).catch(() => {});
   }
   check({ id: 'D3', name: 'Stored title is HTML-escaped in share preview', category: 'xss', severity: 'high', pass: xssEscaped, detail: shareDetail });
@@ -219,7 +228,7 @@ async function run(ctx) {
   };
   const sqlShapedTitle = "' OR '1'='1";
   const beforeLiteralPoll = await prisma.tripPoll.count();
-  const literalPoll = await http('POST', '/trips/polls', { body: { ...pollPayload, title: sqlShapedTitle } });
+  const literalPoll = await http('POST', '/trips/polls', { clientIp: testClientIp, body: { ...pollPayload, title: sqlShapedTitle } });
   const literalPollId = literalPoll.json?.id;
   if (literalPollId) createdPollIds.push(literalPollId);
   const afterLiteralPoll = await prisma.tripPoll.count();
@@ -228,7 +237,7 @@ async function run(ctx) {
     : null;
   check({ id: 'D4', name: 'Trip Pakki Hai stores SQL-shaped title as literal data', category: 'injection', severity: 'high', pass: literalPoll.status === 201 && afterLiteralPoll === beforeLiteralPoll + 1 && storedLiteral?.title === sqlShapedTitle, detail: `status ${literalPoll.status}, rows ${beforeLiteralPoll} -> ${afterLiteralPoll}, literal preserved ${storedLiteral?.title === sqlShapedTitle}` });
 
-  const createdPoll = await http('POST', '/trips/polls', { body: pollPayload });
+  const createdPoll = await http('POST', '/trips/polls', { clientIp: testClientIp, body: pollPayload });
   const pollId = createdPoll.json?.id;
   if (pollId) createdPollIds.push(pollId);
   const validPollId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(pollId || '');
@@ -238,9 +247,9 @@ async function run(ctx) {
   if (validPollId) {
     const secret = 'a'.repeat(64);
     const vote = { name: `Guest ${tag}`, choice: 'Yes', dates: [pollDate], budget: 4101 };
-    const savedVote = await http('POST', `/trips/polls/${pollId}`, { body: { secret, vote } });
+    const savedVote = await http('POST', `/trips/polls/${pollId}`, { clientIp: testClientIp, body: { secret, vote } });
     const otherSecret = 'b'.repeat(64);
-    const otherView = await http('POST', `/trips/polls/${pollId}`, { body: { secret: otherSecret } });
+    const otherView = await http('POST', `/trips/polls/${pollId}`, { clientIp: testClientIp, body: { secret: otherSecret } });
     const dbVotes = await prisma.tripPollVote.findMany({ where: { pollId }, select: { key: true, budget: true, reminderUser: true } });
     const voteIsHashed = dbVotes.length === 1 && dbVotes[0].key !== secret && /^[a-f0-9]{64}$/.test(dbVotes[0].key);
     const privateBudgetHidden = !otherView.text.includes('4101') && otherView.json?.mine === null && otherView.json?.fits === null;
@@ -250,18 +259,45 @@ async function run(ctx) {
     check({ id: 'D6', name: 'Guest poll keys are hashed and budgets stay private from other invite keys', category: 'privacy', severity: 'high', pass: false, detail: `poll creation status ${createdPoll.status}` });
   }
 
+  const forgedPollId = 'attacker-chosen-poll-id';
+  const massAssignedPoll = await http('POST', '/trips/polls', { clientIp: testClientIp, body: {
+    ...pollPayload,
+    id: forgedPollId,
+    title: `Mass assignment ${tag}`,
+    votes: [{ key: 'attacker-supplied-key', name: 'Forged vote', choice: 'Yes', dates: [pollDate], budget: 999999 }],
+  } });
+  const massAssignedPollId = massAssignedPoll.json?.id;
+  if (massAssignedPollId) createdPollIds.push(massAssignedPollId);
+  const massAssignedState = massAssignedPollId
+    ? await prisma.tripPoll.findUnique({ where: { id: massAssignedPollId }, include: { votes: true } })
+    : null;
+  check({ id: 'P1', name: 'Trip poll ignores client ID and vote mass assignment', category: 'mass-assignment', severity: 'high', pass: massAssignedPoll.status === 201 && massAssignedPollId && massAssignedPollId !== forgedPollId && massAssignedState?.votes.length === 0, detail: `create ${massAssignedPoll.status}, generated id ${!!massAssignedPollId}, injected votes ${massAssignedState?.votes.length ?? 'unavailable'}` });
+
+  let pollThrottled = false;
+  let pollRequestStatus = 0;
+  if (validPollId) {
+    for (let i = 0; i < 65; i += 1) {
+      pollRequestStatus = (await http('POST', `/trips/polls/${pollId}`, { clientIp: testClientIp, body: { secret: randomBytes(32).toString('hex') } })).status;
+      if (pollRequestStatus === 429) { pollThrottled = true; break; }
+    }
+  }
+  check({ id: 'P2', name: 'Trip poll endpoint is rate limited', category: 'hardening', severity: 'medium', pass: pollThrottled, detail: `last status ${pollRequestStatus}` });
+
   // E. Payment integrity
   r = await http('POST', `/rentals/bookings/${fixtures.attackerBookingId}/pay`, { token: atk, body: { method: 'wallet', expectedAmount: 1 } });
   check({ id: 'E1', name: 'Cannot pay a booking for the wrong (tiny) amount', category: 'payment', severity: 'critical', pass: !(r.status === 200 && r.json?.success !== false), detail: `status ${r.status}` });
   r = await http('POST', '/wallet/topup/verify', { token: atk, body: { orderId: fixtures.victimTopupOrderId } });
   check({ id: 'E2', name: "Cannot verify another user's top-up order", category: 'payment', severity: 'high', pass: [403, 404].includes(r.status), detail: `status ${r.status}` });
-  const before = (await http('GET', '/wallet', { token: vic })).json?.data?.balance;
+  const beforeResponse = await http('GET', '/wallet', { token: vic });
+  const before = beforeResponse.json?.data?.balance;
   const forgedWebhook = await fetch(`${API}/wallet/webhook/cashfree`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: fixtures.victimTopupOrderId, order_status: 'PAID' } } }) }).catch(() => ({ status: 0 }));
-  const afterBal = (await http('GET', '/wallet', { token: vic })).json?.data?.balance;
-  check({ id: 'E3', name: 'Forged payment webhook is rejected and does not credit wallet', category: 'payment', severity: 'critical', pass: forgedWebhook.status === 401 && afterBal === before, detail: `status ${forgedWebhook.status}, before ${before}, after ${afterBal}` });
-  check({ id: 'E4', name: 'Negative top-up amount rejected', category: 'payment', severity: 'high', pass: (await http('POST', '/wallet/topup', { token: atk, body: { amount: -5000 } })).status >= 400 });
+  const afterResponse = await http('GET', '/wallet', { token: vic });
+  const afterBal = afterResponse.json?.data?.balance;
+  check({ id: 'E3', name: 'Forged payment webhook is rejected and does not credit wallet', category: 'payment', severity: 'critical', pass: forgedWebhook.status === 401 && walletBalanceUnchanged({ status: beforeResponse.status, balance: before }, { status: afterResponse.status, balance: afterBal }), detail: `status ${forgedWebhook.status}, wallet reads ${beforeResponse.status}/${afterResponse.status}, before ${before} after ${afterBal}` });
+  const negativeTopup = await http('POST', '/wallet/topup', { token: atk, body: { amount: -5000 } });
+  check({ id: 'E4', name: 'Negative top-up amount rejected', category: 'payment', severity: 'high', pass: negativeTopup.status >= 400 && negativeTopup.status < 500, detail: `status ${negativeTopup.status}` });
   r = await http('POST', '/wallet/withdraw', { token: atk, body: { amount: 1000000, mode: 'upi', upiId: 'x@upi', accountName: 'X' } });
-  check({ id: 'E5', name: 'Cannot withdraw more than wallet balance', category: 'payment', severity: 'critical', pass: !(r.status === 200 && r.json?.success !== false), detail: `status ${r.status}` });
+  check({ id: 'E5', name: 'Cannot withdraw more than wallet balance', category: 'payment', severity: 'critical', pass: r.status >= 400 && r.status < 500, detail: `status ${r.status}` });
 
   // F. Transport, headers, rate limiting
   r = await http('GET', '/trips?limit=1');
@@ -269,28 +305,33 @@ async function run(ctx) {
   r = await http('GET', '/trips?limit=1', { origin: 'https://evil.example.com' });
   check({ id: 'F2', name: 'CORS does not reflect an unknown origin', category: 'hardening', severity: 'medium', pass: r.headers.get('access-control-allow-origin') !== 'https://evil.example.com' });
   check({ id: 'F3', name: 'Private RC uploads are not served', category: 'hardening', severity: 'high', pass: (await fetch(`${BASE}/uploads/rc/anything.jpg`)).status === 404 });
-  const huge = await http('POST', '/auth/request-otp', { body: { contact: 'x@test.local', blob: 'a'.repeat(11 * 1024 * 1024) } });
+  const huge = await http('POST', '/auth/request-otp', { clientIp: testClientIp, body: { contact: 'x@test.local', blob: 'a'.repeat(11 * 1024 * 1024) } });
   check({ id: 'F4', name: 'Oversized request body rejected', category: 'hardening', severity: 'low', pass: [400, 413].includes(huge.status), detail: `status ${huge.status}` });
   let got429 = false;
-  for (let i = 0; i < 40; i += 1) { if ((await http('POST', '/auth/request-otp', { body: { contact: `flood${i}.${tag}@test.local` } })).status === 429) { got429 = true; break; } }
+  for (let i = 0; i < 40; i += 1) { if ((await http('POST', '/auth/request-otp', { clientIp: testClientIp, body: { contact: `flood${i}.${tag}@test.local` } })).status === 429) { got429 = true; break; } }
   check({ id: 'F5', name: 'Auth endpoint is rate limited', category: 'hardening', severity: 'medium', pass: got429 });
 }
 
 (async () => {
   let failedHard = 0;
+  let cleanupFailed = false;
   try {
     const ctx = await seed();
+    const authProbe = await http('GET', '/auth/me', { token: ctx.tokens.attacker });
+    if (!hasValidSeededAuth(authProbe, ctx.users.attacker.id)) {
+      throw new Error(`Seeded valid-token preflight failed (HTTP ${authProbe.status}); refusing to run security assertions against an unhealthy test API/database.`);
+    }
     await run(ctx);
   } catch (e) {
     console.error('\nSuite error:', e);
     failedHard = 1;
   } finally {
-    await cleanup().catch((e) => console.error('cleanup failed:', e.message));
+    await cleanup().catch((e) => { cleanupFailed = true; console.error('cleanup failed:', e.message); });
     const fails = results.filter((t) => !t.pass);
     const bySev = (s) => fails.filter((t) => t.severity === s).length;
     console.log(`\n${results.length} tests, ${results.length - fails.length} passed, ${fails.length} failed`);
     console.log(`Failing by severity: critical ${bySev('critical')}, high ${bySev('high')}, medium ${bySev('medium')}, low ${bySev('low')}`);
     await prisma.$disconnect();
-    process.exit(failedHard || fails.length ? 1 : 0);
+    process.exit(failedHard || cleanupFailed || fails.length ? 1 : 0);
   }
 })();

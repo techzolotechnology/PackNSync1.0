@@ -19,8 +19,10 @@ responsible for not aiming it at real data.
 
 ## Prerequisites
 
-- The API running locally against a disposable Postgres (e.g. an embedded or
-  Docker Postgres), with migrations applied.
+- The API running locally against a disposable **standard PostgreSQL** database
+  with migrations applied. The server and runner must use the same database.
+  The current integration run used PostgreSQL 18.7; lightweight embedded
+  substitutes are not treated as equivalent for database-backed assertions.
 - `@prisma/client` generated and `jsonwebtoken` installed — both are already
   backend dependencies, so run the suite from `backend/` (or anywhere its
   `node_modules` resolves).
@@ -44,6 +46,14 @@ fixtures are visible to it.
 > `CASHFREE_MOCK=false`. In mock mode a top-up credits by design, so E3 will
 > report a false failure. Dummy keys are fine — the point is that the webhook
 > path re-checks the order with the provider instead of trusting the payload.
+
+The current runner contains 36 black-box API assertions. The latest recorded
+run used a local throwaway database with all 39 migrations applied and passed
+twice against one API process. It includes the Trip Pakki Hai poll injection,
+mass-assignment, identifier and privacy checks plus rate-limit coverage. This
+does not cover every role/route, browser or native-app behavior, infrastructure
+configuration, or replace an independent penetration test. Never point it at
+production.
 
 ### Options
 
