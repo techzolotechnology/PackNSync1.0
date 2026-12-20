@@ -108,6 +108,7 @@
 - [ ] Keep the core promise focused: help a group decide whether, when, and how much a trip costs before anyone commits.
 - [ ] Test the shortest path from trip idea to invite, responses, clear decision, and usable itinerary/split with moderated usability sessions.
 - [ ] Remove confusing steps and measure completion; do not infer usefulness from page views alone.
+- [ ] Complete a scoped security test on an owned disposable/staging target: SQL injection-shaped inputs; path, query, body, and object-ID tampering; role-by-role authorization/IDOR; token/session replay and expiry; malformed uploads; rate limiting; and mutation/idempotency checks. Use Android AVD for affected native UI flows. Save request/response evidence with synthetic accounts only; no production attack probes or KYC/payment data.
 
 ## Phase 3 — Real-group pilot
 
