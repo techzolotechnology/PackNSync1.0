@@ -10,6 +10,7 @@ export const tripPollRouter = Router();
 const day = 86400000;
 // Allow normal vote edits while bounding anonymous retries and database load.
 const voteLimiter = rateLimit({ windowMs: 3600000, max: 60, standardHeaders: true, legacyHeaders: false });
+const pollIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const integer = (n, min = 0, max = 10000000) => Number.isInteger(n) && n >= min && n <= max;
 const label = (value, max) =>
     typeof value === 'string' && value.trim().length > 0 && value.length <= max && !/[\p{Cc}<>]/u.test(value);
@@ -96,7 +97,7 @@ tripPollRouter.post('/', rateLimit({ windowMs: 3600000, max: 20 }), async (req, 
 
 tripPollRouter.post('/:id', voteLimiter, optionalAuth, async (req, res) => {
     const { secret, vote } = req.body || {};
-    if (typeof secret !== 'string' || !/^[a-f0-9]{64}$/.test(secret) || !/^[a-f0-9-]{36}$/.test(req.params.id))
+    if (typeof secret !== 'string' || !/^[a-f0-9]{64}$/.test(secret) || !pollIdPattern.test(req.params.id))
         throw new AppError('Invalid invitation or browser key.', 400);
     const pollId = req.params.id;
     const key = createHash('sha256')

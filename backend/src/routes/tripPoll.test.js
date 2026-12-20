@@ -92,7 +92,10 @@ describe('Trip Pakki Hai', () => {
     });
 
     it('rejects malformed or tampered invitation IDs before database access', async () => {
-        for (const id of ['1 OR 1=1', "' OR '1'='1", '../00000000-0000-0000-0000-000000000000', 'not-a-uuid']) {
+        for (const id of [
+            '1 OR 1=1', "' OR '1'='1", '../00000000-0000-0000-0000-000000000000', 'not-a-uuid',
+            '------------------------------------', '00000000-0000-0000-0000-00000000000g',
+        ]) {
             const response = await request(app).post(`/polls/${encodeURIComponent(id)}`).send({ secret: 'a'.repeat(64) });
             expect(response.status).toBe(400);
             expect(response.body.message).toBe('Invalid invitation or browser key.');
