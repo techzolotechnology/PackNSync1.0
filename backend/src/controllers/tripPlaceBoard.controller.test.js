@@ -95,6 +95,19 @@ describe('group trip place board', () => {
         expect(prisma.tripPlaceIdeaVote.deleteMany).toHaveBeenCalledWith({ where: { ideaId: idea.id, userId: member.id } });
     });
 
+    it('rejects a vote when the idea ID belongs to a different trip URL', async () => {
+        prisma.tripPlaceIdea.findFirst.mockResolvedValue(null);
+
+        await expect(voteForTripPlaceIdea({
+            params: { id: trip.id, ideaId: 'idea-from-another-trip' },
+            user: member,
+            body: { vote: true },
+        }, response())).rejects.toMatchObject({ statusCode: 404 });
+
+        expect(prisma.tripPlaceIdea.findFirst).toHaveBeenCalledWith({ where: { id: 'idea-from-another-trip', tripId: trip.id } });
+        expect(prisma.tripPlaceIdeaVote.upsert).not.toHaveBeenCalled();
+    });
+
     it('requires a trip participant and plain text before adding a comment', async () => {
         prisma.tripPlaceIdea.findFirst.mockResolvedValue(idea);
         prisma.tripPlaceIdeaComment.create.mockResolvedValue({ id: 'comment-1', body: 'Looks great.' });
