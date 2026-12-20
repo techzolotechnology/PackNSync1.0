@@ -57,7 +57,7 @@ fixtures are visible to it.
 
 Each case prints `[PASS]` (secure) or `[FAIL]` (vulnerable) with a short
 detail, then a summary and a count of failures by severity. The process exits
-**1** if any **critical or high** case fails, else **0** — so it can gate CI.
+**1** if any case fails, else **0** — every security assertion gates CI.
 
 ## Adding a case
 

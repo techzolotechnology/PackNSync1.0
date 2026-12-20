@@ -16,7 +16,7 @@
  *   JWT_SECRET=<the server's JWT_SECRET> \
  *   node security-tests/run-security-tests.mjs
  *
- * Exits 0 when no high/critical case fails, 1 otherwise (CI-friendly).
+ * Exits 0 only when every case passes, 1 otherwise (CI gate).
  * Requires @prisma/client (generated) and jsonwebtoken — both already backend deps.
  */
 import { PrismaClient } from '@prisma/client';
@@ -243,7 +243,6 @@ async function run(ctx) {
     console.log(`\n${results.length} tests, ${results.length - fails.length} passed, ${fails.length} failed`);
     console.log(`Failing by severity: critical ${bySev('critical')}, high ${bySev('high')}, medium ${bySev('medium')}, low ${bySev('low')}`);
     await prisma.$disconnect();
-    const hardFails = fails.filter((t) => t.severity === 'critical' || t.severity === 'high').length;
-    process.exit(failedHard || hardFails ? 1 : 0);
+    process.exit(failedHard || fails.length ? 1 : 0);
   }
 })();
