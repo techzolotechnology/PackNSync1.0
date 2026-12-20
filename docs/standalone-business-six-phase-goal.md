@@ -56,6 +56,12 @@
 - Next safe work after the Phase 1 gate: complete the role-by-route authorization matrix and malformed-input/upload/business-logic cases against disposable PostgreSQL; review exact ZAP passive findings and app-link handling; then run consented Trip Pakki Hai task sessions and set pilot success thresholds with the owner. No live API injection or production KYC probing is allowed.
 - Phase 1 remains the active gate because native current-source AVD QA, owner UI/build approval, Play-signed link handoff, and KYC privacy/storage release evidence are still open. The attempted EAS build was refused by the exhausted free quota; no APK was produced. Phase 2 is therefore not marked started or complete.
 
+#### Current-source Android QA retry — 20 December 2026
+- User approved debug QA APKs for both apps on the Pixel 7 AVD; this approval does not authorize Play Store submission.
+- Retried a disposable local Gradle debug build from current branch `3dae1cd`. Expo prebuild completed, but native CMake/Ninja failed in `react_codegen_safeareacontext`: generated absolute source paths still produce an overlong object path and Ninja reports `mkdir(.../react/renderer/components): No such file or directory`. A 200-character CMake path cap and temporary drive aliases did not change the generated path. No APK was produced or installed; no app source/configuration was changed.
+- The Pixel 7 AVD remains available, but has only older phase-one QA APKs installed. Current-source native UI, OTP keyboard, deep links, and auth flows therefore remain unverified. The web preview screenshots are not substitutes for those checks.
+- Phase 1 stays open. Do not advance into Phase 2 execution until a current-source Android build is installed and the remaining release/privacy gates above have evidence. Phase 2 security testing remains local/disposable or explicitly authorized owned staging only; production SQL/URL probes are excluded.
+
 #### Entry gate
 - [ ] Phase 1 release/reliability gates are closed with evidence, including current-source AVD checks and legally approved KYC route/storage controls, or KYC collection is disabled pending approval.
 - [ ] Identify staging base URLs, API versions, app builds, test accounts, test window, rate limits, rollback owner and emergency stop contact. Record authorization and scope.
