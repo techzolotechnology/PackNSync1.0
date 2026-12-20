@@ -32,6 +32,7 @@
 - Guest customer navigation, map, planning screens and equal split (₹1,250 / 2) exercised on device. Host sign-in and registration screens opened. Signed-in flows remain unverified.
 - Before the backend deployment, the device share sheet showed a website link for a public trip. After PR #73 reached production, the same QA APK's share sheet showed the API app link with `openApp=1`. No message was sent. Opening that link in a Play-signed app remains unverified.
 - Run `node cloudflare/share-links/check-live.mjs PUBLIC_TRIP_ID` from the repository root. On 19 Dec 2026, all eight live checks passed again using the first ID returned by the public `/api/trips?limit=1` endpoint. This covers live API share URLs, redirects, website fallback, Android intent and the association file; it does not prove Android opens the Play-signed app. Render currently uses the API's `openApp=1` fallback because `SHARE_BASE_URL` is unset.
+- Latest read-only live recheck, 21 Dec 2026: all eight assertions passed again using one public trip ID selected from `/api/trips?limit=1`; the ID and trip details were not retained in output. This still does not prove OS handoff into a Play-signed app.
 - Test opening an invitation on a second Android phone with a Play-signed customer build installed, then test the website fallback on a phone without that app. The local QA suffix cannot prove production domain verification.
 
 ### Phase 2 preparation — authorized security and product validation
