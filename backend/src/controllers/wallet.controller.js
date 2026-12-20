@@ -10,6 +10,7 @@ import {
     payoutsConfigured,
     createPayoutTransfer,
 } from '../utils/cashfree.js';
+import { verifyCashfreeWebhook } from '../utils/cashfreeSubscriptions.js';
 import {
     getOrCreateWallet,
     creditWallet,
@@ -312,7 +313,12 @@ export const verifyTopup = async (req, res) => {
 
 // POST /api/wallet/webhook/cashfree — Cashfree PG notify
 export const cashfreeWebhook = async (req, res) => {
-    const payload = req.body || {};
+    const rawBody = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '';
+    if (!verifyCashfreeWebhook(rawBody, req.get('x-webhook-signature'), req.get('x-webhook-timestamp'))) {
+        return res.status(401).json({ received: false, message: 'Invalid webhook signature.' });
+    }
+    let payload;
+    try { payload = JSON.parse(rawBody); } catch { return res.status(400).json({ received: false }); }
     const orderId =
         payload?.data?.order?.order_id
         || payload?.order?.order_id

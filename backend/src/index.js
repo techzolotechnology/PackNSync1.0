@@ -155,6 +155,7 @@ app.use('/api/blog', blogRouter);
 // Stripe signs the exact raw bytes, so its webhook must skip JSON parsing.
 app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
 app.use('/api/premium-subscriptions/webhook/cashfree', express.raw({ type: 'application/json' }));
+app.use('/api/wallet/webhook/cashfree', express.raw({ type: 'application/json' }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 

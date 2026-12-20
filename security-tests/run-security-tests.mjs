@@ -208,9 +208,9 @@ async function run(ctx) {
   r = await http('POST', '/wallet/topup/verify', { token: atk, body: { orderId: fixtures.victimTopupOrderId } });
   check({ id: 'E2', name: "Cannot verify another user's top-up order", category: 'payment', severity: 'high', pass: [403, 404].includes(r.status), detail: `status ${r.status}` });
   const before = (await http('GET', '/wallet', { token: vic })).json?.data?.balance;
-  await fetch(`${API}/wallet/webhook/cashfree`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: fixtures.victimTopupOrderId, order_status: 'PAID' } } }) }).catch(() => {});
+  const forgedWebhook = await fetch(`${API}/wallet/webhook/cashfree`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: fixtures.victimTopupOrderId, order_status: 'PAID' } } }) }).catch(() => ({ status: 0 }));
   const afterBal = (await http('GET', '/wallet', { token: vic })).json?.data?.balance;
-  check({ id: 'E3', name: 'Forged payment webhook does not credit wallet', category: 'payment', severity: 'critical', pass: afterBal === before, detail: `before ${before} after ${afterBal}` });
+  check({ id: 'E3', name: 'Forged payment webhook is rejected and does not credit wallet', category: 'payment', severity: 'critical', pass: forgedWebhook.status === 401 && afterBal === before, detail: `status ${forgedWebhook.status}, before ${before}, after ${afterBal}` });
   check({ id: 'E4', name: 'Negative top-up amount rejected', category: 'payment', severity: 'high', pass: (await http('POST', '/wallet/topup', { token: atk, body: { amount: -5000 } })).status >= 400 });
   r = await http('POST', '/wallet/withdraw', { token: atk, body: { amount: 1000000, mode: 'upi', upiId: 'x@upi', accountName: 'X' } });
   check({ id: 'E5', name: 'Cannot withdraw more than wallet balance', category: 'payment', severity: 'critical', pass: !(r.status === 200 && r.json?.success !== false), detail: `status ${r.status}` });
