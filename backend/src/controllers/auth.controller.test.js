@@ -158,13 +158,44 @@ describe('auth controller', () => {
         it('rotates a valid refresh token', async () => {
             const token = signRefreshToken('u1');
             prisma.user.findUnique.mockResolvedValue({ id: 'u1', refreshToken: token, isBanned: false });
-            prisma.user.update.mockResolvedValue({});
+            prisma.user.updateMany.mockResolvedValue({ count: 1 });
 
             await refreshAccessToken({ cookies: {}, body: { refreshToken: token } }, res);
 
             const body = res.json.mock.calls[0][0];
             expect(body.accessToken).toBeTruthy();
-            expect(prisma.user.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'u1' } }));
+            expect(prisma.user.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+                where: { id: 'u1', refreshToken: token },
+            }));
+        });
+
+        it('rejects a refresh replay if another request already rotated the token', async () => {
+            const token = signRefreshToken('u1');
+            prisma.user.findUnique.mockResolvedValue({ id: 'u1', refreshToken: token, isBanned: false });
+            prisma.user.updateMany.mockResolvedValue({ count: 0 });
+
+            await expect(refreshAccessToken({ cookies: { refresh_token: token }, body: {} }, res))
+                .rejects.toMatchObject({ statusCode: 401 });
+
+            expect(prisma.user.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+                where: { id: 'u1', refreshToken: token },
+            }));
+            expect(res.json).not.toHaveBeenCalled();
+            expect(res.clearCookie).toHaveBeenCalledWith('access_token', expect.any(Object));
+            expect(res.clearCookie).toHaveBeenCalledWith('refresh_token', expect.any(Object));
+        });
+
+        it('atomically migrates a legacy shared refresh token to the host field', async () => {
+            const token = signRefreshToken('u1');
+            prisma.user.findUnique.mockResolvedValue({ id: 'u1', refreshToken: token, hostRefreshToken: null, isBanned: false });
+            prisma.user.updateMany.mockResolvedValue({ count: 1 });
+
+            await refreshAccessToken({ cookies: {}, body: { client: 'host', refreshToken: token } }, res);
+
+            expect(prisma.user.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+                where: { id: 'u1', hostRefreshToken: null, refreshToken: token },
+            }));
+            expect(res.cookie).not.toHaveBeenCalled();
         });
 
         it('rejects a refresh token that is no longer the stored one', async () => {

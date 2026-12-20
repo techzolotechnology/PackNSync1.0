@@ -34,10 +34,13 @@ responsible for not aiming it at real data.
 SEC_BASE="http://localhost:5077" \
 DATABASE_URL="postgres://user:pass@localhost:5432/pickandsync_test" \
 JWT_SECRET="<the same JWT_SECRET the server uses>" \
+JWT_REFRESH_SECRET="<the same JWT_REFRESH_SECRET the server uses>" \
 node ../security-tests/run-security-tests.mjs
 ```
 
-`JWT_SECRET` must match the server's so the suite can mint valid test tokens.
+Both JWT secrets must match the server so the suite can mint valid access and
+refresh tokens for its synthetic accounts. The refresh-token race case tests
+that two concurrent uses of one token produce only one successful rotation.
 `DATABASE_URL` must point at the **same** database the server uses, so seeded
 fixtures are visible to it.
 
@@ -45,10 +48,10 @@ Case E3 sends a Cashfree-shaped webhook with no signature and asserts HTTP 401
 plus an unchanged wallet. It verifies the signature gate only; it does not
 exercise a validly signed webhook or prove provider-side order rechecking.
 
-The runner contains 38 black-box API assertions. A local throwaway PostgreSQL
-18.7 database with all 39 project migrations applied passed 38/38 assertions
-twice against one API process, including the cross-trip nested-resource URL
-tampering and SQL-shaped trip ID path checks. It does not cover every
+The runner contains 39 black-box API assertions. A local throwaway PostgreSQL
+18.7 database with all 39 project migrations applied passed 39/39 assertions
+twice against one API process, including the simultaneous refresh-token replay
+case. It does not cover every
 role/route, browser or native-app behavior, infrastructure configuration, or
 replace an independent penetration test. Never point it at production.
 

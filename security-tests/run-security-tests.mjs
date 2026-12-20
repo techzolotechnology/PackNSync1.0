@@ -27,9 +27,10 @@ import { hasValidSeededAuth, sharePreviewEscapesPayload, walletBalanceUnchanged,
 const BASE = (process.env.SEC_BASE || 'http://localhost:5077').replace(/\/$/, '');
 const API = `${BASE}/api`;
 const JWT_SECRET = process.env.JWT_SECRET;
+const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
 const KEEP = process.env.SEC_KEEP === '1';
 
-if (!JWT_SECRET) { console.error('Set JWT_SECRET to the server value.'); process.exit(2); }
+if (!JWT_SECRET || !JWT_REFRESH_SECRET) { console.error('Set both JWT_SECRET and JWT_REFRESH_SECRET to the local test server values.'); process.exit(2); }
 if (/pickandsync\.com|api\.pickandsync/.test(BASE)) { console.error('Refusing to run against production.'); process.exit(2); }
 
 const prisma = new PrismaClient();
@@ -90,6 +91,8 @@ async function seed() {
   const victim = await makeUser({ key: 'victim', verified: true, balance: 9000 });
   const admin = await makeUser({ key: 'admin', role: 'ADMIN', verified: true });
   const banned = await makeUser({ key: 'banned', verified: true, banned: true });
+  const attackerRefreshToken = jwt.sign({ sub: attacker.id }, JWT_REFRESH_SECRET, { expiresIn: '15m' });
+  await prisma.user.update({ where: { id: attacker.id }, data: { refreshToken: attackerRefreshToken } });
   const atk = await makeVehicleAndListing(attacker, 'ATK');
   const vic = await makeVehicleAndListing(victim, 'VIC');
   const attackerBooking = await makeBooking(vic.listing, attacker, 'CONFIRMED');
@@ -108,6 +111,7 @@ async function seed() {
     users: { attacker, victim, admin, banned },
     tokens: {
       attacker: sign(attacker.id), victim: sign(victim.id), banned: sign(banned.id),
+      attackerRefresh: attackerRefreshToken,
       attackerExpired: sign(attacker.id, { expiresIn: -60 }),
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
@@ -166,6 +170,15 @@ async function run(ctx) {
     if (![401, 429].includes(attempt.status)) otpResponsesSafe = false;
   }
   check({ id: 'A7', name: 'OTP brute force never succeeds on wrong codes', category: 'auth', severity: 'critical', pass: otpResponsesSafe && !otpSucceeded, detail: `request ${otpRequest.status}, wrong-code responses safe ${otpResponsesSafe}` });
+  const refreshRace = await Promise.all([
+    http('POST', '/auth/refresh', { body: { refreshToken: tokens.attackerRefresh } }),
+    http('POST', '/auth/refresh', { body: { refreshToken: tokens.attackerRefresh } }),
+  ]);
+  const refreshSuccesses = refreshRace.filter((response) => response.status === 200);
+  const refreshRejections = refreshRace.filter((response) => response.status === 401);
+  const rotatedRefresh = await prisma.user.findUnique({ where: { id: users.attacker.id }, select: { refreshToken: true } });
+  const winningTokenStored = refreshSuccesses.length === 1 && refreshSuccesses[0].json?.refreshToken === rotatedRefresh?.refreshToken;
+  check({ id: 'A8', name: 'Concurrent refresh-token replay allows exactly one rotation', category: 'auth', severity: 'critical', pass: refreshSuccesses.length === 1 && refreshRejections.length === 1 && winningTokenStored, detail: `successes ${refreshSuccesses.length}, rejections ${refreshRejections.length}, winner stored ${winningTokenStored}` });
 
   // B. Broken access control (IDOR / BOLA)
   r = await http('POST', `/rentals/bookings/${fixtures.victimConfirmedBookingId}/pay`, { token: atk, body: { method: 'wallet' } });

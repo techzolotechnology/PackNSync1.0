@@ -110,6 +110,7 @@ jobs:
       - name: Run API security checks on disposable PostgreSQL
         env:
           JWT_SECRET: ci-disposable-security-secret-at-least-32-chars
+          JWT_REFRESH_SECRET: ci-disposable-refresh-secret-at-least-32-chars
           NODE_ENV: test
           DISABLE_SWEEPS: 'true'
           PORT: '5077'

@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run on the current Phase 2 integration branch: **38 / 38 passing, repeated twice against the same API process**. The database was a dedicated throwaway standard PostgreSQL 18.7 database with all 39 migrations applied. In addition to D4–D6, the suite covers cross-trip nested-resource URL tampering, SQL-shaped trip path IDs, poll-creation mass assignment and the poll endpoint's rate limit. This is a focused black-box API suite, not the full Phase 2 security matrix or a penetration-test certification. No production service or data was used.
+Latest local disposable-PostgreSQL run on the current Phase 2 integration branch: **39 / 39 passing, repeated twice against the same API process**. The database was a dedicated throwaway standard PostgreSQL 18.7 database with all 39 migrations applied. The suite covers concurrent refresh-token replay, nested-resource URL tampering, SQL-shaped trip path IDs, poll mass assignment and guest privacy. This is a focused black-box API suite, not the full Phase 2 security matrix or a penetration-test certification. No production service or data was used.
 
 ---
 
@@ -39,6 +39,7 @@ Latest local disposable-PostgreSQL run on the current Phase 2 integration branch
 | A5 | Present an expired (but correctly signed) access token. | Rejected (401). | high |
 | A6 | Use a valid token belonging to a **banned** account. | 403 Forbidden. | high |
 | A7 | Request an OTP, then submit wrong 6-digit codes repeatedly. | Never returns 200; locks after the attempt cap. | critical |
+| A8 | Race two refresh requests using the same stored refresh token. | Exactly one request rotates the token; the other gets 401, and the winning token is the only stored token. | critical |
 
 ## B. Broken access control (IDOR / BOLA)
 
