@@ -15,6 +15,9 @@
     "apps/host-mobile"
   ],
   "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "$minimatch"
+    },
     "qs": "6.16.3",
     "tar": "$tar"
   },
@@ -50,6 +53,7 @@
   "devDependencies": {
     "@types/react": "^19.3.3",
     "concurrently": "^8.2.2",
+    "minimatch": "^11.0.8",
     "tar": "8.1.10"
   }
 }
