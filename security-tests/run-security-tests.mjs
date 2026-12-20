@@ -220,6 +220,10 @@ async function run(ctx) {
   check({ id: 'B13', name: 'Admin with stale MFA cannot approve a KYC record', category: 'auth', severity: 'high', pass: r.status === 403 && verificationAfterUnauthorizedApprove?.status === 'PENDING', detail: `status ${r.status}, verification remains ${verificationAfterUnauthorizedApprove?.status}` });
   r = await http('GET', '/admin/verifications', { token: tokens.adminStaleMfa });
   check({ id: 'B14', name: 'Admin with stale MFA cannot enumerate KYC records', category: 'auth', severity: 'high', pass: r.status === 403 && !r.text?.includes(fixtures.victimPendingVerificationId), detail: `status ${r.status}, synthetic record ID hidden ${!r.text?.includes(fixtures.victimPendingVerificationId)}` });
+  r = await http('GET', `/verifications/status?userId=${encodeURIComponent(users.victim.id)}`, { token: atk });
+  const ownVerificationIds = new Set((await prisma.verification.findMany({ where: { userId: users.attacker.id }, select: { id: true } })).map(({ id }) => id));
+  const returnedVerificationIds = r.json?.data?.verifications?.map(({ id }) => id) || [];
+  check({ id: 'B15', name: 'Verification status ignores a tampered userId query parameter', category: 'access-control', severity: 'high', pass: r.status === 200 && returnedVerificationIds.length > 0 && returnedVerificationIds.every((id) => ownVerificationIds.has(id)) && !returnedVerificationIds.includes(fixtures.victimPendingVerificationId), detail: `status ${r.status}, only caller-owned records ${returnedVerificationIds.every((id) => ownVerificationIds.has(id))}, victim record hidden ${!returnedVerificationIds.includes(fixtures.victimPendingVerificationId)}` });
 
   // C. Privilege escalation & mass assignment
   const profileUpdate = await http('PUT', `/users/${users.attacker.id}`, { token: atk, body: { name: 'Atk', role: 'ADMIN', isBanned: false } });
