@@ -55,6 +55,14 @@ does not cover every role/route, browser or native-app behavior, infrastructure
 configuration, or replace an independent penetration test. Never point it at
 production.
 
+The 21 Dec 2026 dependency review found 15 moderate advisories in development
+dependencies, all in the Electron packaging toolchain; `npm audit --omit=dev`
+reported zero production-dependency advisories. No high or critical advisories
+were reported. The broad tracked-file credential-pattern check did not find a
+tracked live `.env` or service-account file; one generic-pattern match in an
+external agent index was not evidence of a credential. These are point-in-time
+checks, not continuous monitoring.
+
 ### Options
 
 | Env var | Default | Purpose |
