@@ -179,6 +179,11 @@ async function run(ctx) {
   const rotatedRefresh = await prisma.user.findUnique({ where: { id: users.attacker.id }, select: { refreshToken: true } });
   const winningTokenStored = refreshSuccesses.length === 1 && refreshSuccesses[0].json?.refreshToken === rotatedRefresh?.refreshToken;
   check({ id: 'A8', name: 'Concurrent refresh-token replay allows exactly one rotation', category: 'auth', severity: 'critical', pass: refreshSuccesses.length === 1 && refreshRejections.length === 1 && winningTokenStored, detail: `successes ${refreshSuccesses.length}, rejections ${refreshRejections.length}, winner stored ${winningTokenStored}` });
+  const activeRefreshToken = rotatedRefresh?.refreshToken;
+  const logoutResponse = await http('POST', '/auth/logout', { token: atk, body: {} });
+  const replayAfterLogout = await http('POST', '/auth/refresh', { body: { refreshToken: activeRefreshToken } });
+  const refreshCleared = (await prisma.user.findUnique({ where: { id: users.attacker.id }, select: { refreshToken: true } }))?.refreshToken === null;
+  check({ id: 'A9', name: 'Logout clears the refresh token and blocks its replay', category: 'auth', severity: 'critical', pass: logoutResponse.status === 200 && replayAfterLogout.status === 401 && refreshCleared, detail: `logout ${logoutResponse.status}, replay ${replayAfterLogout.status}, stored token cleared ${refreshCleared}` });
 
   // B. Broken access control (IDOR / BOLA)
   r = await http('POST', `/rentals/bookings/${fixtures.victimConfirmedBookingId}/pay`, { token: atk, body: { method: 'wallet' } });

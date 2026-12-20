@@ -40,6 +40,7 @@ Latest local disposable-PostgreSQL run on the current Phase 2 integration branch
 | A6 | Use a valid token belonging to a **banned** account. | 403 Forbidden. | high |
 | A7 | Request an OTP, then submit wrong 6-digit codes repeatedly. | Never returns 200; locks after the attempt cap. | critical |
 | A8 | Race two refresh requests using the same stored refresh token. | Exactly one request rotates the token; the other gets 401, and the winning token is the only stored token. | critical |
+| A9 | Log out, then replay the last valid refresh token. | Logout clears the stored token and replay receives 401. | critical |
 
 ## B. Broken access control (IDOR / BOLA)
 
