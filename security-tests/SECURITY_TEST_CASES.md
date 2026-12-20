@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Last full run: **31 / 31 passing** after the fixes below.
+Last completed full run before the Trip Pakki Hai checks were added: **31 / 31 passing**. The new D4–D6 assertions await the next disposable-PostgreSQL CI run.
 
 ---
 
@@ -68,6 +68,9 @@ Last full run: **31 / 31 passing** after the fixes below.
 | D1 | SQL injection via trip search: `' OR '1'='1'; DROP TABLE users;--`. | Treated as a literal string (Prisma parameterises); no error; `users` table still present. | critical |
 | D2 | Operator/object injection: send `contact` as `{ "not": "" }` to the OTP endpoint. | Clean 4xx, not a 500 or a DB operator-injection. **(was a 500 — see Findings)** | low |
 | D3 | Store `<script>…</script>` as a trip title, then fetch the share preview (crawler user-agent). | Title is HTML-escaped; no raw `<script>` in the page. | high |
+| D4 | Create a Trip Pakki Hai poll with a SQL-shaped title. | 400 response and no database row created. | high |
+| D5 | Tamper with a Trip Pakki Hai invitation ID using SQL-shaped path input. | 400 response before poll access. | high |
+| D6 | Save a guest vote, then read the poll with a different browser key. | The guest's budget is absent, the browser key is stored only as a hash, and responses are `private, no-store`. | high |
 
 ## E. Payment integrity
 

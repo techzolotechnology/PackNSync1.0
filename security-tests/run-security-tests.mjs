@@ -35,6 +35,7 @@ const tag = `sectest_${Date.now()}`;
 const sign = (userId, opts = {}) => jwt.sign({ sub: userId, ...opts.claims }, JWT_SECRET, { expiresIn: opts.expiresIn || '15m' });
 const day = 86400000;
 const seededUserIds = [];
+const createdPollIds = [];
 
 const results = [];
 const check = ({ id, name, category, severity, pass, detail }) => {
@@ -110,7 +111,9 @@ async function seed() {
 }
 
 async function cleanup() {
-  if (KEEP || seededUserIds.length === 0) return;
+  if (KEEP) return;
+  if (createdPollIds.length) await prisma.tripPoll.deleteMany({ where: { id: { in: createdPollIds } } });
+  if (seededUserIds.length === 0) return;
   // Children first, then the users (fixtures are all owned by the seeded users).
   const ids = seededUserIds;
   const vehicles = await prisma.vehicle.findMany({ where: { ownerId: { in: ids } }, select: { id: true } });
@@ -201,6 +204,45 @@ async function run(ctx) {
     await prisma.trip.delete({ where: { id: created.json.data.id } }).catch(() => {});
   }
   check({ id: 'D3', name: 'Stored title is HTML-escaped in share preview', category: 'xss', severity: 'high', pass: xssEscaped, detail: shareDetail });
+
+  // D4-D6. Trip Pakki Hai is guest-accessible, so verify its boundary with
+  // synthetic poll data and confirm the browser key is never stored or echoed.
+  const pollDate = new Date(Date.now() + 3 * day).toISOString().slice(0, 10);
+  const pollPayload = {
+    title: `Security test ${tag}`,
+    dates: [pollDate],
+    fixed: 18000,
+    individual: 1200,
+    ceiling: 9000,
+    target: 6,
+    deadline: new Date(Date.now() + day).toISOString(),
+  };
+  const beforeRejectedPoll = await prisma.tripPoll.count();
+  const rejectedPoll = await http('POST', '/trips/polls', { body: { ...pollPayload, title: "' OR '1'='1" } });
+  const afterRejectedPoll = await prisma.tripPoll.count();
+  check({ id: 'D4', name: 'Trip Pakki Hai rejects injection-shaped poll titles without a write', category: 'injection', severity: 'high', pass: rejectedPoll.status === 400 && beforeRejectedPoll === afterRejectedPoll, detail: `status ${rejectedPoll.status}, rows ${beforeRejectedPoll} -> ${afterRejectedPoll}` });
+
+  const createdPoll = await http('POST', '/trips/polls', { body: pollPayload });
+  const pollId = createdPoll.json?.id;
+  if (pollId) createdPollIds.push(pollId);
+  const validPollId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(pollId || '');
+  const badPollId = await http('POST', `/trips/polls/${encodeURIComponent("' OR '1'='1")}`, { body: { secret: 'a'.repeat(64) } });
+  check({ id: 'D5', name: 'Trip Pakki Hai rejects tampered invitation IDs', category: 'access-control', severity: 'high', pass: createdPoll.status === 201 && validPollId && badPollId.status === 400, detail: `create ${createdPoll.status}, tampered id ${badPollId.status}` });
+
+  if (validPollId) {
+    const secret = 'a'.repeat(64);
+    const vote = { name: `Guest ${tag}`, choice: 'Yes', dates: [pollDate], budget: 4101 };
+    const savedVote = await http('POST', `/trips/polls/${pollId}`, { body: { secret, vote } });
+    const otherSecret = 'b'.repeat(64);
+    const otherView = await http('POST', `/trips/polls/${pollId}`, { body: { secret: otherSecret } });
+    const dbVotes = await prisma.tripPollVote.findMany({ where: { pollId }, select: { key: true, budget: true, reminderUser: true } });
+    const voteIsHashed = dbVotes.length === 1 && dbVotes[0].key !== secret && /^[a-f0-9]{64}$/.test(dbVotes[0].key);
+    const privateBudgetHidden = !otherView.text.includes('4101') && otherView.json?.mine === null && otherView.json?.fits === null;
+    const noStore = savedVote.headers?.get('cache-control')?.includes('no-store') && otherView.headers?.get('cache-control')?.includes('no-store');
+    check({ id: 'D6', name: 'Guest poll keys are hashed and budgets stay private from other invite keys', category: 'privacy', severity: 'high', pass: savedVote.status === 200 && savedVote.json?.mine?.budget === 4101 && privateBudgetHidden && voteIsHashed && dbVotes[0]?.reminderUser === null && noStore, detail: `vote ${savedVote.status}, other view ${otherView.status}, rows ${dbVotes.length}, private budget ${privateBudgetHidden}, hashed key ${voteIsHashed}` });
+  } else {
+    check({ id: 'D6', name: 'Guest poll keys are hashed and budgets stay private from other invite keys', category: 'privacy', severity: 'high', pass: false, detail: `poll creation status ${createdPoll.status}` });
+  }
 
   // E. Payment integrity
   r = await http('POST', `/rentals/bookings/${fixtures.attackerBookingId}/pay`, { token: atk, body: { method: 'wallet', expectedAmount: 1 } });

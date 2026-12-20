@@ -2,7 +2,8 @@
 
 Automated security test suite for the PickAndSync API. It fires real attacks
 (auth bypass, IDOR, privilege escalation, mass assignment, injection, stored
-XSS, payment tampering, forged webhooks, rate limiting, CORS, headers) at a
+XSS, guest Trip Pakki Hai vote privacy, payment tampering, forged webhooks,
+rate limiting, CORS, headers) at a
 **running** server and reports, per case, whether the server behaved securely.
 
 - **Catalogue of cases:** [`SECURITY_TEST_CASES.md`](./SECURITY_TEST_CASES.md)

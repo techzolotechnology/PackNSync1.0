@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createHash } from 'node:crypto';
 import express from 'express';
 import request from 'supertest';
 import 'express-async-errors';
@@ -119,6 +120,38 @@ describe('Trip Pakki Hai', () => {
             expect(prisma.$transaction).not.toHaveBeenCalled();
         }
         expect(prisma.tripPollVote.upsert).not.toHaveBeenCalled();
+    });
+
+    it('stores only a hash of a guest browser key and marks poll responses private', async () => {
+        const pollId = '00000000-0000-0000-0000-000000000000';
+        const secret = 'd'.repeat(64);
+        const poll = { ...plan, id: pollId, votes: [] };
+        const upsert = vi.fn();
+        prisma.tripPoll.findUnique.mockResolvedValue(poll);
+        prisma.$transaction.mockImplementation((work) =>
+            work({
+                $queryRaw: vi.fn(),
+                tripPollVote: {
+                    findUnique: vi.fn().mockResolvedValue(null),
+                    count: vi.fn().mockResolvedValue(0),
+                    upsert,
+                },
+            }),
+        );
+
+        const response = await request(app).post(`/polls/${pollId}`).send({
+            secret,
+            vote: { name: 'Guest', choice: 'Yes', dates: [date(4)], budget: 5000 },
+        });
+
+        expect(response.status).toBe(200);
+        expect(response.headers['cache-control']).toContain('no-store');
+        expect(upsert).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { pollId_key: { pollId, key: createHash('sha256').update(pollId + secret).digest('hex') } },
+            }),
+        );
+        expect(JSON.stringify(response.body)).not.toContain(secret);
     });
 
     it('returns a generic not-found response for valid-shape unknown IDs', async () => {
