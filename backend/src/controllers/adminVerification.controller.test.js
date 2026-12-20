@@ -137,6 +137,33 @@ describe('admin verification queue pagination', () => {
         expect(res.set).toHaveBeenCalledWith('Cache-Control', 'private, no-store');
     });
 
+    it('redacts personal document numbers and private storage references from the review queue', async () => {
+        prisma.verification.findMany.mockResolvedValue([
+            {
+                id: 'aadhaar-1', userId: 'user-1', documentType: 'AADHAAR_FRONT', documentNumber: '1234-5678-9012',
+                documentUrl: '/api/admin/verification-documents/aadhaar-1', digiLockerId: 'cloudinary://private/aadhaar',
+                status: 'PENDING', createdAt: new Date(), user: { id: 'user-1', name: 'Traveler', email: 'qa@example.test', phoneNumber: null, role: 'USER' },
+            },
+            {
+                id: 'rc-1', userId: 'user-1', documentType: 'RC', documentNumber: 'HR26AB1234',
+                documentUrl: '/api/admin/verification-documents/rc-1', digiLockerId: 'cloudinary://private/rc',
+                status: 'PENDING', createdAt: new Date(), user: { id: 'user-1', name: 'Host', email: 'qa@example.test', phoneNumber: null, role: 'USER' },
+            },
+        ]);
+        prisma.verification.count.mockResolvedValue(2);
+        const res = { set: vi.fn().mockReturnThis(), json: vi.fn() };
+
+        await listVerifications({ query: {} }, res);
+
+        const { data } = res.json.mock.calls[0][0];
+        expect(data[0].documentNumber).toBeNull();
+        expect(data[0].documentUrl).toBe('/api/admin/verification-documents/aadhaar-1');
+        expect(data[0]).not.toHaveProperty('digiLockerId');
+        expect(data[1].documentNumber).toBe('HR26AB1234');
+        expect(data[1]).not.toHaveProperty('digiLockerId');
+        expect(res.set).toHaveBeenCalledWith('Cache-Control', 'private, no-store');
+    });
+
     it('does not issue a deep database offset for a page beyond the queue', async () => {
         const res = { set: vi.fn().mockReturnThis(), json: vi.fn() };
         prisma.verification.count.mockResolvedValue(21);
