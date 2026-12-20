@@ -77,17 +77,19 @@ export const approveVerification = async (req, res) => {
         }
     }
     const updated = await prisma.$transaction(async (db) => {
-        const record = await db.verification.update({
+        const decisionAt = new Date();
+        const claimed = await db.verification.updateMany({
             where: { id: verification.id, status: 'PENDING' },
-            data: { status: 'VERIFIED', verifiedAt: new Date(), rejectionReason: null },
+            data: { status: 'VERIFIED', verifiedAt: decisionAt, rejectionReason: null },
         });
+        if (claimed.count !== 1) throw new AppError('This submission has already been reviewed. Refresh its status.', 409);
         if (rcVehicle) await db.vehicle.update({ where: { id: rcVehicle.id, ownerId: verification.userId, licensePlate: verification.documentNumber }, data: { isVerified: true, rcUrl: null } });
         await db.adminAuditLog.create({ data: {
             adminId: req.user?.id || null, action: 'KYC_APPROVE', targetType: 'VERIFICATION', targetId: verification.id,
             summary: `Approved ${verification.documentType}`,
             metadata: { userId: verification.userId },
         } });
-        return record;
+        return { ...verification, status: 'VERIFIED', verifiedAt: decisionAt, rejectionReason: null };
     });
     try {
         if (await deletePrivateVerificationDocument(verification)) {
@@ -113,13 +115,15 @@ export const rejectVerification = async (req, res) => {
     if (!verification) throw new AppError('Verification not found.', 404);
     if (verification.status !== 'PENDING') throw new AppError('Only pending documents can be rejected.', 409);
     const updated = await prisma.$transaction(async (db) => {
-        const record = await db.verification.update({
+        const rejectionReason = reason ? String(reason).slice(0, 300) : null;
+        const claimed = await db.verification.updateMany({
             where: { id: verification.id, status: 'PENDING' },
             data: {
                 status: 'REJECTED', verifiedAt: null,
-                rejectionReason: reason ? String(reason).slice(0, 300) : null,
+                rejectionReason,
             },
         });
+        if (claimed.count !== 1) throw new AppError('This submission has already been reviewed. Refresh its status.', 409);
         if (verification.documentType === 'RC' && verification.documentNumber) {
             const vehicles = await db.vehicle.findMany({
                 where: { ownerId: verification.userId, licensePlate: verification.documentNumber },
@@ -132,11 +136,11 @@ export const rejectVerification = async (req, res) => {
             }
         }
         await db.adminAuditLog.create({ data: {
-            adminId: req.user?.id || null, action: 'KYC_REJECT', targetType: 'VERIFICATION', targetId: record.id,
-            summary: `Rejected ${record.documentType}`,
-            metadata: { userId: record.userId },
+            adminId: req.user?.id || null, action: 'KYC_REJECT', targetType: 'VERIFICATION', targetId: verification.id,
+            summary: `Rejected ${verification.documentType}`,
+            metadata: { userId: verification.userId },
         } });
-        return record;
+        return { ...verification, status: 'REJECTED', rejectionReason };
     });
     try {
         if (await deletePrivateVerificationDocument(verification)) {

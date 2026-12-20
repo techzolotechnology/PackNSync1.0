@@ -22,6 +22,7 @@ describe('admin identity document review', () => {
             user: { id: 'user-1', name: 'Host' },
         });
         prisma.verification.findFirst.mockResolvedValue({ id: 'doc-1', status: 'PENDING' });
+        prisma.verification.updateMany.mockResolvedValue({ count: 1 });
         prisma.vehicle.findFirst.mockResolvedValue(vehicle);
         cloudinary.uploader.destroy.mockResolvedValue({ result: 'ok' });
         isCloudinaryConfigured.mockReturnValue(true);
@@ -32,14 +33,13 @@ describe('admin identity document review', () => {
         prisma.vehicle.findFirst.mockResolvedValue({ ...vehicle, images: ['front'] });
         await expect(approveVerification({ params: { id: 'doc-1' } }, {})).rejects.toMatchObject({ statusCode: 409 });
         expect(cloudinary.uploader.destroy).not.toHaveBeenCalled();
-        expect(prisma.verification.update).not.toHaveBeenCalled();
+        expect(prisma.verification.updateMany).not.toHaveBeenCalled();
     });
 
     it('records a decision and keeps the private reference for retry when deletion is unavailable', async () => {
         cloudinary.uploader.destroy.mockResolvedValue({ result: 'error' });
         await approveVerification({ params: { id: 'doc-1' } }, { json: vi.fn() });
-        expect(prisma.verification.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'VERIFIED' }) }));
-        expect(prisma.verification.updateMany).not.toHaveBeenCalled();
+        expect(prisma.verification.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'doc-1', status: 'PENDING' }, data: expect.objectContaining({ status: 'VERIFIED' }) }));
     });
 
     const req = { params: { id: 'vehicle-1' }, body: {} };
@@ -86,6 +86,15 @@ describe('admin identity document review', () => {
         expect(cloudinary.uploader.destroy).not.toHaveBeenCalled();
     });
 
+    it.each(['approve', 'reject'])('returns a conflict when a concurrent action already finalized the request (%s)', async (action) => {
+        prisma.verification.updateMany.mockResolvedValueOnce({ count: 0 });
+        const handler = action === 'approve' ? approveVerification : rejectVerification;
+        await expect(handler({ params: { id: 'doc-1' }, body: {} }, { json: vi.fn() })).rejects.toMatchObject({ statusCode: 409 });
+        expect(prisma.adminAuditLog.create).not.toHaveBeenCalled();
+        expect(prisma.vehicle.update).not.toHaveBeenCalled();
+        expect(cloudinary.uploader.destroy).not.toHaveBeenCalled();
+    });
+
     it('requires a registration number on an RC before approval', async () => {
         prisma.verification.findUnique.mockResolvedValueOnce({ documentType: 'RC', status: 'PENDING', documentNumber: null });
         await expect(approveVerification(req, {})).rejects.toMatchObject({ statusCode: 409 });
@@ -97,10 +106,9 @@ describe('admin identity document review', () => {
         await expect(rejectVehicle(req, {})).rejects.toMatchObject({ statusCode: 409 });
         expect(prisma.verification.update).not.toHaveBeenCalled();
         prisma.vehicle.findMany.mockResolvedValue([{ id: vehicle.id }]);
-        prisma.verification.update.mockResolvedValueOnce({ id: 'doc-1', status: 'REJECTED', documentType: 'RC' });
         await rejectVerification({ params: { id: 'doc-1' }, body: {} }, { json: vi.fn() });
         expect(cloudinary.uploader.destroy).toHaveBeenCalledOnce();
-        expect(prisma.verification.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'REJECTED' }) }));
+        expect(prisma.verification.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'doc-1', status: 'PENDING' }, data: expect.objectContaining({ status: 'REJECTED' }) }));
         expect(prisma.verification.updateMany).toHaveBeenCalledWith({ where: { id: 'doc-1', status: 'REJECTED' }, data: { documentUrl: null, digiLockerId: null } });
         expect(prisma.rentalListing.updateMany).toHaveBeenCalledWith({
             where: { vehicleId: { in: [vehicle.id] } }, data: { isActive: false },

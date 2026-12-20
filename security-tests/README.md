@@ -48,10 +48,7 @@ Case E3 sends a Cashfree-shaped webhook with no signature and asserts HTTP 401
 plus an unchanged wallet. It verifies the signature gate only; it does not
 exercise a validly signed webhook or prove provider-side order rechecking.
 
-The runner contains 47 black-box API assertions. A local throwaway PostgreSQL
-18.7 database with all 39 project migrations applied passed 47/47 assertions
-twice against one API process, including refresh-token replay, private KYC
-queue/read/approval/withdrawal access control, and verification-status URL tampering.
+The runner contains 48 black-box API assertions. A local throwaway PostgreSQL 18.7 database with all 39 project migrations applied passed 48/48 assertions twice against one API process, including refresh-token replay, private KYC queue/read/approval/withdrawal access control, and verification-status URL tampering. It also races five admin approvals against owner withdrawals in each run; every race settles as one success and one conflict.
 It does not cover every role/route, browser or native-app behavior,
 infrastructure configuration, or replace an independent penetration test.
 Never point it at production.

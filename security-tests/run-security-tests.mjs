@@ -113,6 +113,7 @@ async function seed() {
     users: { attacker, victim, admin, banned },
     tokens: {
       attacker: sign(attacker.id), victim: sign(victim.id), banned: sign(banned.id),
+      adminFreshMfa: sign(admin.id, { claims: { mfaAt: Date.now() } }),
       adminStaleMfa: sign(admin.id, { claims: { mfaAt: Date.now() - 13 * 60 * 60 * 1000 } }),
       attackerRefresh: attackerRefreshToken,
       attackerExpired: sign(attacker.id, { expiresIn: -60 }),
@@ -227,6 +228,17 @@ async function run(ctx) {
   r = await http('POST', `/verifications/${fixtures.victimPendingVerificationId}/withdraw`, { token: atk, body: {} });
   const foreignVerificationAfterWithdraw = await prisma.verification.findUnique({ where: { id: fixtures.victimPendingVerificationId }, select: { status: true, userId: true } });
   check({ id: 'B16', name: 'User cannot withdraw another user KYC record by changing URL ID', category: 'access-control', severity: 'high', pass: r.status === 404 && foreignVerificationAfterWithdraw?.status === 'PENDING' && foreignVerificationAfterWithdraw?.userId === users.victim.id, detail: `status ${r.status}, foreign record remains pending ${foreignVerificationAfterWithdraw?.status === 'PENDING'}` });
+  const reviewRaceResults = [];
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const pending = await prisma.verification.create({ data: { userId: users.victim.id, documentType: 'PAN_FRONT', status: 'PENDING', digiLockerId: `cloudinary://sectest/race-${tag}-${attempt}` } });
+    const raced = await Promise.all([
+      http('PUT', `/admin/verifications/${pending.id}/approve`, { token: tokens.adminFreshMfa, body: {} }),
+      http('POST', `/verifications/${pending.id}/withdraw`, { token: tokens.victim, body: {} }),
+    ]);
+    const settled = await prisma.verification.findUnique({ where: { id: pending.id }, select: { status: true, userId: true } });
+    reviewRaceResults.push(raced.filter(({ status }) => status === 200).length === 1 && raced.filter(({ status }) => status === 409).length === 1 && ['VERIFIED', 'WITHDRAWN'].includes(settled?.status) && settled?.userId === users.victim.id);
+  }
+  check({ id: 'B17', name: 'Concurrent KYC approval and owner withdrawal settle exactly once', category: 'business-logic', severity: 'high', pass: reviewRaceResults.length === 5 && reviewRaceResults.every(Boolean), detail: `${reviewRaceResults.filter(Boolean).length}/5 races had one success, one conflict, and a single terminal state` });
 
   // C. Privilege escalation & mass assignment
   const profileUpdate = await http('PUT', `/users/${users.attacker.id}`, { token: atk, body: { name: 'Atk', role: 'ADMIN', isBanned: false } });

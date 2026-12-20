@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **47 / 47 passing, repeated twice against one API process**. The dedicated PostgreSQL 18.7 database had all 39 migrations applied. A cross-user KYC withdrawal URL-tampering attempt returned 404 and left the foreign record pending. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
+Latest local disposable-PostgreSQL run: **48 / 48 passing, repeated twice against one API process**. The dedicated PostgreSQL 18.7 database had all 39 migrations applied. Concurrent KYC review-versus-withdrawal was exercised in five races per run; each returned one success and one conflict, with no double transition. Cleanup verified zero synthetic users, verifications, or polls. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
 
 ---
 
@@ -62,6 +62,7 @@ Latest local disposable-PostgreSQL run: **47 / 47 passing, repeated twice agains
 | B14 | As an admin whose MFA timestamp is stale, enumerate the KYC review queue. | 403; no record metadata is returned. | high |
 | B15 | Request `/verifications/status` with another user's `userId` query parameter. | Status contains only records belonging to the authenticated user. | high |
 | B16 | As one user, POST a pending verification ID owned by another user to `/verifications/:id/withdraw`. | 404; foreign record stays pending and owned by the original user. | high |
+| B17 | Race an authorized admin's KYC approval against the owner withdrawing that same pending record. | Exactly one request succeeds; the loser receives 409 and the record has one terminal state. | high |
 
 ## C. Privilege escalation & mass assignment
 
@@ -147,3 +148,5 @@ with a 400. Covered by D2.
   vehicles, profiles, and trip expenses before any read or write.
 - **Admin**: every admin route sits behind `authenticate` + `authorize('ADMIN')`
   and (in production) a two-factor session.
+
+- Concurrent KYC decision race — 21 December 2026: added B17 after five approval-versus-withdrawal races exposed a P2025/500 response from the losing admin approval. Approval and rejection now use conditional updateMany claims inside the existing transaction and return 409 if another action has already changed the pending row. Controller tests verify that a losing review does not write an audit, alter a vehicle, or delete evidence. Focused controller tests passed 19/19; workspace Vitest passed 414/414. On the disposable PostgreSQL 18.7 database with all 39 migrations, the expanded suite passed 48/48 twice; all ten races returned exactly one success and one conflict. Cleanup verified zero synthetic users, verification rows, and polls. No production service or data was used. This closes only this race condition; the broader Phase 2 matrix and virtual-device QA remain open.
