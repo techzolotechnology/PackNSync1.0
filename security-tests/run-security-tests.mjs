@@ -90,6 +90,7 @@ async function seed() {
   const attacker = await makeUser({ key: 'attacker', verified: true, balance: 5000 });
   const victim = await makeUser({ key: 'victim', verified: true, balance: 9000 });
   const admin = await makeUser({ key: 'admin', role: 'ADMIN', verified: true });
+  await prisma.user.update({ where: { id: admin.id }, data: { totpEnabled: true, totpSecret: 'sectest-placeholder-not-a-real-secret' } });
   const banned = await makeUser({ key: 'banned', verified: true, banned: true });
   const attackerRefreshToken = jwt.sign({ sub: attacker.id }, JWT_REFRESH_SECRET, { expiresIn: '15m' });
   await prisma.user.update({ where: { id: attacker.id }, data: { refreshToken: attackerRefreshToken } });
@@ -112,6 +113,7 @@ async function seed() {
     users: { attacker, victim, admin, banned },
     tokens: {
       attacker: sign(attacker.id), victim: sign(victim.id), banned: sign(banned.id),
+      adminStaleMfa: sign(admin.id, { claims: { mfaAt: Date.now() - 13 * 60 * 60 * 1000 } }),
       attackerRefresh: attackerRefreshToken,
       attackerExpired: sign(attacker.id, { expiresIn: -60 }),
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
@@ -208,6 +210,8 @@ async function run(ctx) {
   check({ id: 'B9', name: 'SQL-shaped URL path identifier cannot select a trip', category: 'access-control', severity: 'high', pass: [400, 404].includes(r.status), detail: `status ${r.status}` });
   r = await http('GET', `/admin/verification-documents/${fixtures.victimPendingVerificationId}`, { token: atk });
   check({ id: 'B10', name: 'Normal user cannot fetch a private KYC document by URL ID', category: 'access-control', severity: 'high', pass: r.status === 403 && !r.text?.includes('sectest/private-document-placeholder'), detail: `status ${r.status}, synthetic storage reference hidden ${!r.text?.includes('sectest/private-document-placeholder')}` });
+  r = await http('GET', `/admin/verification-documents/${fixtures.victimPendingVerificationId}`, { token: tokens.adminStaleMfa });
+  check({ id: 'B11', name: 'Admin with stale MFA cannot fetch a private KYC document', category: 'auth', severity: 'high', pass: r.status === 403 && !r.text?.includes('sectest/private-document-placeholder'), detail: `status ${r.status}, synthetic storage reference hidden ${!r.text?.includes('sectest/private-document-placeholder')}` });
 
   // C. Privilege escalation & mass assignment
   const profileUpdate = await http('PUT', `/users/${users.attacker.id}`, { token: atk, body: { name: 'Atk', role: 'ADMIN', isBanned: false } });
