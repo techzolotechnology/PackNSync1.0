@@ -17,6 +17,7 @@ export default function AccountScreen({ user, updateUser, onSignOut, layout }) {
   const [signOut, setSignOut] = useState(false);
   const [consent, setConsent] = useState(false);
   const [uploading, setUploading] = useState('');
+  const [withdrawType, setWithdrawType] = useState('');
   const [aadhaarAssets, setAadhaarAssets] = useState({});
   const [aadhaarMasks, setAadhaarMasks] = useState({});
   const submitDocument = async (type, camera) => {
@@ -56,6 +57,18 @@ export default function AccountScreen({ user, updateUser, onSignOut, layout }) {
     } catch (err) { setError(err.message); }
     finally { setUploading(''); }
   };
+  const withdrawDocument = async (type) => {
+    const id = verification?.latestByType?.[type]?.id;
+    if (!id) return;
+    setUploading(`withdraw:${type}`); setError(''); setMessage('');
+    try {
+      const result = await api.post(`/verifications/${encodeURIComponent(id)}/withdraw`);
+      setMessage(result.message || 'Submission withdrawn.');
+      setWithdrawType('');
+      await refresh();
+    } catch (err) { setError(err.message); }
+    finally { setUploading(''); }
+  };
   const save = async () => {
     setBusy(true); setError(''); setMessage('');
     try {
@@ -75,10 +88,10 @@ export default function AccountScreen({ user, updateUser, onSignOut, layout }) {
           <Badge tone={verification?.isFullyVerified ? 'green' : 'amber'}>{verification?.isFullyVerified ? 'Identity verified' : 'Action needed'}</Badge>
           {[['Aadhaar front','AADHAAR_FRONT'],['Aadhaar back','AADHAAR_BACK'],['PAN front','PAN_FRONT'],['PAN back','PAN_BACK']].map(([label, type]) => {
             const status = resources.verification?.error ? 'Unavailable' : (verificationLabels[verification?.latestByType?.[type]?.status] || 'Not submitted');
-            return <View key={type} style={styles.document}><Row style={styles.documentHeading}><Label>{label}</Label><Body style={styles.status}>{status}</Body></Row>{!['VERIFIED', 'PENDING'].includes(verification?.latestByType?.[type]?.status) && <Row style={styles.documentActions}><Button secondary disabled={!!uploading} onPress={() => type.startsWith('AADHAAR_') ? selectAadhaar(type, false) : submitDocument(type, false)}>Choose photo</Button><Button secondary disabled={!!uploading} onPress={() => type.startsWith('AADHAAR_') ? selectAadhaar(type, true) : submitDocument(type, true)}>Take photo</Button></Row>}{type.startsWith('AADHAAR_') && aadhaarAssets[type] && <><AadhaarMaskEditor asset={aadhaarAssets[type]} masks={aadhaarMasks[type] || []} onChange={(next) => setAadhaarMasks((old) => ({ ...old, [type]: next }))} /><Button disabled={!!uploading || (aadhaarMasks[type] || []).length < 2} busy={uploading === type} onPress={() => submitAadhaar(type)}>Submit for secure masking</Button></>}</View>;
+            return <View key={type} style={styles.document}><Row style={styles.documentHeading}><Label>{label}</Label><Body style={styles.status}>{status}</Body></Row>{verification?.latestByType?.[type]?.status === 'PENDING' && <><Button secondary disabled={!!uploading} onPress={() => setWithdrawType(withdrawType === type ? '' : type)}>Withdraw and delete photo</Button>{withdrawType === type && <><Notice>Stop review and request deletion of this private photo? If storage is unavailable, deletion will be retried.</Notice><Row style={styles.documentActions}><Button secondary disabled={!!uploading} onPress={() => setWithdrawType('')}>Keep submission</Button><Button danger busy={uploading === `withdraw:${type}`} disabled={!!uploading} onPress={() => withdrawDocument(type)}>Confirm withdrawal</Button></Row></>}</>}{!['VERIFIED', 'PENDING'].includes(verification?.latestByType?.[type]?.status) && <Row style={styles.documentActions}><Button secondary disabled={!!uploading} onPress={() => type.startsWith('AADHAAR_') ? selectAadhaar(type, false) : submitDocument(type, false)}>Choose photo</Button><Button secondary disabled={!!uploading} onPress={() => type.startsWith('AADHAAR_') ? selectAadhaar(type, true) : submitDocument(type, true)}>Take photo</Button></Row>}{type.startsWith('AADHAAR_') && aadhaarAssets[type] && <><AadhaarMaskEditor asset={aadhaarAssets[type]} masks={aadhaarMasks[type] || []} onChange={(next) => setAadhaarMasks((old) => ({ ...old, [type]: next }))} /><Button disabled={!!uploading || (aadhaarMasks[type] || []).length < 2} busy={uploading === type} onPress={() => submitAadhaar(type)}>Submit for secure masking</Button></>}</View>;
           })}
           {verification?.isDriverVerified === false && <Body style={styles.verifyCopy}>Driving licence verification is requested when you choose to rent or drive a vehicle.</Body>}
-          {!verification?.isFullyVerified && <><Body style={styles.verifyCopy}>The selected original Aadhaar photo is sent to our server over an encrypted connection. We apply your masks and check for visible numbers or QR codes in memory; only the processed image is sent to private storage. Check that the full number and QR code are covered. Do not submit if you do not agree to this processing.</Body><Body style={styles.verifyCopy}>PickAndSync staff review these photos manually; this is not government verification. Only submit your own documents. Images are scheduled for deletion after review or after 30 days pending.</Body><WebsiteButton path="/privacy-policy">Read Privacy Policy</WebsiteButton><Button secondary icon={consent ? 'checkbox-outline' : 'square-outline'} onPress={() => setConsent(!consent)}>{consent ? 'I agree to document review' : 'I have read the notice and agree'}</Button></>}
+          {!verification?.isFullyVerified && <><Body style={styles.verifyCopy}>The selected original Aadhaar photo is sent to our server over an encrypted connection. We apply your masks and check for visible numbers or QR codes in memory; only the processed image is sent to private storage. Check that the full number and QR code are covered. Do not submit if you do not agree to this processing.</Body><Body style={styles.verifyCopy}>PickAndSync staff review these photos manually; this is not government verification. Only submit your own documents. Images are scheduled for deletion after review or after 30 days pending. You can withdraw a pending submission here and request deletion sooner.</Body><WebsiteButton path="/privacy-policy">Read Privacy Policy</WebsiteButton><Button secondary icon={consent ? 'checkbox-outline' : 'square-outline'} onPress={() => setConsent(!consent)}>{consent ? 'I agree to document review' : 'I have read the notice and agree'}</Button></>}
           {message ? <Notice>{message}</Notice> : null}{error ? <Notice error>{error}</Notice> : null}
           <Button secondary icon="refresh-outline" onPress={refresh} style={styles.refresh}>Refresh status</Button>
         </Card>
@@ -95,7 +108,7 @@ export default function AccountScreen({ user, updateUser, onSignOut, layout }) {
     <Sheet visible={signOut} title="Sign out of the host app?" onClose={() => setSignOut(false)}><DetailSummary icon="log-out-outline" title="End this session" detail="You can sign in again with a code sent to your email." /><Button danger onPress={onSignOut}>Sign out</Button></Sheet>
   </View>;
 }
-const verificationLabels = { VERIFIED: 'Verified', PENDING: 'In review', REJECTED: 'Resubmission needed' };
+const verificationLabels = { VERIFIED: 'Verified', PENDING: 'In review', REJECTED: 'Resubmission needed', EXPIRED: 'Resubmission needed', WITHDRAWN: 'Withdrawn' };
 const styles = StyleSheet.create({
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
   column: { flex: 1, minWidth: 0 },

@@ -82,7 +82,7 @@ describe('pending KYC document retention', () => {
             { id: 'rejected', status: 'REJECTED', digiLockerId: 'cloudinary://private/b' },
         ]);
         const result = await expirePendingVerificationDocuments(new Date());
-        expect(prisma.verification.findMany.mock.calls[1][0].where.status.in).toEqual(['EXPIRED', 'VERIFIED', 'REJECTED']);
+        expect(prisma.verification.findMany.mock.calls[1][0].where.status.in).toEqual(['EXPIRED', 'VERIFIED', 'REJECTED', 'WITHDRAWN']);
         expect(prisma.verification.updateMany).toHaveBeenCalledWith({ where: { id: 'approved', status: 'VERIFIED' }, data: { documentUrl: null, digiLockerId: null } });
         expect(prisma.verification.updateMany).toHaveBeenCalledWith({ where: { id: 'rejected', status: 'REJECTED' }, data: { documentUrl: null, digiLockerId: null } });
         expect(result.deleted).toBe(2);

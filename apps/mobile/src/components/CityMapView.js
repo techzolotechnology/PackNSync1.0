@@ -19,6 +19,7 @@ export default function CityMapView({ url, title, onError }) {
       startInLoadingState
       onError={onError}
       onHttpError={({ nativeEvent }) => { if (nativeEvent.url.split('?')[0] === page) onError(); }}
+      onRenderProcessGone={() => onError?.()}
       renderLoading={() => <View style={styles.loading}><ActivityIndicator color={colors.blue} accessibilityLabel="Loading map" /></View>}
     />
   );

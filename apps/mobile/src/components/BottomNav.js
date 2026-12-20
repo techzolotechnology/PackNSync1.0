@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '../theme';
 import { tapFeedback } from '../utils/haptics';
@@ -44,10 +45,11 @@ function TabButton({ tab, active, onPress, compact }) {
 }
 
 export default function BottomNav({ activeTab, setTab, layout }) {
+  const insets = useSafeAreaInsets();
   if (layout.tablet) return null;
 
   return (
-    <View style={styles.nav} accessibilityRole="tablist">
+    <View style={[styles.nav, { paddingBottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
       {tabs.map((tab) => (
         <TabButton key={tab.key} tab={tab} active={tab.key === activeTab} compact={layout.compact} onPress={() => setTab(tab.key)} />
       ))}

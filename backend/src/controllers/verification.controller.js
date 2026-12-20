@@ -6,6 +6,7 @@ import { assertRoadVehicle } from '../utils/vehicleCategories.js';
 import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
 import { POLICY_VERSIONS, getUserVerificationState } from '../utils/verificationHelpers.js';
 import { notifyUser } from '../utils/notify.js';
+import { deletePrivateVerificationDocument } from '../utils/privateVerificationDocuments.js';
 
 const IDENTITY_TYPES = new Set(['AADHAAR_FRONT', 'AADHAAR_BACK', 'PAN_FRONT', 'PAN_BACK', 'DL_FRONT', 'DL_BACK']);
 
@@ -124,6 +125,59 @@ export const submitVerification = async (req, res) => {
     } finally {
         req.file?.buffer?.fill(0);
     }
+};
+
+// POST /api/verifications/:id/withdraw — withdraw one pending document and schedule its private photo for deletion.
+export const withdrawVerification = async (req, res) => {
+    const record = await prisma.verification.findFirst({
+        where: { id: req.params.id, userId: req.user.id },
+        select: { id: true, userId: true, documentType: true, documentNumber: true, documentUrl: true, digiLockerId: true, status: true },
+    });
+    if (!record) throw new AppError('Verification submission not found.', 404);
+    if (record.status !== 'PENDING') throw new AppError('Only pending submissions can be withdrawn.', 409);
+
+    const changed = await prisma.verification.updateMany({
+        where: { id: record.id, userId: req.user.id, status: 'PENDING' },
+        data: { status: 'WITHDRAWN', rejectionReason: null, verifiedAt: null },
+    });
+    if (changed.count !== 1) throw new AppError('This submission has already been reviewed. Refresh its status.', 409);
+
+    if (record.documentType === 'RC' && record.documentNumber) {
+        await prisma.vehicle.updateMany({
+            where: { ownerId: req.user.id, licensePlate: record.documentNumber, rcUrl: record.documentUrl },
+            data: { rcUrl: null, isVerified: false },
+        });
+    }
+
+    let deletionPending = false;
+    try {
+        if (await deletePrivateVerificationDocument(record)) {
+            await prisma.verification.updateMany({
+                where: { id: record.id, userId: req.user.id, status: 'WITHDRAWN' },
+                data: { documentUrl: null, digiLockerId: null },
+            });
+        } else deletionPending = true;
+    } catch {
+        deletionPending = true;
+    }
+    if (deletionPending) console.warn('[KYC] Withdrawn document deletion queued for retry.');
+
+    try {
+        await notifyUser({
+            userId: req.user.id, type: 'SYSTEM', title: 'Document submission withdrawn',
+            body: deletionPending
+                ? `Your ${record.documentType} submission was withdrawn; private photo deletion is queued for retry.`
+                : `Your ${record.documentType} submission was withdrawn and its private photo was deleted.`,
+            data: { verificationId: record.id, documentType: record.documentType },
+        });
+    } catch (error) {
+        console.warn('[KYC] Withdrawal notice failed:', error.name);
+    }
+    res.json({
+        success: true,
+        data: { id: record.id, documentType: record.documentType, status: 'WITHDRAWN', deletionPending },
+        message: deletionPending ? 'Submission withdrawn. Private photo deletion is queued for retry.' : 'Submission withdrawn and private photo deleted.',
+    });
 };
 
 // POST /api/verifications/rc/upload — vehicle RC is always sent for human review.

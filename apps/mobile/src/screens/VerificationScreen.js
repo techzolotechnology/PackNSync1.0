@@ -18,6 +18,7 @@ export default function VerificationScreen({ user, setTab, layout }) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [withdrawType, setWithdrawType] = useState('');
   const [consent, setConsent] = useState(false);
   const [aadhaarAssets, setAadhaarAssets] = useState({});
   const [aadhaarMasks, setAadhaarMasks] = useState({});
@@ -96,10 +97,23 @@ export default function VerificationScreen({ user, setTab, layout }) {
     finally { setBusy(''); }
   };
 
+  const withdraw = async (type) => {
+    const id = state?.latestByType?.[type]?.id;
+    if (!id) return;
+    setBusy(`withdraw:${type}`); setError(''); setMessage('');
+    try {
+      const result = await api.post(`/verifications/${encodeURIComponent(id)}/withdraw`);
+      setMessage(result.message || 'Submission withdrawn.');
+      setWithdrawType('');
+      await load();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(''); }
+  };
+
   if (!user) return <View><PageIntro title="Identity verification" layout={layout} /><Notice>Sign in before submitting documents.</Notice><AppButton onPress={() => setTab('Account')}>Sign in</AppButton></View>;
   return <View style={styles.page}>
     <PageIntro title="Identity verification" eyebrow="TRUST & SAFETY" icon="3d-identity" layout={layout} />
-    <Notice>PickAndSync staff review these photos manually. This is not government verification. Mask your Aadhaar number and QR code before uploading. Only send your own documents. Images are scheduled for deletion after a decision or after 30 days if still pending.</Notice>
+    <Notice>PickAndSync staff review these photos manually. This is not government verification. Mask your Aadhaar number and QR code before uploading. Only send your own documents. Images are scheduled for deletion after a decision or after 30 days if still pending. You can withdraw any pending submission here and request deletion sooner.</Notice>
     <AppButton variant="ghost" onPress={() => Linking.openURL(`${WEBSITE_URL}/privacy-policy`)}>Read Privacy Policy</AppButton>
     <AppButton variant="ghost" icon={consent ? 'checkbox-outline' : 'square-outline'} onPress={() => setConsent(!consent)}>
       {consent ? 'I agree to document review' : 'I have read the notice and agree'}
@@ -108,7 +122,11 @@ export default function VerificationScreen({ user, setTab, layout }) {
     {DOCUMENTS.map(([type, title]) => {
       const status = state?.latestByType?.[type]?.status;
       return <Surface key={type} style={styles.document}>
-        <Text style={styles.title}>{title}</Text><Text style={styles.status}>{status === 'VERIFIED' ? 'Verified' : status === 'PENDING' ? 'In review' : status === 'REJECTED' || status === 'EXPIRED' ? 'Resubmission needed' : 'Not submitted'}</Text>
+        <Text style={styles.title}>{title}</Text><Text style={styles.status}>{status === 'VERIFIED' ? 'Verified' : status === 'PENDING' ? 'In review' : status === 'REJECTED' || status === 'EXPIRED' ? 'Resubmission needed' : status === 'WITHDRAWN' ? 'Withdrawn' : 'Not submitted'}</Text>
+        {status === 'PENDING' && <>
+          <AppButton compact variant="ghost" disabled={!!busy} onPress={() => setWithdrawType(withdrawType === type ? '' : type)}>Withdraw and delete photo</AppButton>
+          {withdrawType === type && <><Notice>Stop review and request deletion of this private photo? If storage is unavailable, deletion will be retried.</Notice><View style={styles.actions}><AppButton compact variant="ghost" disabled={!!busy} onPress={() => setWithdrawType('')}>Keep submission</AppButton><AppButton compact disabled={!!busy} onPress={() => withdraw(type)}>{busy === `withdraw:${type}` ? 'Withdrawing…' : 'Confirm withdrawal'}</AppButton></View></>}
+        </>}
         {status !== 'VERIFIED' && status !== 'PENDING' && <View style={styles.actions}>
           <AppButton compact variant="ghost" disabled={!!busy} onPress={() => type.startsWith('AADHAAR_') ? selectAadhaar(type, false) : submit(type, false)}>Choose photo</AppButton>
           <AppButton compact variant="ghost" disabled={!!busy} onPress={() => type.startsWith('AADHAAR_') ? selectAadhaar(type, true) : submit(type, true)}>Take photo</AppButton>

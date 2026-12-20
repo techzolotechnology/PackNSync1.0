@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, AppState, BackHandler, KeyboardAvoidingView, Linking, Platform, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, AppState, BackHandler, KeyboardAvoidingView, Linking, Platform, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
 import OfferPopup from '../shared/OfferPopup';
@@ -27,6 +28,10 @@ const screens = {
 const signedInScreens = ['Bookings', 'Wallet', 'Account'];
 
 export default function App() {
+  return <SafeAreaProvider><AppContent /></SafeAreaProvider>;
+}
+
+function AppContent() {
   const { width, height, fontScale } = useWindowDimensions();
   const layout = useMemo(() => createLayout(width, height, fontScale), [width, height, fontScale]);
   const [tab, setTabState] = useState('Home');
@@ -168,7 +173,7 @@ export default function App() {
         <View style={styles.roadLoop} />
         <View style={styles.routeMarker} />
       </View>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
         <StatusBar style="dark" />
         <AppHeader activeTab={navigationTab} setTab={setTab} layout={layout} user={user} />
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

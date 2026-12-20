@@ -49,7 +49,7 @@ export async function expirePendingVerificationDocuments(now = new Date(), batch
     }
 
     const cleanup = await prisma.verification.findMany({
-        where: { status: { in: ['EXPIRED', 'VERIFIED', 'REJECTED'] }, OR: [{ digiLockerId: { not: null } }, { documentUrl: { not: null } }] },
+        where: { status: { in: ['EXPIRED', 'VERIFIED', 'REJECTED', 'WITHDRAWN'] }, OR: [{ digiLockerId: { not: null } }, { documentUrl: { not: null } }] },
         orderBy: { createdAt: 'asc' },
         select: { id: true, status: true, documentUrl: true, digiLockerId: true },
     });

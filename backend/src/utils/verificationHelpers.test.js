@@ -23,6 +23,13 @@ describe('manual identity verification state', () => {
         expect(buildVerificationState(records(...docs), []).isDriverVerified).toBe(true);
     });
 
+    it('treats a withdrawn identity document as missing and available for resubmission', () => {
+        const state = buildVerificationState([{ documentType: 'AADHAAR_FRONT', status: 'WITHDRAWN', createdAt: new Date() }]);
+        expect(state.hasMissingKyc).toBe(true);
+        expect(state.isFullyVerified).toBe(false);
+        expect(state.hasPendingKyc).toBe(false);
+    });
+
     it('uses the newest review decision for each document side', () => {
         const state = buildVerificationState([
             ...records(...docs.slice(0, 4)),

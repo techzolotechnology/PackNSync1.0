@@ -5,7 +5,7 @@ export const POLICY_VERSIONS = {
     RIDE_TERMS: '1.0',
     RENTAL_TERMS: '1.0',
     LISTING_TERMS: '1.0',
-    VERIFICATION_DOCUMENT_REVIEW: '1.1',
+    VERIFICATION_DOCUMENT_REVIEW: '1.2',
 };
 
 export const REQUIRED_IDENTITY_DOCUMENTS = ['AADHAAR_FRONT', 'AADHAAR_BACK', 'PAN_FRONT', 'PAN_BACK'];
@@ -28,7 +28,7 @@ export const buildVerificationState = (verifications = [], policies = []) => {
     const isDriverVerified = isFullyVerified && REQUIRED_DRIVER_DOCUMENTS.every((type) => latestByType[type]?.status === 'VERIFIED');
     const required = [...REQUIRED_IDENTITY_DOCUMENTS, ...REQUIRED_DRIVER_DOCUMENTS];
     const hasPendingKyc = required.some((type) => latestByType[type]?.status === 'PENDING');
-    const hasMissingKyc = REQUIRED_IDENTITY_DOCUMENTS.some((type) => !latestByType[type]);
+    const hasMissingKyc = REQUIRED_IDENTITY_DOCUMENTS.some((type) => !latestByType[type] || latestByType[type].status === 'WITHDRAWN');
     const hasRejectedKyc = required.some((type) => ['REJECTED', 'EXPIRED'].includes(latestByType[type]?.status));
     const policiesAccepted = {};
     for (const policy of policies) {
@@ -52,7 +52,7 @@ export const getUserVerificationState = async (userId) => {
     const [verifications, policies] = await Promise.all([
         prisma.verification.findMany({
             where: { userId }, orderBy: { createdAt: 'desc' },
-            select: { id: true, documentType: true, status: true, rejectionReason: true, verifiedAt: true, createdAt: true },
+            select: { id: true, documentType: true, documentNumber: true, status: true, rejectionReason: true, verifiedAt: true, createdAt: true },
         }),
         prisma.policyAcceptance.findMany({ where: { userId }, orderBy: { acceptedAt: 'desc' } }),
     ]);

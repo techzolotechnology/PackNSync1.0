@@ -51,7 +51,7 @@ export default function FleetScreen({ navigate, layout }) {
     {!visible.length && !resources.vehicles?.error && <Empty title={search || filter !== 'all' || category !== 'all' ? 'No matching vehicles' : 'Your fleet starts here'} text="Choose a category, add vehicle details and complete its verification before publishing." action="Add a vehicle" onAction={() => setEditor({})} />}
     {editor && <VehicleEditor key={editor.id || 'new'} vehicle={editor} layout={layout} onClose={() => setEditor(null)} onDone={async () => { setEditor(null); setNotice('Vehicle saved. Check its RC status before publishing.'); await refresh(); }} />}
     {listing && <ListingEditor {...listing} onClose={() => setListing(null)} onDone={async () => { setListing(null); setNotice('Listing saved. Existing reservations retain their agreed price and dates.'); await refresh(); }} />}
-    {rcVehicle && <RcEditor vehicle={rcVehicle} onClose={() => setRcVehicle(null)} onDone={async (message) => { setRcVehicle(null); setNotice(message); await refresh(); }} />}
+    {rcVehicle && <RcEditor vehicle={rcVehicle} verification={resources.verification?.data?.verifications?.find((item) => item.documentType === 'RC' && item.documentNumber === rcVehicle.licensePlate)} onClose={() => setRcVehicle(null)} onDone={async (message) => { setRcVehicle(null); setNotice(message); await refresh(); }} />}
     {aircraft && <AircraftSetup vehicle={vehicles.find((v) => v.id === aircraft.id) || aircraft} onClose={() => setAircraft(null)} onChanged={refresh} />}
   </View>;
 }
@@ -129,21 +129,29 @@ function VehicleEditor({ vehicle, layout, onClose, onDone }) {
     {!vehicle.id && <Body>{isAircraft ? 'After saving, open Charter setup to upload aircraft and operator documents.' : 'After saving, upload the RC from your fleet card. The vehicle stays unlisted until it is approved.'}</Body>}
   </Sheet>;
 }
-function RcEditor({ vehicle, onClose, onDone }) {
+function RcEditor({ vehicle, verification, onClose, onDone }) {
   const [asset, setAsset] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [consent, setConsent] = useState(false);
+  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const choose = async (camera) => { try { const selected = await choosePhoto(camera, true); if (selected) setAsset(selected); setError(''); } catch (err) { setError(err.message); } };
   const submit = async () => {
     setBusy(true); setError('');
     try { const result = await upload('/verifications/rc/upload', 'rcImage', asset, { licensePlate: vehicle.licensePlate, consent: String(consent) }); await onDone(result.message || 'RC submitted for review.'); }
     catch (err) { setError(err.message); } finally { setBusy(false); }
   };
+  const withdraw = async () => {
+    setBusy(true); setError('');
+    try { const result = await api.post(`/verifications/${encodeURIComponent(verification.id)}/withdraw`); await onDone(result.message || 'RC submission withdrawn.'); }
+    catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  };
   return <Sheet visible title="Registration certificate" onClose={() => { if (!busy) onClose(); }}>
     <DetailSummary icon="3d-inspection" title={vehicleName(vehicle)} detail={vehicle.licensePlate} />
     <Notice>Upload a clear, readable RC photo showing the registration details. PickAndSync staff review it; upload alone does not mean approval.</Notice>
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: consent }} onPress={() => setConsent((value) => !value)} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8 }}><Icon name={consent ? 'checkbox' : 'square-outline'} color={consent ? c.blue : c.muted} /><Body style={{ flex: 1 }}>I consent to PickAndSync staff reviewing this RC image for vehicle ownership checks. It is stored privately and deleted after a review decision or 30 days if still pending.</Body></Pressable>
+    {verification?.status === 'PENDING' && <><Button secondary danger disabled={busy} onPress={() => setConfirmWithdraw(!confirmWithdraw)}>Withdraw and delete RC photo</Button>{confirmWithdraw && <><Notice>Stop review and request deletion of this private RC photo? If storage is unavailable, deletion will be retried.</Notice><Row style={{ gap: 8 }}><Button secondary disabled={busy} onPress={() => setConfirmWithdraw(false)}>Keep submission</Button><Button danger disabled={busy} busy={busy} onPress={withdraw}>Confirm withdrawal</Button></Row></>}</>}
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: consent }} onPress={() => setConsent((value) => !value)} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8 }}><Icon name={consent ? 'checkbox' : 'square-outline'} color={consent ? c.blue : c.muted} /><Body style={{ flex: 1 }}>I consent to PickAndSync staff reviewing this RC image for vehicle ownership checks. It is stored privately and deleted after a review decision or 30 days if still pending. You can withdraw a pending submission here and request deletion sooner.</Body></Pressable>
     {error ? <Notice error>{error}</Notice> : null}
     <Card style={[styles.formGroup, styles.uploadActions]}>
       {asset && <Image source={{ uri: asset.uri }} resizeMode="contain" accessibilityLabel="Selected registration certificate" style={styles.uploadPreview} />}

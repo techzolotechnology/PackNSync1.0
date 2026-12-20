@@ -2,15 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../utils/prisma.js';
 import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
 import { notifyUser } from '../utils/notify.js';
-import { submitVerification, uploadRcForOcr } from './verification.controller.js';
+import { submitVerification, uploadRcForOcr, withdrawVerification } from './verification.controller.js';
 
 const { uploadedBufferSnapshots } = vi.hoisted(() => ({ uploadedBufferSnapshots: [] }));
 
 vi.mock('../utils/prisma.js', () => ({ prisma: {
     $transaction: vi.fn(), $queryRaw: vi.fn(),
-    verification: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() },
+    verification: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn(), create: vi.fn() },
     policyAcceptance: { findFirst: vi.fn(), create: vi.fn() },
-    vehicle: { findFirst: vi.fn() },
+    vehicle: { findFirst: vi.fn(), updateMany: vi.fn() },
     privateDocumentCleanup: { create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
 } }));
 vi.mock('../utils/cloudinary.js', () => ({
@@ -42,6 +42,7 @@ describe('private identity document submission', () => {
         cloudinary.uploader.destroy.mockResolvedValue({ result: "ok" });
         isCloudinaryConfigured.mockReturnValue(true);
         prisma.verification.findFirst.mockResolvedValue({ id: 'old', status: 'REJECTED', digiLockerId: null });
+        prisma.verification.updateMany.mockResolvedValue({ count: 1 });
         prisma.policyAcceptance.findFirst.mockResolvedValue(null);
         prisma.verification.create.mockResolvedValue({
             id: 'verification-1', documentType: 'PAN_FRONT', status: 'PENDING', rejectionReason: null,
@@ -141,7 +142,7 @@ describe('private identity document submission', () => {
         expect(documentUrl).toBe('/api/admin/verification-documents/' + id);
         expect(notifyUser).toHaveBeenCalledOnce();
         expect(prisma.policyAcceptance.create).toHaveBeenCalledWith({
-            data: { userId: 'user-1', policyType: 'VERIFICATION_DOCUMENT_REVIEW', policyVersion: '1.1' },
+            data: { userId: 'user-1', policyType: 'VERIFICATION_DOCUMENT_REVIEW', policyVersion: '1.2' },
         });
     });
 
@@ -151,7 +152,7 @@ describe('private identity document submission', () => {
         const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
         await submitVerification(req, res);
         expect(prisma.policyAcceptance.findFirst).toHaveBeenCalledWith({
-            where: { userId: 'user-1', policyType: 'VERIFICATION_DOCUMENT_REVIEW', policyVersion: '1.1' },
+            where: { userId: 'user-1', policyType: 'VERIFICATION_DOCUMENT_REVIEW', policyVersion: '1.2' },
         });
         expect(prisma.policyAcceptance.create).not.toHaveBeenCalled();
     });
@@ -161,5 +162,78 @@ describe('private identity document submission', () => {
         await expect(uploadRcForOcr(req, { status: vi.fn(), json: vi.fn() })).rejects.toMatchObject({ statusCode: 400 });
         expect(prisma.vehicle.findFirst).not.toHaveBeenCalled();
         expect(cloudinary.uploader.upload_stream).not.toHaveBeenCalled();
+    });
+
+    it('lets an owner withdraw a pending document and deletes its private photo', async () => {
+        prisma.verification.findFirst.mockResolvedValue({
+            id: 'verification-pending', userId: 'user-1', documentType: 'PAN_FRONT', status: 'PENDING',
+            documentUrl: '/api/admin/verification-documents/verification-pending', digiLockerId: 'cloudinary://private/kyc-doc',
+        });
+        const res = { json: vi.fn() };
+
+        await withdrawVerification({ params: { id: 'verification-pending' }, user: { id: 'user-1' } }, res);
+
+        expect(prisma.verification.updateMany).toHaveBeenNthCalledWith(1, {
+            where: { id: 'verification-pending', userId: 'user-1', status: 'PENDING' },
+            data: { status: 'WITHDRAWN', rejectionReason: null, verifiedAt: null },
+        });
+        expect(cloudinary.uploader.destroy).toHaveBeenCalledWith('private/kyc-doc', { resource_type: 'image', type: 'authenticated' });
+        expect(prisma.verification.updateMany).toHaveBeenNthCalledWith(2, {
+            where: { id: 'verification-pending', userId: 'user-1', status: 'WITHDRAWN' },
+            data: { documentUrl: null, digiLockerId: null },
+        });
+        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+            data: { id: 'verification-pending', documentType: 'PAN_FRONT', status: 'WITHDRAWN', deletionPending: false },
+        }));
+    });
+
+    it('retains private storage references when withdrawal deletion fails for the retention retry', async () => {
+        prisma.verification.findFirst.mockResolvedValue({
+            id: 'verification-pending', userId: 'user-1', documentType: 'PAN_FRONT', status: 'PENDING',
+            documentUrl: '/api/admin/verification-documents/verification-pending', digiLockerId: 'cloudinary://private/kyc-doc',
+        });
+        cloudinary.uploader.destroy.mockResolvedValue({ result: 'error' });
+        const res = { json: vi.fn() };
+
+        await withdrawVerification({ params: { id: 'verification-pending' }, user: { id: 'user-1' } }, res);
+
+        expect(prisma.verification.updateMany).toHaveBeenCalledOnce();
+        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+            data: { id: 'verification-pending', documentType: 'PAN_FRONT', status: 'WITHDRAWN', deletionPending: true },
+        }));
+    });
+
+    it('clears the matching pending RC reference from the owner vehicle', async () => {
+        prisma.verification.findFirst.mockResolvedValue({
+            id: 'rc-pending', userId: 'user-1', documentType: 'RC', documentNumber: 'HR26AB1234', status: 'PENDING',
+            documentUrl: '/api/admin/verification-documents/rc-pending', digiLockerId: 'cloudinary://private/rc',
+        });
+        const res = { json: vi.fn() };
+
+        await withdrawVerification({ params: { id: 'rc-pending' }, user: { id: 'user-1' } }, res);
+
+        expect(prisma.vehicle.updateMany).toHaveBeenCalledWith({
+            where: { ownerId: 'user-1', licensePlate: 'HR26AB1234', rcUrl: '/api/admin/verification-documents/rc-pending' },
+            data: { rcUrl: null, isVerified: false },
+        });
+    });
+
+    it('does not allow a different user or a reviewer to withdraw a submission', async () => {
+        prisma.verification.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'verification-pending', status: 'VERIFIED' });
+
+        await expect(withdrawVerification({ params: { id: 'private-id' }, user: { id: 'other-user' } }, {}))
+            .rejects.toMatchObject({ statusCode: 404 });
+        await expect(withdrawVerification({ params: { id: 'verification-pending' }, user: { id: 'user-1' } }, {}))
+            .rejects.toMatchObject({ statusCode: 409 });
+        expect(prisma.verification.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('stops when a review wins the race with withdrawal', async () => {
+        prisma.verification.findFirst.mockResolvedValue({ id: 'verification-pending', userId: 'user-1', status: 'PENDING', documentType: 'PAN_FRONT' });
+        prisma.verification.updateMany.mockResolvedValueOnce({ count: 0 });
+
+        await expect(withdrawVerification({ params: { id: 'verification-pending' }, user: { id: 'user-1' } }, {}))
+            .rejects.toMatchObject({ statusCode: 409 });
+        expect(cloudinary.uploader.destroy).not.toHaveBeenCalled();
     });
 });
