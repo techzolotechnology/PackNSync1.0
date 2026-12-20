@@ -62,6 +62,12 @@
 - [ ] Product acceptance thresholds and participant evidence are documented, with clear limitations and no fabricated traction claims.
 - [ ] Only after Phase 1 is complete, owner accepts Phase 2 results and the goal advances.
 
+#### Phase 2 usability-session preparation (draft, not yet an approved pass threshold)
+- Session task: organizer creates a “weekend in Jaipur” poll with two dates and a per-person budget, shares an invite, then a synthetic guest responds Yes/Maybe/No with a budget; organizer finds the leading date, expected per-person cost, and whether the group is ready. Finish by opening the concise itinerary and expense-split entry point.
+- Observe without coaching first: task completion, time, backtracking, validation errors, invite comprehension, price comprehension, whether a guest understands that their response can be edited only from the same browser, keyboard/screen-reader issues, and whether anything looks like money has already been collected. Record no real contact details or travel-document information.
+- Proposed starting thresholds for owner review before sessions: at least 4/5 participants complete the guest response without help; at least 4/5 correctly explain the leading date and estimated per-person amount; an organizer can create/share a poll in under 5 minutes; and zero critical privacy, authorization, or misleading-payment issues. These are draft usability thresholds only, not traction or product-market-fit criteria.
+- Use a short consent statement, synthetic data, and a 30-minute session. Recruit participants who have recently planned a group trip; report the sample size and task failures. Do not claim representative market demand from a small usability sample. Phase 3 separately requires a real-group pilot and cohort/return-use evidence.
+
 #### Phase 2 implementation inventory (source review)
 - Current primary product surface is `frontend/src/pages/TripPoll.jsx` backed by `backend/src/routes/tripPoll.routes.js`; the route tests are `backend/src/routes/tripPoll.test.js`.
 - Existing product supports guest poll creation/voting, up to eight dates, fixed and per-person cost inputs, a budget ceiling, target group size, deadline, private per-browser voter keys, vote editing, a group summary, share/reminder affordances, and reminder emails for signed-in users. Analytics deliberately omits invitation fragments, voter names and budgets.
