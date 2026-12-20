@@ -31,6 +31,16 @@ try {
         organizerId: owner.id, isPublic: false,
     } });
     const path = '/trips/' + trip.id;
+    for (const attackId of ['1 OR 1=1', "' OR '1'='1", 'not-a-uuid', '00000000-0000-0000-0000-00000000000g']) {
+        await request(app).get('/trips/' + encodeURIComponent(attackId)).expect(404);
+    }
+    const publicTrip = await db.trip.create({ data: {
+        title: 'Safe group weekend', destination: 'Jaipur', startDate: new Date(),
+        endDate: new Date(Date.now() + 86400000), organizerId: owner.id, isPublic: true,
+    } });
+    const injectionSearch = await request(app).get('/trips').query({ search: "' OR 1=1 --" }).expect(200);
+    assert.equal(injectionSearch.body.pagination.total, 0);
+    assert(!injectionSearch.body.data.some((row) => row.id === publicTrip.id));
     const invite = async regenerate => (await request(app).post(path + '/invite')
         .auth(jwt.sign({ sub: owner.id }, process.env.JWT_SECRET), { type: 'bearer' })
         .send({ regenerate }).expect(200)).body.data;
@@ -54,7 +64,7 @@ try {
     const replacement = await invite(true);
     await open().expect(404);
     await request(app).get(path).query({ invite: replacement.code }).expect(200);
-    console.log('PASS private link routing, browser fallback and invitation rotation');
+    console.log('PASS SQL-style search and ID tampering, private link routing, browser fallback and invitation rotation');
 } finally {
     await db.user.delete({ where: { id: owner.id } });
     await db.$disconnect();
