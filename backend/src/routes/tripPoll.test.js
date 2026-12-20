@@ -1,14 +1,24 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import express from 'express';
+import request from 'supertest';
+import 'express-async-errors';
 import { parsePoll, summary, remindPolls } from './tripPoll.routes.js';
 import { prisma } from '../utils/prisma.js';
 
 vi.mock('../utils/prisma.js', () => ({
     prisma: {
-        tripPoll: { deleteMany: vi.fn() },
+        tripPoll: { create: vi.fn(), deleteMany: vi.fn(), findUnique: vi.fn() },
         user: { findUnique: vi.fn() },
-        tripPollVote: { findMany: vi.fn(), updateMany: vi.fn() },
+        tripPollVote: { findMany: vi.fn(), updateMany: vi.fn(), findUnique: vi.fn(), count: vi.fn(), upsert: vi.fn() },
+        $transaction: vi.fn(),
+        $queryRaw: vi.fn(),
     },
 }));
+const { tripPollRouter } = await import('./tripPoll.routes.js');
+const app = express();
+app.use(express.json({ limit: '64kb' }));
+app.use('/polls', tripPollRouter);
+app.use((error, _req, res, _next) => res.status(error.statusCode || 500).json({ message: error.message }));
 const date = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 const plan = {
     title: 'Weekend',
@@ -29,6 +39,8 @@ const votes = ['A', 'B', 'C', 'D', 'E'].map((name, i) => ({
 }));
 
 describe('Trip Pakki Hai', () => {
+    beforeEach(() => vi.clearAllMocks());
+
     it('sorts dates and rejects impossible dates, oversized groups and invalid money', () => {
         expect(parsePoll(plan).dates[0]).toBe(date(4));
         for (const change of [
@@ -76,5 +88,41 @@ describe('Trip Pakki Hai', () => {
         expect(prisma.tripPollVote.updateMany).toHaveBeenLastCalledWith(
             expect.objectContaining({ data: { reminderUser: 'user' } }),
         );
+    });
+
+    it('rejects malformed or tampered invitation IDs before database access', async () => {
+        for (const id of ['1 OR 1=1', "' OR '1'='1", '../00000000-0000-0000-0000-000000000000', 'not-a-uuid']) {
+            const response = await request(app).post(`/polls/${encodeURIComponent(id)}`).send({ secret: 'a'.repeat(64) });
+            expect(response.status).toBe(400);
+            expect(response.body.message).toBe('Invalid invitation or browser key.');
+        }
+        expect(prisma.tripPoll.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('rejects tampered vote payloads without writing any vote', async () => {
+        const pollId = '00000000-0000-0000-0000-000000000000';
+        prisma.tripPoll.findUnique.mockResolvedValue({ ...plan, id: pollId, votes: [] });
+        const secret = 'b'.repeat(64);
+        const invalidVotes = [
+            { name: '<script>alert(1)</script>', choice: 'Yes', dates: [date(4)], budget: 5000 },
+            { name: 'Guest', choice: 'Yes', dates: [date(99)], budget: 5000 },
+            { name: 'Guest', choice: 'Yes', dates: [date(4)], budget: -1 },
+            { name: 'Guest', choice: 'Maybe', dates: [date(4)], budget: 5000, remind: true },
+        ];
+        for (const vote of invalidVotes) {
+            const response = await request(app).post(`/polls/${pollId}`).send({ secret, vote });
+            expect(response.status).toBe(400);
+            expect(prisma.$transaction).not.toHaveBeenCalled();
+        }
+        expect(prisma.tripPollVote.upsert).not.toHaveBeenCalled();
+    });
+
+    it('returns a generic not-found response for valid-shape unknown IDs', async () => {
+        prisma.tripPoll.findUnique.mockResolvedValue(null);
+        const response = await request(app)
+            .post('/polls/00000000-0000-0000-0000-000000000000')
+            .send({ secret: 'c'.repeat(64) });
+        expect(response.status).toBe(404);
+        expect(response.body.message).toBe('This invitation is invalid or expired.');
     });
 });

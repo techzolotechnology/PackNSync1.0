@@ -65,9 +65,14 @@
 #### Phase 2 implementation inventory (source review)
 - Current primary product surface is `frontend/src/pages/TripPoll.jsx` backed by `backend/src/routes/tripPoll.routes.js`; the route tests are `backend/src/routes/tripPoll.test.js`.
 - Existing product supports guest poll creation/voting, up to eight dates, fixed and per-person cost inputs, a budget ceiling, target group size, deadline, private per-browser voter keys, vote editing, a group summary, share/reminder affordances, and reminder emails for signed-in users. Analytics deliberately omits invitation fragments, voter names and budgets.
-- Existing automated coverage validates date/cost/group input, privacy of voter keys and small-group suppression, split arithmetic/date ranking, and reminder claim/retry concurrency. Broader test cases should target route-level URL tampering and authorization, invite secrecy/entropy, storage/rate limits, client refresh/storage failure, and keyboard/accessibility on a phone-sized AVD.
+- Existing automated coverage validates date/cost/group input, privacy of voter keys and small-group suppression, split arithmetic/date ranking, reminder claim/retry concurrency, malformed SQL-style/path IDs rejected before database access, invalid vote payloads rejected without writes, and generic handling of unknown poll IDs. Broader checks remain for invite secrecy/entropy, vote rate limits, storage, client refresh/storage failure, and keyboard/accessibility on a phone-sized AVD. These mocked route checks are not a penetration test and do not prove database-wide SQL injection or IDOR resistance.
 - Product risk to validate: guest voting uses a browser-local key stored in localStorage and an invite ID in the URL fragment. Participants need the same browser to edit their response; clearing storage/device switching loses that editing identity. Test whether this is understandable and acceptable before changing the flow.
 - Test data boundary: use local mocked fixtures for code checks and a resettable owned staging DB for security integration. The live `/tools/trip-pakki-hai` endpoint must not receive injection probes or synthetic poll traffic without explicit staging authorization.
+
+#### Phase 2 security preparation evidence — 20 December 2026
+- Added local HTTP route regressions for SQL-style and traversal-like poll IDs, tampered vote fields (script text, unlisted dates, negative budget and guest reminder request), and valid-shape unknown IDs. All cases assert rejection without a database write or private detail response.
+- `npm test --workspace=backend -- src/routes/tripPoll.test.js`: 7/7 passed; `npm test --workspace=backend`: 45 files, 324/324 passed; root `npm test`: 51 files, 362/362 passed. `git diff --check` passes.
+- Scope is local mocked Prisma only. No ZAP scan, real SQL injection against a database, cross-role IDOR matrix, production request, Android build, or AVD test was performed in this pass. Phase 1 remains the active gate; Phase 2 has not started.
 ## Phase 2 — Prove the group decision product
 
 - [ ] Keep the core promise focused: help a group decide whether, when, and how much a trip costs before anyone commits.
