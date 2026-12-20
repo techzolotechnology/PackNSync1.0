@@ -24,6 +24,7 @@ vi.doMock('../middleware/auth.middleware.js', () => ({
 vi.doMock('../middleware/reportUpload.middleware.js', () => ({
     REPORT_UPLOAD_DIR: uploadDir,
     reportEvidenceUpload: { single: () => (_req, _res, next) => next() },
+    sanitizeReportEvidence: (_req, _res, next) => next(),
 }));
 vi.doMock('../middleware/adminMfa.middleware.js', () => ({
     adminMfaRequired: () => true,
