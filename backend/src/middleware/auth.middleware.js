@@ -16,32 +16,37 @@ export const authenticate = async (req, res, next) => {
         return next(err);
     }
 
+    let decoded;
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        const user = await prisma.user.findUnique({ where: { id: decoded.sub } });
-
-        if (!user) {
-            const err = new Error('User no longer exists.');
-            err.statusCode = 401;
-            return next(err);
-        }
-
-        if (user.isBanned) {
-            const err = new Error(user.banReason
-                ? `Account suspended: ${user.banReason}`
-                : 'Your account has been suspended. Contact support.');
-            err.statusCode = 403;
-            return next(err);
-        }
-
-        req.user = user;
-        req.auth = decoded;
-        next();
+        decoded = jwt.verify(token, process.env.JWT_SECRET);
     } catch {
         const err = new Error('Invalid or expired token.');
         err.statusCode = 401;
-        next(err);
+        return next(err);
     }
+
+    let user;
+    try {
+        user = await prisma.user.findUnique({ where: { id: decoded.sub } });
+    } catch (error) {
+        return next(error);
+    }
+    if (!user) {
+        const err = new Error('User no longer exists.');
+        err.statusCode = 401;
+        return next(err);
+    }
+    if (user.isBanned) {
+        const err = new Error(user.banReason
+            ? `Account suspended: ${user.banReason}`
+            : 'Your account has been suspended. Contact support.');
+        err.statusCode = 403;
+        return next(err);
+    }
+
+    req.user = user;
+    req.auth = decoded;
+    next();
 };
 
 export const optionalAuth = async (req, res, next) => {
@@ -55,13 +60,15 @@ export const optionalAuth = async (req, res, next) => {
 
     if (!token) return next();
 
+    let decoded;
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        const user = await prisma.user.findUnique({ where: { id: decoded.sub } });
-        if (user) req.user = user;
+        decoded = jwt.verify(token, process.env.JWT_SECRET);
     } catch {
         // ignore invalid token for optional auth
+        return next();
     }
+    const user = await prisma.user.findUnique({ where: { id: decoded.sub } });
+    if (user) req.user = user;
     next();
 };
 

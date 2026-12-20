@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import 'express-async-errors';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
@@ -52,5 +53,12 @@ describe('authentication and role boundary', () => {
     it('does not grant a session from an invalid optional credential', async () => {
         await request(app).get('/optional').set('Authorization', 'Bearer tampered').expect(200, { signedIn: false });
         expect(user.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('does not relabel account database failures as invalid credentials or continue as a guest', async () => {
+        user.findUnique.mockRejectedValue(new Error('database unavailable'));
+        const token = jwt.sign({ sub: 'user-1' }, SECRET);
+        await request(app).get('/private').set('Authorization', `Bearer ${token}`).expect(500);
+        await request(app).get('/optional').set('Authorization', `Bearer ${token}`).expect(500);
     });
 });
