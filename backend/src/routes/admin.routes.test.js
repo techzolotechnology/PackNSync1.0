@@ -1,7 +1,9 @@
 import 'express-async-errors';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import express from 'express';
 import request from 'supertest';
+import { fileURLToPath } from 'node:url';
 
 const { chatFindUnique, authState } = vi.hoisted(() => ({
     chatFindUnique: vi.fn(),
@@ -34,6 +36,15 @@ const { adminRouter } = await import('./admin.routes.js');
 const app = express();
 app.use('/api/admin', adminRouter);
 app.use((error, _req, res, _next) => res.status(error.statusCode || 500).json({ message: error.message }));
+
+const routeInventory = execFileSync(process.execPath, [
+    fileURLToPath(new URL('../../../security-tests/generate-api-route-inventory.mjs', import.meta.url)),
+], { encoding: 'utf8' });
+const adminRoutes = routeInventory.split('\n').flatMap((line) => {
+    const match = line.match(/^\| (GET|POST|PUT|PATCH|DELETE) \| `([^`]+)` \|/);
+    if (!match || !match[2].startsWith('/api/admin/')) return [];
+    return [{ method: match[1].toLowerCase(), path: match[2].replace(/:[^/]+/g, '00000000-0000-4000-8000-000000000001') }];
+});
 
 describe('direct admin route identifier validation', () => {
     beforeEach(() => {
@@ -86,5 +97,20 @@ describe('direct admin route identifier validation', () => {
         authState.mfa = false;
         for (const [method, path] of cases) await request(app)[method](path).expect(403);
 
+    });
+
+    it('denies anonymous and ordinary-user requests across every source-inventoried admin route', async () => {
+        expect(adminRoutes.length).toBeGreaterThan(70);
+        authState.authenticated = false;
+        for (const { method, path } of adminRoutes) await request(app)[method](path).expect(401);
+
+        authState.authenticated = true;
+        authState.role = 'USER';
+        for (const { method, path } of adminRoutes) await request(app)[method](path).expect(403);
+
+        authState.role = 'ADMIN';
+        authState.mfa = false;
+        const protectedRoutes = adminRoutes.filter(({ path }) => !path.startsWith('/api/admin/2fa/'));
+        for (const { method, path } of protectedRoutes) await request(app)[method](path).expect(403);
     });
 });

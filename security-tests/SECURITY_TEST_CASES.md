@@ -246,4 +246,14 @@ with a 400. Covered by D2.
 - **Admin**: every admin route sits behind `authenticate` + `authorize('ADMIN')`
   and (in production) a two-factor session.
 
+### A50 — Admin route gate declaration sweep (21 December 2026)
+
+The admin route test now obtains the current method/path list from the source
+inventory generator. For every `/api/admin/*` declaration, anonymous requests
+must return 401 and ordinary-user requests must return 403. For each route
+outside `/api/admin/2fa/*`, an admin without an MFA session must also return
+403. This uses controlled middleware doubles to check route mount/order wiring;
+production JWT/MFA verification, route-specific effects, and authorized admin
+success remain covered by separate tests and are not claimed by A50.
+
 - Concurrent KYC decision race — 21 December 2026: added B17 after five approval-versus-withdrawal races exposed a P2025/500 response from the losing admin approval. Approval and rejection now use conditional updateMany claims inside the existing transaction and return 409 if another action has already changed the pending row. Controller tests verify that a losing review does not write an audit, alter a vehicle, or delete evidence. Focused controller tests passed 19/19; workspace Vitest passed 414/414. On the disposable PostgreSQL 18.7 database with all 39 migrations, the expanded suite passed 48/48 twice; all ten races returned exactly one success and one conflict. Cleanup verified zero synthetic users, verification rows, and polls. No production service or data was used. This closes only this race condition; the broader Phase 2 matrix and virtual-device QA remain open.
