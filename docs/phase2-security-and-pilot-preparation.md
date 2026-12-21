@@ -182,3 +182,8 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - The ZAP target safety guard passed **10/10** local tests. ZAP and MobSF executables/configuration are not present in this workstation environment, and no owned staging target has been confirmed, so no scan was started.
 - No local PostgreSQL server, Docker/Podman runtime, or PostgreSQL CLI is available for a fresh disposable-database black-box run in this environment. The route-level suites above are green; the workflow's PostgreSQL-backed run remains the next authoritative database evidence.
 - No mobile source changed in this audit pass. No Android build was generated; the standing virtual-device preference remains in force for the next approved QA build.
+
+## Support report IDOR regression — 21 December 2026
+
+- Added UUID validation to customer report IDs and a valid-ID cross-account test. An outsider requesting another user's report receives the same generic 404, while malformed/SQL-shaped IDs are rejected before Prisma lookup.
+- Focused report route suite passed **2/2**; the full backend suite passed **68 files / 424 tests** and the workspace suite passed **75 files / 464 tests**. The backend suite initially collided with the workspace suite's shared image-upload temp directory when both were started concurrently; the backend suite passed on a serial rerun. No real support or customer report data was used.

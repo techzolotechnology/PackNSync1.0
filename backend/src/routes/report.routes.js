@@ -8,9 +8,11 @@ import { REPORT_UPLOAD_DIR, reportEvidenceUpload, sanitizeReportEvidence } from 
 import { adminMfaRequired, adminMfaSessionMs } from '../middleware/adminMfa.middleware.js';
 import { holdEarningForBooking } from '../utils/hostEarnings.js';
 import { sendAdminAlert } from '../utils/adminAlerts.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 
 /** Customer reports & disputes. */
 export const reportRouter = Router();
+reportRouter.param('id', uuidRouteParam('Report not found.'));
 
 export const REPORT_CATEGORIES = {
     SAFETY: { label: 'Safety concern', priority: 'HIGH' },
