@@ -85,6 +85,8 @@ const exactCases = new Map([
     ['GET /api/admin/wallet/withdrawals', 'B71'],
     ['POST /api/admin/wallet/withdrawals/:id/complete', 'B71'],
     ['POST /api/admin/wallet/withdrawals/:id/reject', 'B71'],
+    ['GET /api/wallet', 'B72'],
+    ['GET /api/wallet/transactions', 'B72'],
     ['GET /api/admin/offers', 'B64'],
     ['POST /api/admin/offers/preview', 'B64'],
     ['POST /api/admin/offers', 'B64'],

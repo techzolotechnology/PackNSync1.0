@@ -248,10 +248,10 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | GET | `/api/verifications/status` | Signed-in user | A11, B15 | `backend/src/routes/verification.routes.js:20` |
 | POST | `/api/verifications/submit` | Signed-in user | B62 | `backend/src/routes/verification.routes.js:18` |
 | POST | `/api/waitlist` | Public; verify route-specific policy in source | — | `backend/src/routes/waitlist.routes.js:6` |
-| GET | `/api/wallet` | Signed-in user | — | `backend/src/routes/wallet.routes.js:14` |
+| GET | `/api/wallet` | Signed-in user | B72 | `backend/src/routes/wallet.routes.js:14` |
 | POST | `/api/wallet/topup` | Signed-in user | E4 | `backend/src/routes/wallet.routes.js:16` |
 | POST | `/api/wallet/topup/verify` | Signed-in user | E2 | `backend/src/routes/wallet.routes.js:17` |
-| GET | `/api/wallet/transactions` | Signed-in user | — | `backend/src/routes/wallet.routes.js:15` |
+| GET | `/api/wallet/transactions` | Signed-in user | B72 | `backend/src/routes/wallet.routes.js:15` |
 | POST | `/api/wallet/webhook/cashfree` | Public; verify route-specific policy in source | E3 | `backend/src/routes/wallet.routes.js:19` |
 | POST | `/api/wallet/withdraw` | Signed-in user | E5 | `backend/src/routes/wallet.routes.js:18` |
 | POST | `/api/website-growth` | Public; verify route-specific policy in source | — | `backend/src/routes/websiteGrowth.routes.js:8` |
