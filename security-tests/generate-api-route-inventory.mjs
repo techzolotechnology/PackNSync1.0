@@ -106,6 +106,7 @@ const exactCases = new Map([
     ['PUT /api/users/:id', 'B4, C1'],
     ['GET /api/users/:id', 'B46, B47'],
     ['GET /api/users/:id/trips', 'B45'],
+    ['DELETE /api/users/:id', 'B51'],
     ['GET /api/users/me/referral', 'B48'],
     ['GET /api/users/me/business', 'B50'],
     ['POST /api/users/avatar', 'B49'],

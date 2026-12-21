@@ -473,6 +473,10 @@ async function run(ctx) {
   r = await http('PUT', `/users/${users.victim.id}`, { token: atk, body: { name: 'Hacked' } });
   const victimNameAfter = (await prisma.user.findUnique({ where: { id: users.victim.id }, select: { name: true } }))?.name;
   check({ id: 'B4', name: "Cannot edit another user's profile or change their name", category: 'access-control', severity: 'high', pass: r.status === 403 && victimNameAfter === victimNameBefore, detail: `status ${r.status}, name unchanged ${victimNameAfter === victimNameBefore}` });
+  const victimEmailBeforeDeleteProbe = (await prisma.user.findUnique({ where: { id: users.victim.id }, select: { email: true } }))?.email;
+  r = await http('DELETE', `/users/${users.victim.id}`, { token: atk });
+  const victimAfterDeleteProbe = await prisma.user.findUnique({ where: { id: users.victim.id }, select: { email: true } });
+  check({ id: 'B51', name: 'Cannot delete another user account by changing the profile URL ID', category: 'access-control', severity: 'critical', pass: [403, 404].includes(r.status) && victimAfterDeleteProbe?.email === victimEmailBeforeDeleteProbe, detail: `status ${r.status}, victim account preserved ${victimAfterDeleteProbe?.email === victimEmailBeforeDeleteProbe}` });
   const victimVehicleMakeBefore = (await prisma.vehicle.findUnique({ where: { id: fixtures.victimVehicleId }, select: { make: true } }))?.make;
   r = await http('PUT', `/vehicles/${fixtures.victimVehicleId}`, { token: atk, body: { make: 'Stolen' } });
   const victimVehicleMakeAfter = (await prisma.vehicle.findUnique({ where: { id: fixtures.victimVehicleId }, select: { make: true } }))?.make;

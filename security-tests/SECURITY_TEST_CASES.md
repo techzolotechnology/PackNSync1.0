@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **130 / 130 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A48 cover admin earnings/top-up/blog access and actions, stale-MFA rejection, payout idempotency, malformed input and SQL-shaped admin URL IDs; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B48 cover settlement membership and transitions, duplicate UPI references, settlement race, private offer-list/popup isolation, notification-list/mark-all isolation, private-trip profile-history visibility, profile contact privacy, and referral user-ID tampering; B49 covers oversized-avatar rejection and B50 covers business-profile user-ID tampering; D7–D13 cover pending-blog privacy, author-only history, script rejection, mass-assignment rejection, and fail-closed moderation. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
+Latest local disposable-PostgreSQL run: **131 / 131 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A48 cover admin earnings/top-up/blog access and actions, stale-MFA rejection, payout idempotency, malformed input and SQL-shaped admin URL IDs; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B48 cover settlement membership and transitions, duplicate UPI references, settlement race, private offer-list/popup isolation, notification-list/mark-all isolation, private-trip profile-history visibility, profile contact privacy, and referral user-ID tampering; B49 covers oversized-avatar rejection, B50 business-profile lookup tampering, and B51 cross-user account-deletion protection; D7–D13 cover pending-blog privacy, author-only history, script rejection, mass-assignment rejection, and fail-closed moderation. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
 
 ---
 
@@ -113,6 +113,7 @@ Latest local disposable-PostgreSQL run: **130 / 130 passing** on PostgreSQL 18.7
 | B48 | Query another user's ID on the signed-in referral endpoint. | The endpoint returns the caller's referral code only. | high |
 | B49 | Upload a synthetic avatar larger than the 5 MiB limit. | Request is rejected with 400 and the caller's avatar remains unchanged. | medium |
 | B50 | Query another user's ID on the signed-in business-profile endpoint. | The caller receives only their own business profile, never the other user's profile. | high |
+| B51 | Delete another user's account by changing the profile URL ID. | Request is denied and the victim account remains present. | critical |
 
 
 | B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404; victim trip's stored title remains unchanged. | high |
