@@ -25,7 +25,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | POST | `/api/admin/broadcasts` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:156` |
 | POST | `/api/admin/broadcasts/preview` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:149` |
 | GET | `/api/admin/businesses` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/rentalBusiness.routes.js:27` |
-| PATCH | `/api/admin/businesses/:id/review` | ADMIN + recent MFA (inherited from /api/admin) | B53, B54 | `backend/src/routes/rentalBusiness.routes.js:31` |
+| PATCH | `/api/admin/businesses/:id/review` | ADMIN + recent MFA (inherited from /api/admin) | B53–B56 | `backend/src/routes/rentalBusiness.routes.js:31` |
 | GET | `/api/admin/earnings` | ADMIN + recent MFA (inherited from /api/admin) | A25 | `backend/src/routes/adminMoney.routes.js:26` |
 | POST | `/api/admin/earnings/:id/hold` | ADMIN + recent MFA (inherited from /api/admin) | A28–A30, A41 | `backend/src/routes/adminMoney.routes.js:79` |
 | POST | `/api/admin/earnings/:id/release` | ADMIN + recent MFA (inherited from /api/admin) | A26, A27 | `backend/src/routes/adminMoney.routes.js:67` |
