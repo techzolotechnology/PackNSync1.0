@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **107 / 107 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A42 cover admin earnings access, hold/release/sweep authorization and idempotency, top-up queue/recheck authorization, bounded hold reasons and malformed/SQL-shaped admin-money inputs; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
+Latest local disposable-PostgreSQL run: **115 / 115 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A48 cover admin earnings/top-up/blog access and actions, stale-MFA rejection, payout idempotency, malformed input and SQL-shaped admin URL IDs; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race; D7–D8 cover pending user-story privacy. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
 
 ---
 
@@ -74,6 +74,12 @@ Latest local disposable-PostgreSQL run: **107 / 107 passing** on PostgreSQL 18.7
 | A40 | Trigger bulk top-up reconciliation with stale admin MFA. | 403; no provider reconciliation occurs and transaction stays pending. | critical |
 | A41 | Send an object instead of a string as the admin hold reason. | 400; earning status and note remain unchanged. | medium |
 | A42 | Use a SQL-shaped top-up ID in the admin recheck URL. | 404 before provider reconciliation; synthetic transaction remains unchanged. | high |
+| A43 | Read the admin blog moderation queue as a normal user. | 403; no pending or published story records are returned. | high |
+| A44 | Read the admin blog moderation queue with stale MFA. | 403; no story records are returned. | high |
+| A45 | Publish a pending story as a normal user. | 403; story remains pending. | high |
+| A46 | Publish a pending story with stale admin MFA. | 403; story remains pending. | high |
+| A47 | Use a SQL-shaped story ID in the admin review URL. | 404; pending story remains unchanged. | high |
+| A48 | Publish a synthetic pending story with fresh admin MFA and read the public views. | Story is public after approval; public list omits story bodies. | high |
 
 ## B. Broken access control (IDOR / BOLA)
 
@@ -142,6 +148,8 @@ Latest local disposable-PostgreSQL run: **107 / 107 passing** on PostgreSQL 18.7
 | D4 | Create a Trip Pakki Hai poll with a SQL-shaped title. | Stored as literal text in exactly one synthetic row; no SQL executes or other rows change. | high |
 | D5 | Tamper with a Trip Pakki Hai invitation ID using SQL-shaped path input. | 400 response before poll access. | high |
 | D6 | Save a guest vote, then read the poll with a different browser key. | The guest's budget is absent, the browser key is stored only as a hash, and responses are `private, no-store`. | high |
+| D7 | Request a pending synthetic blog story from the public detail route. | 404; pending story body is absent. | high |
+| D8 | Request the public blog index while a synthetic story is pending. | Index omits the pending story title and body. | high |
 
 ## E. Payment integrity
 

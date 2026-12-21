@@ -165,6 +165,10 @@ async function seed() {
   const victimSavedPlace = await prisma.userSavedPlace.create({
     data: { userId: victim.id, placeId: `victim-place-${tag}`, name: 'Synthetic victim saved place', source: 'EXPLORE' },
   });
+  const privateBlogCanary = `Private synthetic blog body ${tag}`;
+  const pendingBlog = await prisma.travelBlogPost.create({
+    data: { authorId: victim.id, title: `Pending synthetic story ${tag}`, body: `${privateBlogCanary}. This pending travel story is synthetic test content and should stay private until an administrator approves it.`, status: 'PENDING' },
+  });
   const victimNotification = await prisma.notification.create({
     data: { userId: victim.id, type: 'SYSTEM', title: 'Synthetic private notification', body: 'Notification ownership canary', isRead: false },
   });
@@ -193,7 +197,7 @@ async function seed() {
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
     },
-    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, earningId: earning.id, earningAmount: earning.amount, holdEarningId: holdEarning.id, dueSweepEarningId: dueSweepEarning.id, dueSweepAmount: dueSweepEarning.amount, stuckTopupId: stuckTopup.id, victimTripId: trip.id, victimSettlementId: victimSettlement.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, otherMemberExpenseId: otherMemberExpense.id, sharedTripId: sharedTrip.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, victimNotificationId: victimNotification.id, victimPushToken, victimOfferId: victimOffer.id, privateChatCanary, approvedChatCanary, mfaRaceAdmins, backupRaceAdmin: { id: backupRaceAdmin.id, code: totpAt(backupRaceSecret, currentStep()) }, disableRaceAdmin: { id: disableRaceAdmin.id, code: totpAt(disableRaceSecret, currentStep()) } },
+    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, earningId: earning.id, earningAmount: earning.amount, holdEarningId: holdEarning.id, dueSweepEarningId: dueSweepEarning.id, dueSweepAmount: dueSweepEarning.amount, stuckTopupId: stuckTopup.id, pendingBlogId: pendingBlog.id, pendingBlogTitle: pendingBlog.title, privateBlogCanary, victimTripId: trip.id, victimSettlementId: victimSettlement.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, otherMemberExpenseId: otherMemberExpense.id, sharedTripId: sharedTrip.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, victimNotificationId: victimNotification.id, victimPushToken, victimOfferId: victimOffer.id, privateChatCanary, approvedChatCanary, mfaRaceAdmins, backupRaceAdmin: { id: backupRaceAdmin.id, code: totpAt(backupRaceSecret, currentStep()) }, disableRaceAdmin: { id: disableRaceAdmin.id, code: totpAt(disableRaceSecret, currentStep()) } },
   };
 }
 
@@ -212,6 +216,8 @@ async function cleanup() {
   const tripIds = trips.map((t) => t.id);
   const earnings = await prisma.hostEarning.findMany({ where: { hostId: { in: ids } }, select: { id: true } });
   const earningIds = earnings.map((earning) => earning.id);
+  const blogPosts = await prisma.travelBlogPost.findMany({ where: { authorId: { in: ids } }, select: { id: true } });
+  const blogPostIds = blogPosts.map((post) => post.id);
   const verificationRecords = await prisma.verification.findMany({ where: { userId: { in: ids } }, select: { id: true } });
   const verificationIds = verificationRecords.map((item) => item.id);
   const wallets = await prisma.wallet.findMany({ where: { userId: { in: ids } }, select: { id: true } });
@@ -231,6 +237,7 @@ async function cleanup() {
         { targetType: 'USER', targetId: { in: ids } },
         ...(verificationIds.length ? [{ targetType: 'VERIFICATION', targetId: { in: verificationIds } }] : []),
         ...(earningIds.length ? [{ targetType: 'EARNING', targetId: { in: earningIds } }] : []),
+        ...(blogPostIds.length ? [{ targetType: 'TRAVEL_BLOG', targetId: { in: blogPostIds } }] : []),
       ],
     },
   });
@@ -328,6 +335,24 @@ async function run(ctx) {
   const sqlShapedTopupId = await http('POST', '/admin/wallet/topups/%27%20OR%20%271%27%3D%271--/recheck', { token: tokens.adminFreshMfa });
   const topupAfterSqlPath = await prisma.walletTransaction.findUnique({ where: { id: fixtures.stuckTopupId }, select: { status: true } });
   check({ id: 'A42', name: 'SQL-shaped top-up URL identifier is rejected before provider reconciliation', category: 'injection', severity: 'high', pass: sqlShapedTopupId.status === 404 && topupAfterSqlPath?.status === 'PENDING', detail: `status ${sqlShapedTopupId.status}; synthetic transaction remains pending ${topupAfterSqlPath?.status === 'PENDING'}` });
+  const anonymousPendingBlog = await http('GET', `/blog/posts/${fixtures.pendingBlogId}`);
+  check({ id: 'D7', name: 'Public blog endpoint does not expose a pending story by URL ID', category: 'privacy', severity: 'high', pass: anonymousPendingBlog.status === 404 && !anonymousPendingBlog.text.includes(fixtures.privateBlogCanary), detail: `status ${anonymousPendingBlog.status}; private story content absent ${!anonymousPendingBlog.text.includes(fixtures.privateBlogCanary)}` });
+  const publicBlogListBeforeReview = await http('GET', '/blog/posts');
+  check({ id: 'D8', name: 'Public blog list excludes pending user stories', category: 'privacy', severity: 'high', pass: publicBlogListBeforeReview.status === 200 && !publicBlogListBeforeReview.text.includes(fixtures.pendingBlogTitle), detail: `status ${publicBlogListBeforeReview.status}; pending title absent ${!publicBlogListBeforeReview.text.includes(fixtures.pendingBlogTitle)}` });
+  const normalBlogQueue = await http('GET', '/admin/blog/posts', { token: atk });
+  check({ id: 'A43', name: 'Regular user cannot enumerate blog moderation queue', category: 'auth', severity: 'high', pass: normalBlogQueue.status === 403, detail: `status ${normalBlogQueue.status}` });
+  const staleBlogQueue = await http('GET', '/admin/blog/posts', { token: tokens.adminStaleMfa });
+  check({ id: 'A44', name: 'Stale admin MFA cannot enumerate blog moderation queue', category: 'auth', severity: 'high', pass: staleBlogQueue.status === 403, detail: `status ${staleBlogQueue.status}` });
+  const normalBlogPublish = await http('PATCH', `/admin/blog/posts/${fixtures.pendingBlogId}`, { token: atk, body: { action: 'publish' } });
+  check({ id: 'A45', name: 'Regular user cannot publish a pending blog story', category: 'auth', severity: 'high', pass: normalBlogPublish.status === 403 && (await prisma.travelBlogPost.findUnique({ where: { id: fixtures.pendingBlogId }, select: { status: true } }))?.status === 'PENDING', detail: `status ${normalBlogPublish.status}; story stays pending` });
+  const staleBlogPublish = await http('PATCH', `/admin/blog/posts/${fixtures.pendingBlogId}`, { token: tokens.adminStaleMfa, body: { action: 'publish' } });
+  check({ id: 'A46', name: 'Stale admin MFA cannot publish a blog story', category: 'auth', severity: 'high', pass: staleBlogPublish.status === 403 && (await prisma.travelBlogPost.findUnique({ where: { id: fixtures.pendingBlogId }, select: { status: true } }))?.status === 'PENDING', detail: `status ${staleBlogPublish.status}; story stays pending` });
+  const sqlShapedBlogId = await http('PATCH', '/admin/blog/posts/%27%20OR%20%271%27%3D%271--', { token: tokens.adminFreshMfa, body: { action: 'publish' } });
+  check({ id: 'A47', name: 'SQL-shaped blog URL identifier cannot target a story', category: 'injection', severity: 'high', pass: sqlShapedBlogId.status === 404 && (await prisma.travelBlogPost.findUnique({ where: { id: fixtures.pendingBlogId }, select: { status: true } }))?.status === 'PENDING', detail: `status ${sqlShapedBlogId.status}; synthetic story remains pending` });
+  const publishSyntheticBlog = await http('PATCH', `/admin/blog/posts/${fixtures.pendingBlogId}`, { token: tokens.adminFreshMfa, body: { action: 'publish' } });
+  const publishedBlog = await http('GET', `/blog/posts/${fixtures.pendingBlogId}`);
+  const publishedBlogList = await http('GET', '/blog/posts');
+  check({ id: 'A48', name: 'Fresh-MFA admin can publish and expose only the approved story', category: 'auth', severity: 'high', pass: publishSyntheticBlog.status === 200 && publishedBlog.status === 200 && publishedBlog.json?.data?.body.includes(fixtures.privateBlogCanary) && publishedBlogList.json?.data?.posts?.some((post) => post.id === fixtures.pendingBlogId) && !publishedBlogList.json?.data?.posts?.some((post) => 'body' in post), detail: `admin publish ${publishSyntheticBlog.status}, public story ${publishedBlog.status}, list omits bodies` });
   const noneToken = `${Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url')}.${Buffer.from(JSON.stringify({ sub: users.victim.id })).toString('base64url')}.`;
   check({ id: 'A2', name: 'JWT alg=none forgery rejected', category: 'auth', severity: 'critical', pass: (await http('GET', '/wallet', { token: noneToken })).status === 401 });
   check({ id: 'A3', name: 'JWT signed with wrong secret rejected', category: 'auth', severity: 'critical', pass: (await http('GET', '/wallet', { token: tokens.wrongSecret })).status === 401 });

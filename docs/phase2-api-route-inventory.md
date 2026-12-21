@@ -19,8 +19,8 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | GET | `/api/admin/aviation` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/aviation.routes.js:24` |
 | GET | `/api/admin/aviation/:vehicleId/documents/:kind` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/aviation.routes.js:26` |
 | PATCH | `/api/admin/aviation/:vehicleId/review` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/aviation.routes.js:25` |
-| GET | `/api/admin/blog/posts` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/blog.routes.js:84` |
-| PATCH | `/api/admin/blog/posts/:id` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/blog.routes.js:96` |
+| GET | `/api/admin/blog/posts` | ADMIN + recent MFA (inherited from /api/admin) | A43, A44 | `backend/src/routes/blog.routes.js:84` |
+| PATCH | `/api/admin/blog/posts/:id` | ADMIN + recent MFA (inherited from /api/admin) | A45–A48 | `backend/src/routes/blog.routes.js:96` |
 | GET | `/api/admin/broadcasts` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:185` |
 | POST | `/api/admin/broadcasts` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:156` |
 | POST | `/api/admin/broadcasts/preview` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:149` |
@@ -102,8 +102,8 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | PATCH | `/api/aviation/inquiries/:id/respond` | Signed-in user | — | `backend/src/routes/aviation.routes.js:13` |
 | GET | `/api/aviation/inquiries/host` | Signed-in user | — | `backend/src/routes/aviation.routes.js:11` |
 | GET | `/api/aviation/inquiries/my` | Signed-in user | — | `backend/src/routes/aviation.routes.js:12` |
-| GET | `/api/blog/posts` | Public; verify route-specific policy in source | — | `backend/src/routes/blog.routes.js:44` |
-| GET | `/api/blog/posts/:id` | Public; verify route-specific policy in source | — | `backend/src/routes/blog.routes.js:53` |
+| GET | `/api/blog/posts` | Public; verify route-specific policy in source | D8 | `backend/src/routes/blog.routes.js:44` |
+| GET | `/api/blog/posts/:id` | Public; verify route-specific policy in source | D7, A48 | `backend/src/routes/blog.routes.js:53` |
 | GET | `/api/blog/submissions` | Signed-in user | — | `backend/src/routes/blog.routes.js:63` |
 | POST | `/api/blog/submissions` | Signed-in user | — | `backend/src/routes/blog.routes.js:71` |
 | POST | `/api/explore/chat` | Guest or signed-in user | — | `backend/src/routes/explore.routes.js:39` |
