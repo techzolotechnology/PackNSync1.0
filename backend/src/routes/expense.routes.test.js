@@ -98,6 +98,30 @@ describe('trip expense API', () => {
         expect(db.expense.create).not.toHaveBeenCalled();
     });
 
+    it('rejects inherited or malformed settlement actions before looking up a payment', async () => {
+        for (const action of ['constructor', '__proto__', { confirm: true }]) {
+            const response = await request(app).patch('/api/trips/trip-1/expenses/settlements/settlement-1')
+                .send({ action });
+            expect(response.status).toBe(400);
+        }
+
+        expect(db.tripSettlement.findFirst).not.toHaveBeenCalled();
+        expect(db.tripSettlement.update).not.toHaveBeenCalled();
+    });
+
+    it('does not let a trip member confirm a settlement addressed to another member', async () => {
+        db.tripSettlement.findFirst.mockResolvedValue({
+            id: 'settlement-1', tripId: 'trip-1', senderId: 'payer', recipientId: 'friend', status: 'SUBMITTED',
+        });
+
+        const response = await request(app).patch('/api/trips/trip-1/expenses/settlements/settlement-1')
+            .set('x-user-id', 'payer')
+            .send({ action: 'confirm' });
+
+        expect(response.status).toBe(404);
+        expect(db.tripSettlement.update).not.toHaveBeenCalled();
+    });
+
     it('does not let a modified trip URL reach another member\'s expense', async () => {
         const modifiedId = "trip-1' OR '1'='1";
         const response = await request(app)

@@ -81,7 +81,8 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 ## Trip expense authorization regressions — 21 December 2026
 
 - Added tests that deny an outsider's expense creation before any write, reject a split containing a non-member, and ignore forged payer/owner/admin fields while preserving the authenticated payer.
-- Focused expense route suite passed **7/7** tests. This covers selected trip expense authorization and mass-assignment cases; it does not prove every settlement action or all trip roles.
+- Added tests that reject inherited/malformed settlement actions before database lookup and prevent a trip member from confirming a payment assigned to someone else.
+- Focused expense route suite passed **9/9** tests. This covers selected trip expense authorization and mass-assignment cases; it does not prove every settlement action or all trip roles.
 
 ## Follow-up work — 21 December 2026
 
