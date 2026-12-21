@@ -82,6 +82,18 @@ inventory is not a coverage claim.
 - GitHub Actions run
   [50802515076](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50802515076)
   passed on commit `9af8077` and produced customer/host QA APK artifacts.
+- Current-source AVD launch/input smoke passed on 21 December 2026 for both
+  apps. Local x86_64 release-variant QA APKs (debug-signed; not Play candidates)
+  installed successfully. The customer home/offer dialog and host sign-in
+  screens rendered; email inputs opened the keyboard, and the host field stayed
+  fully visible after a keyboard inset/scroll fix. No fatal app exception was
+  found in the captured logcat window. The emulator was offline throughout the
+  UI check, so it made no production API requests.
+- The OTP request/verification and KYC journeys were not exercised end to end,
+  and Android App Links were not verified in this run. These Phase 1 gates
+  remain open; the AVD evidence covers startup, layout and text-input behavior
+  only. EAS cloud builds could not start because the account's monthly Android
+  build quota is exhausted; the local APKs are only for emulator QA.
 - This evidence is selective: it does not satisfy the complete route matrix or
   an external penetration-test certification. No owned staging origin is
   currently recorded for ZAP/MobSF.

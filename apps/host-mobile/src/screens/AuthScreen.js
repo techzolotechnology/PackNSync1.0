@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ImageBackground, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { api } from '../api';
 import { Body, Button, c, Card, Field, Icon, Label, Logo, Notice, Row, Title } from '../ui';
 
@@ -13,8 +13,18 @@ export default function AuthScreen({ onSignedIn }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [wait, setWait] = useState(0);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const scroll = useRef(null);
   const wide = width >= 800 && fontScale < 1.2 && !sent;
   useEffect(() => { if (!wait) return; const timer = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(timer); }, [wait]);
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener('keyboardDidShow', (event) => {
+      setKeyboardHeight(event.endCoordinates?.height || 0);
+      setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 120);
+    });
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0));
+    return () => { showSubscription.remove(); hideSubscription.remove(); };
+  }, []);
   const requestCode = async () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || register && !name.trim()) return setError('Enter your email address' + (register ? ' and full name.' : '.'));
     setBusy(true); setError('');
@@ -32,7 +42,7 @@ export default function AuthScreen({ onSignedIn }) {
       onSignedIn(result.user);
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
-  return <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, wide && styles.contentWide, width < 360 && { paddingHorizontal: 14 }]}>
+  return <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, wide && styles.contentWide, width < 360 && { paddingHorizontal: 14 }, keyboardHeight > 0 && { paddingBottom: keyboardHeight + 26 }]}>
     <Row style={styles.brand}><Logo size={42} /><Label style={styles.brandText}>PickAndSync Host</Label></Row>
     <View style={[styles.columns, wide && styles.columnsWide]}>
     {!sent && <ImageBackground source={require('../../assets/travel-city-diorama.png')} resizeMode="cover" style={[styles.hero, wide && styles.panelWide]}>
