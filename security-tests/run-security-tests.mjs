@@ -40,6 +40,7 @@ const sign = (userId, opts = {}) => jwt.sign({ sub: userId, ...opts.claims }, JW
 const day = 86400000;
 const seededUserIds = [];
 const createdPollIds = [];
+const createdOfferIds = [];
 
 const results = [];
 const check = ({ id, name, category, severity, pass, detail }) => {
@@ -126,6 +127,15 @@ async function seed() {
   const victimSavedPlace = await prisma.userSavedPlace.create({
     data: { userId: victim.id, placeId: `victim-place-${tag}`, name: 'Synthetic victim saved place', source: 'EXPLORE' },
   });
+  const victimNotification = await prisma.notification.create({
+    data: { userId: victim.id, type: 'SYSTEM', title: 'Synthetic private notification', body: 'Notification ownership canary', isRead: false },
+  });
+  const victimPushToken = `ExpoPushToken[sectest_${tag}_victim_device]`;
+  await prisma.pushToken.create({ data: { userId: victim.id, token: victimPushToken, platform: 'android' } });
+  const victimOffer = await prisma.offer.create({
+    data: { kind: 'DISCOUNT', title: 'Synthetic private offer', message: 'Offer ownership canary', discountType: 'FLAT', discountValue: 50, validUntil: new Date(Date.now() + 3 * day), audience: 'SELECTED', targets: { create: { userId: victim.id } } },
+  });
+  createdOfferIds.push(victimOffer.id);
   const victimWallet = await prisma.wallet.findUnique({ where: { userId: victim.id } });
   const topupOrderId = `topup_${tag}_victim`;
   await prisma.walletTransaction.create({ data: { walletId: victimWallet.id, type: 'TOPUP', amount: 2500, status: 'PENDING', provider: 'CASHFREE', referenceId: topupOrderId, description: 'Seeded pending top-up' } });
@@ -141,13 +151,14 @@ async function seed() {
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
     },
-    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, privateChatCanary, approvedChatCanary },
+    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, victimNotificationId: victimNotification.id, victimPushToken, victimOfferId: victimOffer.id, privateChatCanary, approvedChatCanary },
   };
 }
 
 async function cleanup() {
   if (KEEP) return;
   if (createdPollIds.length) await prisma.tripPoll.deleteMany({ where: { id: { in: createdPollIds } } });
+  if (createdOfferIds.length) await prisma.offer.deleteMany({ where: { id: { in: createdOfferIds } } });
   if (seededUserIds.length === 0) return;
   // Children first, then the users (fixtures are all owned by the seeded users).
   const ids = seededUserIds;
@@ -284,6 +295,21 @@ async function run(ctx) {
   const savedPlaceOwner = await prisma.userSavedPlace.findUnique({ where: { userId_placeId: { userId: users.attacker.id, placeId: injectedPlaceId } }, select: { userId: true } });
   const victimInjectedPlace = await prisma.userSavedPlace.findUnique({ where: { userId_placeId: { userId: users.victim.id, placeId: injectedPlaceId } }, select: { id: true } });
   check({ id: 'B23', name: 'Saved-place body cannot assign the record to another user', category: 'access-control', severity: 'high', pass: r.status === 201 && savedPlaceOwner?.userId === users.attacker.id && !victimInjectedPlace, detail: `status ${r.status}, owner comes from authenticated session ${savedPlaceOwner?.userId === users.attacker.id}, victim record absent ${!victimInjectedPlace}` });
+  r = await http('PUT', `/notifications/${fixtures.victimNotificationId}/read`, { token: atk, body: { userId: users.victim.id } });
+  const victimNotificationAfterForeignRead = await prisma.notification.findUnique({ where: { id: fixtures.victimNotificationId }, select: { userId: true, isRead: true } });
+  check({ id: 'B24', name: 'Changing a notification URL ID cannot change another user read state', category: 'access-control', severity: 'medium', pass: r.status === 200 && victimNotificationAfterForeignRead?.userId === users.victim.id && !victimNotificationAfterForeignRead.isRead, detail: `status ${r.status}, victim notification remains unread ${victimNotificationAfterForeignRead?.userId === users.victim.id && !victimNotificationAfterForeignRead.isRead}` });
+  r = await http('POST', '/notifications/push/unregister', { token: atk, body: { token: fixtures.victimPushToken, userId: users.victim.id } });
+  const victimPushTokenAfterForeignUnregister = await prisma.pushToken.findUnique({ where: { token: fixtures.victimPushToken }, select: { userId: true } });
+  check({ id: 'B25', name: 'Another user cannot unregister a victim push token', category: 'access-control', severity: 'medium', pass: r.status === 200 && victimPushTokenAfterForeignUnregister?.userId === users.victim.id, detail: `status ${r.status}, victim token remains registered ${victimPushTokenAfterForeignUnregister?.userId === users.victim.id}` });
+  const attackerPushToken = `ExpoPushToken[sectest_${tag}_attacker_device]`;
+  r = await http('POST', '/notifications/push/register', { token: atk, body: { token: attackerPushToken, platform: 'android', userId: users.victim.id } });
+  const attackerPushRegistration = await prisma.pushToken.findUnique({ where: { token: attackerPushToken }, select: { userId: true } });
+  const victimPushRegistration = await prisma.pushToken.findFirst({ where: { token: attackerPushToken, userId: users.victim.id }, select: { id: true } });
+  check({ id: 'B26', name: 'Push-token body cannot assign ownership to another user', category: 'access-control', severity: 'medium', pass: r.status === 200 && attackerPushRegistration?.userId === users.attacker.id && !victimPushRegistration, detail: `status ${r.status}, owner comes from authenticated session ${attackerPushRegistration?.userId === users.attacker.id}, victim registration absent ${!victimPushRegistration}` });
+  r = await http('POST', `/offers/${fixtures.victimOfferId}/claim`, { token: atk, body: { userId: users.victim.id } });
+  const victimOfferAfterForeignClaim = await prisma.offerRecipient.findUnique({ where: { offerId_userId: { offerId: fixtures.victimOfferId, userId: users.victim.id } }, select: { claimedAt: true } });
+  const attackerOfferRecipient = await prisma.offerRecipient.findUnique({ where: { offerId_userId: { offerId: fixtures.victimOfferId, userId: users.attacker.id } }, select: { userId: true } });
+  check({ id: 'B27', name: 'Another user cannot claim an offer assigned to the victim', category: 'access-control', severity: 'high', pass: r.status === 404 && victimOfferAfterForeignClaim?.claimedAt === null && !attackerOfferRecipient, detail: `status ${r.status}, victim offer remains unclaimed ${victimOfferAfterForeignClaim?.claimedAt === null}, attacker recipient absent ${!attackerOfferRecipient}` });
   r = await http('GET', `/admin/verification-documents/${fixtures.victimPendingVerificationId}`, { token: atk });
   check({ id: 'B10', name: 'Normal user cannot fetch a private KYC document by URL ID', category: 'access-control', severity: 'high', pass: r.status === 403 && !r.text?.includes('sectest/private-document-placeholder'), detail: `status ${r.status}, synthetic storage reference hidden ${!r.text?.includes('sectest/private-document-placeholder')}` });
   r = await http('GET', `/admin/verification-documents/${fixtures.victimPendingVerificationId}`, { token: tokens.adminStaleMfa });

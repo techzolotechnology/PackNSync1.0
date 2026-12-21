@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **67 / 67 passing** on the current source against PostgreSQL 18.7 with all 39 migrations applied. The suite includes ten unauthenticated-read probes across admin, verification, reports, rentals, trip expenses, saved places, notifications, offers, and saved AI plans, plus cross-user saved-place URL deletion and body owner-ID mass-assignment probes. It also covers SQL injection, URL/ID tampering, selected IDOR, payment, privacy, and rate limits. Cleanup left no synthetic user-owned rows; the only non-migration baseline row was one `app_settings` record. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
+Latest local disposable-PostgreSQL run: **71 / 71 passing** on the current source against PostgreSQL 18.7 with all 39 migrations applied. The suite includes ten unauthenticated-read probes across admin, verification, reports, rentals, trip expenses, saved places, notifications, offers, and saved AI plans, plus cross-user saved-place URL deletion, owner-ID mass assignment, notification-read URL tampering, push-token register/unregister ownership, and assigned-offer claim isolation probes. It also covers SQL injection, other URL/ID tampering, selected IDOR, payment, privacy, and rate limits. Post-run counts were zero for synthetic users, notifications, push tokens, saved places, polls, offers, and offer recipients. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
 
 ---
 
@@ -76,6 +76,10 @@ Latest local disposable-PostgreSQL run: **67 / 67 passing** on the current sourc
 | B21 | As another user, change the report URL ID and post a reply. | 404; no reply is created on the victim's report. | high |
 | B22 | As another user, change the saved-place URL ID and send `DELETE /saved-places/:id`. | Generic success response; the victim's saved place remains present and owned by the victim. | high |
 | B23 | Include another user's `userId` while saving a place. | Server assigns ownership from the authenticated session; no record is created for the victim. | high |
+| B24 | As another user, change a notification ID and request `PUT /notifications/:id/read`. | Generic success response; victim notification remains unread and owned by the victim. | medium |
+| B25 | As another user, request push-token unregister with the victim's token. | Generic success response; victim token remains registered to the victim. | medium |
+| B26 | Include another user's `userId` while registering a new push token. | Server assigns the new token to the authenticated caller; no victim-owned row is created. | medium |
+| B27 | As another user, claim an offer assigned only to the victim. | 404; victim offer remains unclaimed and no attacker recipient row is created. | high |
 | B17 | Race an authorized admin's KYC approval against the owner withdrawing that same pending record. | Exactly one request succeeds; the loser receives 409 and the record has one terminal state. | high |
 | B18 | As a pending member, request the victim trip's messages. | 403; a seeded private chat canary is absent. | high |
 | B19 | As an approved member, request messages for your own trip. | 200; the member's synthetic chat canary is present. | medium |

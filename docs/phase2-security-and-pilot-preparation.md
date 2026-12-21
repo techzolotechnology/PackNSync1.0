@@ -368,3 +368,16 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Ran the full loopback API suite against the disposable PostgreSQL 18.7 database with all 39 migrations: **67/67 passed**. After runner cleanup, database inspection found only the baseline `app_settings` row; no synthetic account-owned data remained. API and PostgreSQL were stopped after the run.
 - `node --check` passed for the API and runner. The root suite passed **79 files / 492 tests**; `npm audit --omit=dev` reported **0 known production dependency vulnerabilities**; `git diff --check` passed. No production or staging requests were sent.
 - Phase 2 remains open: this increases saved-place coverage but does not complete the route-by-role matrix, staging ZAP/MobSF scans, or real-group pilot. Phase 1 gates remain separately open.
+
+## Notification and push-token ownership probes — 21 December 2026
+
+- Added B24–B26 with synthetic records: an attacker changing a victim notification ID cannot mark it read, cannot unregister the victim's push token, and cannot assign a new token to the victim by passing `userId` in the body.
+- The API security runner passed **70/70** on the loopback server and disposable PostgreSQL 18.7 database (39 migrations). Post-run database counts for users, notifications, push tokens, saved places and polls were all zero; API and database were stopped.
+- The probes verify these specific ownership boundaries only. Offers, all notification routes, and full route-by-role coverage remain open, along with owned-staging ZAP and current-APK MobSF checks. Phase 1 gates and the real-group pilot are still outstanding.
+
+## Assigned-offer claim isolation and test cleanup — 21 December 2026
+
+- Added B27 to check that a customer cannot claim an offer assigned only to another account; the synthetic victim offer remained unclaimed and no attacker recipient row was created.
+- The first expanded run surfaced a test-harness cleanup gap: synthetic offers can outlive deletion of their recipients. The runner now tracks and explicitly deletes offers it creates. Removed the one matching test-only offer from the disposable database and verified it was gone before rerunning.
+- Re-ran the full local black-box suite: **71/71 passed**. Post-run counts were zero for users, notifications, push tokens, saved places, polls, offers and offer recipients. The local API and PostgreSQL were stopped.
+- This is still selected coverage. Full route-by-role tests, owned-staging ZAP, current-APK MobSF, Phase 1 end-to-end gates and the consented group pilot remain open.

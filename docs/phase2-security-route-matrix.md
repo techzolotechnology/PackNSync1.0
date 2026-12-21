@@ -25,7 +25,7 @@ it does not mean every route or role combination has been tested.
 | `/api/admin` and mounted admin routers | ADMIN role plus fresh MFA for sensitive actions | C4, B10–B14, B17; controlled admin MFA and KYC authorization checks | High-risk gap. Partition every child router by read/write/financial/destructive action; test normal user, admin without/stale MFA, and fresh-MFA admin. Include audit-log integrity and account deletion. |
 | `/api/reports` | Reporter vs other user/admin; private evidence | B20–B21 cover changed report IDs for read/reply; report evidence has owner/MFA checks in source | Selective. Add wrong-owner evidence upload/read and admin response/close/reopen state probes. |
 | `/api/wallet`, `/api/payments`, subscription | Account owner, server-priced order, provider-signed webhook | E1–E5 cover amount/owner, unsigned webhook, negative top-up and overdraft | Selective. Add webhook replay, duplicate idempotency, wrong order/account, subscription cancel/renew and provider outage. No real payments. |
-| `/api/notifications`, `/api/offers`, `/api/saved-places` | User-private data and actions | A16–A18 cover unauthenticated access | Gap for authenticated IDOR: probe swapped IDs, query/body userId override, mark-read/delete/claim, and stale account tokens. |
+| `/api/notifications`, `/api/offers`, `/api/saved-places` | User-private data and actions | A16–A18 cover unauthenticated access; B22–B27 cover saved-place delete/owner assignment, notification read/push-token ownership, and assigned-offer claim | Partial. Continue with notification list isolation, offer popup/read access, query/body owner overrides on remaining routes, and stale-account tokens. |
 | `/api/explore` | Public search vs caller-owned saved plans / itinerary generation | A19 covers unauthenticated saved-plan read; SQL-shaped trip search checked by D1 | Selective. Probe saved-plan ID substitution, prompt/body abuse, quota bypass, and public/private plan visibility. Protect provider calls and avoid real API charges in tests. |
 | `/api/aviation`, `/api/pricing`, `/api/premium-subscriptions`, `/api/users/me/business`, `/api/admin/businesses` | Public catalog vs host/admin/private inquiry or payment actions | No broad black-box role matrix recorded | Gap. Enumerate operator/host/admin ownership, document downloads, pricing mutation, subscription callbacks and inquiry privacy. Use mocked provider callbacks. |
 | `/api/waitlist`, `/api/website-growth`, `/api/blog`, `/share`, `/health` | Public input/output; admin editing where mounted | D3 covers escaped share preview; F1–F2 and F4 cover headers/CORS/body limits; website/health availability is tracked separately | Selective. Probe stored HTML/script in blog and share fields, URL schemes, reflected content, public data leakage, waitlist abuse and admin blog-write authorization. |
@@ -36,7 +36,7 @@ it does not mean every route or role combination has been tested.
 | Attack family | Current evidence | Remaining Phase 2 work |
 |---|---|---|
 | SQL injection / ORM operator injection | D1, D2, D4, D5; parameterized queries and safe response assertions | Add SQL-shaped and type-confusion payloads to high-risk search, admin filters, report IDs and saved-plan inputs; never use destructive payloads. |
-| URL/path/query modification | B8–B9, B15–B16, B20–B21; UUID validation and selected ownership checks | Enumerate every `:id`, nested parent/child ID, `userId`/owner query and sort/filter parameter; verify both response secrecy and DB state. |
+| URL/path/query modification | B8–B9, B15–B16, B20–B27; UUID validation and selected ownership checks | Enumerate every `:id`, nested parent/child ID, `userId`/owner query and sort/filter parameter; verify both response secrecy and DB state. |
 | Role escalation / BOLA | B1–B8, B10–B19, C2–C5, E2 | Complete role matrix for customer, host, trip organizer/member, admin without MFA, stale-MFA admin and fresh-MFA admin. |
 | Stored/reflected XSS and unsafe URL schemes | D3; source-level input sanitization | Exercise blog/editor, trip descriptions, vehicle descriptions, reports, profile fields and links in the browser against localhost. |
 | Upload abuse / private file access | F3 and verification/report route checks | MIME-signature mismatch, extension mismatch, oversized files, traversal, ownership change, cache-control and deletion lifecycle. Synthetic non-sensitive files only. |
@@ -63,12 +63,12 @@ it does not mean every route or role combination has been tested.
 
 ## Reproduction evidence already recorded
 
-- The current branch passed 67/67 assertions on 21 December 2026 in
+- The current branch passed 71/71 assertions on 21 December 2026 in
   `security-tests/run-security-tests.mjs` against a loopback API and a fresh
   PostgreSQL 18.7 database with 39 migrations. That run included SQL injection,
-  URL/ID tampering, selected IDOR including saved-place ownership, role/MFA
-  checks, payment integrity, private upload, CORS, headers, oversized-body and
-  rate-limit cases.
+  URL/ID tampering, selected IDOR including saved-place, notification,
+  push-token and offer ownership, role/MFA checks, payment integrity, private
+  upload, CORS, headers, oversized-body and rate-limit cases.
 - The disposable database was checked after cleanup: zero synthetic users,
   polls, poll votes and verification rows. The API and PostgreSQL process were
   stopped. No production or staging attack traffic was sent.
