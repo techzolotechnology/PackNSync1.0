@@ -232,7 +232,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | PUT | `/api/users/:id` | Signed-in user; admin accounts require recent MFA | B4, C1 | `backend/src/routes/user.routes.js:18` |
 | GET | `/api/users/:id/trips` | Guest or signed-in user | B45 | `backend/src/routes/user.routes.js:17` |
 | POST | `/api/users/avatar` | Signed-in user | B49 | `backend/src/routes/user.routes.js:14` |
-| GET | `/api/users/me/business` | Signed-in user (mounted with authenticate) | — | `backend/src/routes/rentalBusiness.routes.js:10` |
+| GET | `/api/users/me/business` | Signed-in user (mounted with authenticate) | B50 | `backend/src/routes/rentalBusiness.routes.js:10` |
 | PUT | `/api/users/me/business` | Signed-in user (mounted with authenticate) | — | `backend/src/routes/rentalBusiness.routes.js:14` |
 | GET | `/api/users/me/referral` | Signed-in user | B48 | `backend/src/routes/user.routes.js:15` |
 | POST | `/api/vehicles` | Signed-in user | — | `backend/src/routes/vehicle.routes.js:18` |
