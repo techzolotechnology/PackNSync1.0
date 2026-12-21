@@ -304,3 +304,10 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - `npm run build:frontend` succeeded for the website. Vite emitted its existing dynamic/static import chunking warning; the production bundle completed successfully.
 - Customer and host Expo web exports both succeeded from the current branch. These prove frontend bundles can be produced; they do not prove native Android startup, responsive device layouts, login/OTP, or live backend flows.
 - Native APK and AVD validation remain pending for the current source revision. No release build or Play submission was made.
+
+## Clean-worktree native build retest — 21 December 2026
+
+- Retried current-source customer debug APK generation from a clean detached worktree at revision `51cde4e`, with a complete independent `npm ci`, the discovered Android SDK path, and a fresh Gradle home. The missing React Native settings-plugin implementation was resolved by rebuilding that generated dependency plugin.
+- The build then completed Gradle configuration, Android/Kotlin compilation, and native codegen, but failed in `:app:buildCMakeDebug[x86_64]`. Ninja could not create the generated `react-native-safe-area-context` directory under `D:/pnsq/node_modules/...`; the machine still reports `LongPathsEnabled=0`. The same native-path failure was reproduced without Gradle `--configure-on-demand` and with two workers.
+- No current-source APK was produced or installed. The existing AVD remains connected, and the user-approved target is still virtual. The build did not touch Play Console or production.
+- This confirms the current local Windows build gate. Resolving it requires machine-level long-path support and a Windows restart, or a native build on another OS/CI runner. No machine setting was changed in this turn.
