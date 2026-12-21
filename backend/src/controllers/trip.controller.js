@@ -854,7 +854,13 @@ async function assertTripChatAccess(tripId, userId, role) {
 export const getTripMessages = async (req, res) => {
     await assertTripChatAccess(req.params.id, req.user.id, req.user.role);
 
-    const take = Math.min(Number(req.query.limit) || 100, 200);
+    const rawLimit = req.query.limit;
+    if (rawLimit !== undefined && (typeof rawLimit !== 'string' || !/^\d+$/.test(rawLimit) || !Number.isSafeInteger(Number(rawLimit)))) {
+        throw new AppError('Message limit must be a positive integer.', 400);
+    }
+    const requestedLimit = rawLimit === undefined ? 100 : Number(rawLimit) || 100;
+    if (requestedLimit < 1) throw new AppError('Message limit must be a positive integer.', 400);
+    const take = Math.min(requestedLimit, 200);
     const messages = await prisma.message.findMany({
         where: { tripId: req.params.id },
         include: { user: { select: { id: true, name: true, avatarUrl: true } } },

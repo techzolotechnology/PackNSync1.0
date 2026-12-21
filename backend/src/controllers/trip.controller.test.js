@@ -4,6 +4,7 @@ vi.mock('../utils/prisma.js', () => ({
   prisma: {
     trip: { findMany: vi.fn(), findUnique: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn() },
     tripMember: { findMany: vi.fn() },
+    message: { findMany: vi.fn() },
   },
 }));
 vi.mock('../utils/verificationHelpers.js', () => ({
@@ -17,7 +18,7 @@ vi.mock('../utils/tripInvites.js', () => ({
 }));
 
 import { prisma } from '../utils/prisma.js';
-import { createAnnouncement, createTrip, getMyOrganizedTrips, getTripById, getTrips, updateTrip } from './trip.controller.js';
+import { createAnnouncement, createTrip, getMyOrganizedTrips, getTripById, getTripMessages, getTrips, updateTrip } from './trip.controller.js';
 
 describe('public trip list budget access flags', () => {
   const trips = [
@@ -210,5 +211,40 @@ describe('trip write input validation', () => {
         .rejects.toMatchObject({ statusCode: 400 });
     }
     expect(prisma.trip.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('trip chat access and pagination', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const read = (user, limit, members = []) => getTripMessages(
+    { params: { id: 'trip-id' }, query: limit === undefined ? {} : { limit }, user },
+    { json: vi.fn() },
+  );
+
+  it('blocks outsiders and pending members before loading chat messages', async () => {
+    prisma.trip.findUnique.mockResolvedValue({ id: 'trip-id', organizerId: 'organizer', members: [] });
+    await expect(read({ id: 'outsider', role: 'USER' })).rejects.toMatchObject({ statusCode: 403 });
+    await expect(read({ id: 'pending', role: 'USER' })).rejects.toMatchObject({ statusCode: 403 });
+    expect(prisma.message.findMany).not.toHaveBeenCalled();
+  });
+
+  it('allows an approved member and bounds the chat history query', async () => {
+    prisma.trip.findUnique.mockResolvedValue({ id: 'trip-id', organizerId: 'organizer', members: [{ id: 'member-row' }] });
+    prisma.message.findMany.mockResolvedValue([]);
+    await read({ id: 'member', role: 'USER' }, '999');
+    expect(prisma.trip.findUnique).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'trip-id' },
+      select: expect.objectContaining({ members: { where: { userId: 'member', status: 'APPROVED' }, select: { id: true }, take: 1 } }),
+    }));
+    expect(prisma.message.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 200 }));
+  });
+
+  it('rejects negative, repeated and non-numeric limits before querying messages', async () => {
+    prisma.trip.findUnique.mockResolvedValue({ id: 'trip-id', organizerId: 'organizer', members: [{ id: 'member-row' }] });
+    for (const limit of ['-1', ['10', '20'], 'lots']) {
+      await expect(read({ id: 'member', role: 'USER' }, limit)).rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(prisma.message.findMany).not.toHaveBeenCalled();
   });
 });
