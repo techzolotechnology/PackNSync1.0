@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prisma, regenerateExploreItinerary, generateExploreItinerary, dayCount, getOpenAiPlannerStatus } = vi.hoisted(() => ({
-    prisma: { explorePlan: { findUnique: vi.fn() }, $transaction: vi.fn() },
+    prisma: {
+        explorePlan: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
+        explorePlanStop: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
+        $transaction: vi.fn(),
+    },
     regenerateExploreItinerary: vi.fn(),
     generateExploreItinerary: vi.fn(),
     dayCount: vi.fn((start, end) => Math.round((new Date(end) - new Date(start)) / 86400000) + 1),
@@ -17,11 +21,15 @@ vi.mock('../utils/explorePlanner.js', () => ({
 }));
 
 import {
+    deleteExplorePlan,
     generateExplorePlan,
+    getExplorePlan,
     getExplorePlannerMeta,
     regenerateExplorePlan,
+    deleteExplorePlanStop,
     saveExplorePlanPreview,
     updateExplorePlan,
+    updateExplorePlanStop,
 } from './explorePlan.controller.js';
 
 const plan = {
@@ -208,5 +216,36 @@ describe('planner provider status', () => {
         expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
             data: expect.objectContaining({ openai: true, openaiAvailable: false, openaiStatus: 'unavailable' }),
         }));
+    });
+});
+
+describe('saved itinerary ownership', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        prisma.explorePlan.findUnique.mockResolvedValue(plan);
+    });
+
+    it.each([
+        ['read', getExplorePlan, {}],
+        ['edit', updateExplorePlan, { title: 'Tampered title' }],
+        ['delete', deleteExplorePlan, {}],
+        ['edit a nested stop', updateExplorePlanStop, { name: 'Tampered stop' }],
+        ['delete a nested stop', deleteExplorePlanStop, {}],
+    ])('rejects a foreign plan ID on %s before changing data', async (_action, handler, body) => {
+        const req = {
+            params: { id: plan.id, stopId: 'foreign-plan-stop' },
+            user: { id: 'another-user' },
+            body,
+        };
+        const res = { json: vi.fn() };
+
+        await expect(handler(req, res)).rejects.toMatchObject({ statusCode: 403 });
+
+        expect(prisma.explorePlan.update).not.toHaveBeenCalled();
+        expect(prisma.explorePlan.delete).not.toHaveBeenCalled();
+        expect(prisma.explorePlanStop.findUnique).not.toHaveBeenCalled();
+        expect(prisma.explorePlanStop.update).not.toHaveBeenCalled();
+        expect(prisma.explorePlanStop.delete).not.toHaveBeenCalled();
+        expect(res.json).not.toHaveBeenCalled();
     });
 });

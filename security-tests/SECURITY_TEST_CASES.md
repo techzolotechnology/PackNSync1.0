@@ -173,6 +173,9 @@ Latest local disposable-PostgreSQL run: **138 / 138 passing** on PostgreSQL 18.7
 | D11 | Submit a script tag in the plain-text story body. | 400 before moderation/persistence; no story row is created. | high |
 | D12 | Submit valid text while the moderation provider is unconfigured. | 201 only as a private `PENDING`, `screened=false` draft; it is not published. | high |
 | D13 | Read the author's own pending draft from submission history. | Draft metadata is returned to its author; body is omitted and public routes do not expose it. | medium |
+| D14 | Boolean-style SQL input via rental location search. | Treated as literal text; it does not broaden results. | high |
+| D15 | SQL-shaped rental listing path ID. | HTTP 404; no listing is selected. | high |
+| D16 | Use another user's saved itinerary ID for read, edit, delete, or nested-stop edit/delete. | Controller tests require 403 before any plan or stop mutation/query. This is mocked controller-level coverage, not a PostgreSQL-backed HTTP test. | high |
 
 ## E. Payment integrity
 
