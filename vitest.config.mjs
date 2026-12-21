@@ -9,6 +9,7 @@ export default defineConfig({
             'damage-ai-inspection/**',
             'apps/mobile/test/**',
             'cloudflare/share-links/test/**',
+            'security-tests/**/*.test.mjs',
         ],
     },
 });
