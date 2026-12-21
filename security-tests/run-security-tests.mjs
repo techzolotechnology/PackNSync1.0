@@ -620,6 +620,11 @@ async function run(ctx) {
   r = await http('PUT', `/notifications/${fixtures.victimNotificationId}/read`, { token: atk, body: { userId: users.victim.id } });
   const victimNotificationAfterForeignRead = await prisma.notification.findUnique({ where: { id: fixtures.victimNotificationId }, select: { userId: true, isRead: true } });
   check({ id: 'B24', name: 'Changing a notification URL ID cannot change another user read state', category: 'access-control', severity: 'medium', pass: r.status === 200 && victimNotificationAfterForeignRead?.userId === users.victim.id && !victimNotificationAfterForeignRead.isRead, detail: `status ${r.status}, victim notification remains unread ${victimNotificationAfterForeignRead?.userId === users.victim.id && !victimNotificationAfterForeignRead.isRead}` });
+  await prisma.pushToken.upsert({
+    where: { token: fixtures.victimPushToken },
+    create: { userId: users.victim.id, token: fixtures.victimPushToken, platform: 'android' },
+    update: { userId: users.victim.id, platform: 'android' },
+  });
   r = await http('POST', '/notifications/push/unregister', { token: atk, body: { token: fixtures.victimPushToken, userId: users.victim.id } });
   const victimPushTokenAfterForeignUnregister = await prisma.pushToken.findUnique({ where: { token: fixtures.victimPushToken }, select: { userId: true } });
   check({ id: 'B25', name: 'Another user cannot unregister a victim push token', category: 'access-control', severity: 'medium', pass: r.status === 200 && victimPushTokenAfterForeignUnregister?.userId === users.victim.id, detail: `status ${r.status}, victim token remains registered ${victimPushTokenAfterForeignUnregister?.userId === users.victim.id}` });
