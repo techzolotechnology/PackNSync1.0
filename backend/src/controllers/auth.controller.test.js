@@ -164,6 +164,7 @@ describe('auth controller', () => {
 
             const body = res.json.mock.calls[0][0];
             expect(body.accessToken).toBeTruthy();
+            expect(body.refreshToken).not.toBe(token);
             expect(prisma.user.updateMany).toHaveBeenCalledWith(expect.objectContaining({
                 where: { id: 'u1', refreshToken: token },
             }));

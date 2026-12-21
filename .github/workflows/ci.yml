@@ -142,6 +142,8 @@ jobs:
         run: npm ci --workspace=backend --include-workspace-root --ignore-scripts
       - name: Initialize isolated test schema
         run: npx prisma db push --schema=backend/prisma/schema.prisma
+      - name: Test customer and host OTP login with synthetic accounts
+        run: node backend/scripts/test-otp-login.mjs
       - name: Test manual identity and vehicle review with synthetic photos
         run: node backend/scripts/test-manual-review.mjs
       - name: Test private trip links through the API, share Worker and Android parser

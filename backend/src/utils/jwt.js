@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
 
 /**
  * claims.mfaAt: when an admin last passed two-factor (ms epoch). It rides on
@@ -12,6 +13,7 @@ export const signAccessToken = (userId, claims = {}) =>
 export const signRefreshToken = (userId, claims = {}) =>
     jwt.sign({ sub: userId, ...claims }, process.env.JWT_REFRESH_SECRET, {
         expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+        jwtid: randomUUID(),
     });
 
 /**
