@@ -90,8 +90,8 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | POST | `/api/auth/logout` | Signed-in user | A9 | `backend/src/routes/auth.routes.js:10` |
 | GET | `/api/auth/me` | Signed-in user | A4, A6 | `backend/src/routes/auth.routes.js:12` |
 | POST | `/api/auth/refresh` | Public; verify route-specific policy in source | A8, A9 | `backend/src/routes/auth.routes.js:11` |
-| POST | `/api/auth/request-otp` | Public; verify route-specific policy in source | A7, D2, F5 | `backend/src/routes/auth.routes.js:8` |
-| POST | `/api/auth/verify-otp` | Public; verify route-specific policy in source | A7, F5 | `backend/src/routes/auth.routes.js:9` |
+| POST | `/api/auth/request-otp` | Public; verify route-specific policy in source | A7, A20, D2, F5 | `backend/src/routes/auth.routes.js:8` |
+| POST | `/api/auth/verify-otp` | Public; verify route-specific policy in source | A7, A21, F5 | `backend/src/routes/auth.routes.js:9` |
 | GET | `/api/aviation/aircraft` | Public; verify route-specific policy in source | — | `backend/src/routes/aviation.routes.js:10` |
 | POST | `/api/aviation/aircraft/:id/inquiries` | Signed-in user | — | `backend/src/routes/aviation.routes.js:15` |
 | PUT | `/api/aviation/aircraft/:vehicleId` | Signed-in user | — | `backend/src/routes/aviation.routes.js:16` |

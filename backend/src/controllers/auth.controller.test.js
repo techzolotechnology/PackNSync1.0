@@ -56,13 +56,46 @@ describe('auth controller', () => {
             expect(stored.otpAttempts).toBe(0);
         });
 
-        it('rejects a resend within the cooldown window', async () => {
+        it('returns the same generic response when a resend is still in cooldown', async () => {
             const justIssued = new Date(Date.now() + 10 * 60 * 1000 - 5000);
             prisma.user.findUnique.mockResolvedValue({ id: 'u1', email: EMAIL, otpExpiresAt: justIssued });
 
-            await expect(requestOtp({ body: { contact: EMAIL } }, res))
-                .rejects.toMatchObject({ statusCode: 429 });
+            await requestOtp({ body: { contact: EMAIL } }, res);
             expect(deliverOtp).not.toHaveBeenCalled();
+            expect(res.json).toHaveBeenCalledWith({
+                success: true,
+                channel: 'console',
+                message: 'If an account exists, an OTP will be sent to this email address.',
+            });
+        });
+
+        it('returns the same generic response for an unknown login without sending or creating anything', async () => {
+            prisma.user.findUnique.mockResolvedValue(null);
+
+            await requestOtp({ body: { contact: EMAIL } }, res);
+
+            expect(res.json).toHaveBeenCalledWith({
+                success: true,
+                channel: 'console',
+                message: 'If an account exists, an OTP will be sent to this email address.',
+            });
+            expect(deliverOtp).not.toHaveBeenCalled();
+            expect(prisma.user.create).not.toHaveBeenCalled();
+            expect(prisma.user.update).not.toHaveBeenCalled();
+        });
+
+        it('keeps the public response generic when OTP delivery fails', async () => {
+            prisma.user.findUnique.mockResolvedValue({ id: 'u1', email: EMAIL });
+            deliverOtp.mockRejectedValueOnce(new Error('provider unavailable'));
+
+            await requestOtp({ body: { contact: EMAIL } }, res);
+
+            expect(res.json).toHaveBeenCalledWith({
+                success: true,
+                channel: 'console',
+                message: 'If an account exists, an OTP will be sent to this email address.',
+            });
+            expect(prisma.user.update).not.toHaveBeenCalled();
         });
 
         it('treats register on a never-verified account as a resend', async () => {
@@ -79,10 +112,18 @@ describe('auth controller', () => {
             expect(deliverOtp).toHaveBeenCalled();
         });
 
-        it('refuses to register an existing account', async () => {
+        it('does not reveal that a registration email already belongs to an account', async () => {
             prisma.user.findUnique.mockResolvedValue({ id: 'u1', email: EMAIL });
-            await expect(requestOtp({ body: { contact: EMAIL, name: 'A', isRegister: true } }, res))
-                .rejects.toMatchObject({ statusCode: 409 });
+            prisma.user.update.mockResolvedValue({});
+            await requestOtp({ body: { contact: EMAIL, name: 'A', isRegister: true } }, res);
+
+            expect(res.json).toHaveBeenCalledWith({
+                success: true,
+                channel: 'console',
+                message: 'If an account exists, an OTP will be sent to this email address.',
+            });
+            expect(deliverOtp).toHaveBeenCalled();
+            expect(prisma.user.create).not.toHaveBeenCalled();
         });
     });
 
@@ -134,7 +175,7 @@ describe('auth controller', () => {
                 .mockResolvedValueOnce({});
 
             await expect(verifyOtp({ body: { contact: EMAIL, otpCode: '000000' } }, res))
-                .rejects.toMatchObject({ statusCode: 429 });
+                .rejects.toMatchObject({ statusCode: 401, message: 'Invalid or expired OTP.' });
             expect(prisma.user.update).toHaveBeenLastCalledWith(expect.objectContaining({
                 data: { otpCode: null, otpExpiresAt: null, otpAttempts: 0 },
             }));
@@ -144,6 +185,15 @@ describe('auth controller', () => {
             prisma.user.findUnique.mockResolvedValue(pendingUser({ otpExpiresAt: new Date(Date.now() - 1000) }));
             await expect(verifyOtp({ body: { contact: EMAIL, otpCode: '123456' } }, res))
                 .rejects.toMatchObject({ statusCode: 401 });
+        });
+
+        it('uses the same failure response for unknown and banned accounts', async () => {
+            prisma.user.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(pendingUser({ isBanned: true }));
+
+            await expect(verifyOtp({ body: { contact: EMAIL, otpCode: '000000' } }, res))
+                .rejects.toMatchObject({ statusCode: 401, message: 'Invalid or expired OTP.' });
+            await expect(verifyOtp({ body: { contact: EMAIL, otpCode: '000000' } }, res))
+                .rejects.toMatchObject({ statusCode: 401, message: 'Invalid or expired OTP.' });
         });
 
         it('rejects when a concurrent request already consumed the code', async () => {

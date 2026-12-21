@@ -10,6 +10,13 @@ import { premiumAccess } from '../utils/premiumAccess.js';
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
+const GENERIC_OTP_MESSAGE = 'If an account exists, an OTP will be sent to this email address.';
+
+const respondToOtpRequest = (res) => res.json({
+    success: true,
+    channel: process.env.NODE_ENV === 'production' ? 'email' : 'console',
+    message: GENERIC_OTP_MESSAGE,
+});
 
 const hashOtp = (email, code) =>
     createHash('sha256').update(`${email}:${String(code).trim()}`).digest('hex');
@@ -25,39 +32,39 @@ const otpMatches = (email, code, storedHash) => {
 export const requestOtp = async (req, res) => {
     const { contact, name, isRegister, referralCode } = req.body;
     if (!contact) throw new AppError('Email address is required.', 400);
+    if (isRegister !== undefined && typeof isRegister !== 'boolean') {
+        throw new AppError('Invalid registration request.', 400);
+    }
 
     const { value: email } = normalizeContact(contact);
     const query = { email };
+    const registrationRequest = isRegister === true;
 
     let user = await prisma.user.findUnique({ where: query });
 
-    // A registration that was started but never verified (code still pending,
-    // never signed in) is a resend, not a duplicate account.
-    const pendingRegistration = Boolean(user && user.otpCode && !user.refreshToken && !user.hostRefreshToken);
-    if (isRegister && user && !pendingRegistration) {
-        throw new AppError('Account already exists. Please log in.', 409);
-    }
-    if (!isRegister && !user) {
-        throw new AppError('Account not found. Please register.', 404);
-    }
-    if (isRegister && !name?.trim()) {
+    if (registrationRequest && !name?.trim()) {
         throw new AppError('Name is required for registration.', 400);
     }
+    if (!registrationRequest && !user) return respondToOtpRequest(res);
 
     // Throttle resends per account (the previous code was issued at expiry - TTL).
     if (user?.otpExpiresAt) {
         const issuedAt = user.otpExpiresAt.getTime() - OTP_TTL_MS;
-        if (Date.now() - issuedAt < OTP_RESEND_COOLDOWN_MS) {
-            throw new AppError('Please wait a minute before requesting another code.', 429);
-        }
+        if (Date.now() - issuedAt < OTP_RESEND_COOLDOWN_MS) return respondToOtpRequest(res);
     }
 
     const otpCode = randomInt(100000, 1000000).toString();
     const otpExpiresAt = new Date(Date.now() + OTP_TTL_MS);
     const otpFields = { otpCode: hashOtp(email, otpCode), otpExpiresAt, otpAttempts: 0 };
-    const channel = await deliverOtp({ contact: email, otpCode });
+    try {
+        await deliverOtp({ contact: email, otpCode });
+    } catch {
+        // Keep the public response indistinguishable from an unknown account or
+        // a cooldown hit. Delivery failures remain visible in provider logs.
+        return respondToOtpRequest(res);
+    }
 
-    if (isRegister && !user) {
+    if (registrationRequest && !user) {
         const referredById = referralCode ? await findReferrerId(referralCode) : null;
         user = await prisma.user.create({
             data: {
@@ -74,13 +81,7 @@ export const requestOtp = async (req, res) => {
         });
     }
 
-    res.json({
-        success: true,
-        channel,
-        message: channel === 'console'
-            ? 'OTP printed in the backend terminal (email provider cannot deliver to this address).'
-            : 'OTP sent to your email.',
-    });
+    return respondToOtpRequest(res);
 };
 
 // POST /api/auth/verify-otp
@@ -92,13 +93,7 @@ export const verifyOtp = async (req, res) => {
     const query = { email };
 
     const user = await prisma.user.findUnique({ where: query });
-    if (!user) throw new AppError('Invalid request.', 401);
-    if (user.isBanned) {
-        throw new AppError(
-            user.banReason ? `Account suspended: ${user.banReason}` : 'Your account has been suspended.',
-            403
-        );
-    }
+    if (!user || user.isBanned) throw new AppError('Invalid or expired OTP.', 401);
 
     if (!user.otpCode || !user.otpExpiresAt || user.otpExpiresAt < new Date()) {
         throw new AppError('Invalid or expired OTP.', 401);
@@ -116,7 +111,7 @@ export const verifyOtp = async (req, res) => {
                 where: { id: user.id },
                 data: { otpCode: null, otpExpiresAt: null, otpAttempts: 0 },
             });
-            throw new AppError('Too many incorrect attempts. Request a new code.', 429);
+            throw new AppError('Invalid or expired OTP.', 401);
         }
         throw new AppError('Invalid or expired OTP.', 401);
     }

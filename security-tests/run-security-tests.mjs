@@ -177,6 +177,8 @@ async function cleanup() {
   const listingIds = listings.map((l) => l.id);
   const trips = await prisma.trip.findMany({ where: { organizerId: { in: ids } }, select: { id: true } });
   const tripIds = trips.map((t) => t.id);
+  const verificationRecords = await prisma.verification.findMany({ where: { userId: { in: ids } }, select: { id: true } });
+  const verificationIds = verificationRecords.map((item) => item.id);
   const wallets = await prisma.wallet.findMany({ where: { userId: { in: ids } }, select: { id: true } });
   const walletIds = wallets.map((w) => w.id);
   await prisma.rentalBooking.deleteMany({ where: { OR: [{ renterId: { in: ids } }, { listingId: { in: listingIds } }] } });
@@ -186,6 +188,9 @@ async function cleanup() {
   await prisma.rentalListing.deleteMany({ where: { id: { in: listingIds } } });
   await prisma.vehicle.deleteMany({ where: { id: { in: vehicleIds } } });
   await prisma.walletTransaction.deleteMany({ where: { walletId: { in: walletIds } } });
+  if (verificationIds.length) {
+    await prisma.adminAuditLog.deleteMany({ where: { targetType: 'VERIFICATION', targetId: { in: verificationIds } } });
+  }
   await prisma.verification.deleteMany({ where: { userId: { in: ids } } });
   await prisma.policyAcceptance.deleteMany({ where: { userId: { in: ids } } });
   await prisma.wallet.deleteMany({ where: { userId: { in: ids } } });
@@ -223,6 +228,18 @@ async function run(ctx) {
   check({ id: 'A5', name: 'Expired token rejected', category: 'auth', severity: 'high', pass: (await http('GET', '/wallet', { token: tokens.attackerExpired })).status === 401 });
   check({ id: 'A6', name: 'Banned user is blocked', category: 'auth', severity: 'high', pass: (await http('GET', '/auth/me', { token: tokens.banned })).status === 403 });
   const otpRequest = await http('POST', '/auth/request-otp', { clientIp: testClientIp, body: { contact: users.victim.email } });
+  const unknownLoginEmail = `unknown.${tag}@sectest.local`;
+  const unknownOtpRequest = await http('POST', '/auth/request-otp', { clientIp: testClientIp, body: { contact: unknownLoginEmail } });
+  const unknownLoginUserCount = await prisma.user.count({ where: { email: unknownLoginEmail } });
+  const sameOtpRequestEnvelope = otpRequest.status === unknownOtpRequest.status
+    && JSON.stringify(otpRequest.json) === JSON.stringify(unknownOtpRequest.json);
+  check({ id: 'A20', name: 'OTP request response does not reveal whether an account exists', category: 'auth', severity: 'high', pass: sameOtpRequestEnvelope && otpRequest.status === 200 && unknownLoginUserCount === 0, detail: `existing/unknown responses identical ${sameOtpRequestEnvelope}, unknown account not created ${unknownLoginUserCount === 0}` });
+  const unknownOtpVerify = await http('POST', '/auth/verify-otp', { clientIp: testClientIp, body: { contact: unknownLoginEmail, otpCode: '000000' } });
+  const knownWrongOtpVerify = await http('POST', '/auth/verify-otp', { clientIp: testClientIp, body: { contact: users.victim.email, otpCode: '000000' } });
+  const bannedOtpVerify = await http('POST', '/auth/verify-otp', { clientIp: testClientIp, body: { contact: users.banned.email, otpCode: '000000' } });
+  const sameOtpVerifyEnvelope = [unknownOtpVerify, knownWrongOtpVerify, bannedOtpVerify]
+    .every((response) => response.status === 401 && response.json?.message === 'Invalid or expired OTP.');
+  check({ id: 'A21', name: 'OTP verification failures do not reveal account or banned state', category: 'auth', severity: 'high', pass: sameOtpVerifyEnvelope, detail: `unknown, wrong-code and banned responses are identical ${sameOtpVerifyEnvelope}` });
   let otpSucceeded = false;
   let otpResponsesSafe = [200, 202].includes(otpRequest.status);
   for (let i = 0; i < 7; i += 1) {

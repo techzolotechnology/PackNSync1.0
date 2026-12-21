@@ -50,8 +50,8 @@ const adminRouters = new Set([
     'adminBusinessRouter', 'adminBlogRouter',
 ]);
 const exactCases = new Map([
-    ['POST /api/auth/request-otp', 'A7, D2, F5'],
-    ['POST /api/auth/verify-otp', 'A7, F5'],
+    ['POST /api/auth/request-otp', 'A7, A20, D2, F5'],
+    ['POST /api/auth/verify-otp', 'A7, A21, F5'],
     ['POST /api/auth/refresh', 'A8, A9'],
     ['POST /api/auth/logout', 'A9'],
     ['GET /api/auth/me', 'A4, A6'],
