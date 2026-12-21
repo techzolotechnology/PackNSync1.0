@@ -350,3 +350,11 @@ as a signed-in synthetic user while supplying a victim's `userId` and
 `organizerId`. The result must remain limited to the authenticated caller's
 trips. A SQL-shaped search value is also sent and must not widen the result to
 include the victim's private trip. The probes are read-only.
+
+### B74 — Sensitive admin read route authorization
+
+The disposable-PostgreSQL HTTP runner probes ten admin read routes for users,
+trips, hosts, vehicles, rental listings and bookings, wallet transactions,
+audit records, reports, and website-growth data. Each route must reject
+anonymous requests (401), regular-user requests (403), and admin tokens with
+stale MFA (403). The probes do not perform admin reads or mutations.

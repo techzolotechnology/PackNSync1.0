@@ -365,6 +365,22 @@ async function run(ctx) {
   const sqlSearchTripRows = sqlSearchTripList.json?.data || [];
   check({ id: 'B73', name: 'My trips ignores forged owner filters and SQL-shaped search stays caller-scoped', category: 'access-control', severity: 'high', pass: anonymousTripList.status === 401 && forgedTripList.status === 200 && forgedTripRows.some((row) => row.id === fixtures.attackerTripId) && forgedTripRows.every((row) => row.organizerId !== users.victim.id) && forgedTripRows.every((row) => row.id !== fixtures.victimTripId) && sqlSearchTripList.status === 200 && sqlSearchTripRows.every((row) => row.organizerId !== users.victim.id) && sqlSearchTripRows.every((row) => row.id !== fixtures.victimTripId), detail: `anonymous/forged/search statuses ${anonymousTripList.status}/${forgedTripList.status}/${sqlSearchTripList.status}; forged query returned attacker trip ${forgedTripRows.some((row) => row.id === fixtures.attackerTripId)} and victim trip ${forgedTripRows.some((row) => row.id === fixtures.victimTripId)}; SQL search returned victim trip ${sqlSearchTripRows.some((row) => row.id === fixtures.victimTripId)}` });
 
+  const adminSensitiveReadPaths = [
+    '/admin/users', '/admin/trips', '/admin/hosts', '/admin/vehicles',
+    '/admin/rentals/listings', '/admin/rentals/bookings', '/admin/wallet/transactions',
+    '/admin/audit', '/admin/reports', '/admin/website-growth',
+  ];
+  const adminReadGateResults = await Promise.all(adminSensitiveReadPaths.map(async (path) => {
+    const [anonymous, regularUser, staleMfa] = await Promise.all([
+      http('GET', path),
+      http('GET', path, { token: atk }),
+      http('GET', path, { token: tokens.adminStaleMfa }),
+    ]);
+    return { path, anonymous: anonymous.status, regularUser: regularUser.status, staleMfa: staleMfa.status };
+  }));
+  const adminReadGatesPass = adminReadGateResults.every((result) => result.anonymous === 401 && result.regularUser === 403 && result.staleMfa === 403);
+  check({ id: 'B74', name: 'Sensitive admin read routes require an authenticated admin with recent MFA', category: 'privilege', severity: 'critical', pass: adminReadGatesPass, detail: adminReadGateResults.map(({ path, anonymous, regularUser, staleMfa }) => `${path}=${anonymous}/${regularUser}/${staleMfa}`).join(', ') });
+
   // A. Authentication & session
   check({ id: 'A1', name: 'Protected route rejects no token', category: 'auth', severity: 'high', pass: (await http('GET', '/wallet')).status === 401 });
   const protectedRouteProbes = [
