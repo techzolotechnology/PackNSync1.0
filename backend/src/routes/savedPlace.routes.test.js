@@ -62,8 +62,16 @@ describe('saved-place access control', () => {
     });
 
     it('cannot delete another user’s saved place by changing the URL ID', async () => {
-        await request(app).delete('/api/saved-places/victim-place').set('x-user-id', 'attacker').expect(200);
+        const id = '66666666-6666-4666-8666-666666666666';
+        await request(app).delete(`/api/saved-places/${id}`).set('x-user-id', 'attacker').expect(200);
 
-        expect(db.userSavedPlace.deleteMany).toHaveBeenCalledWith({ where: { id: 'victim-place', userId: 'attacker' } });
+        expect(db.userSavedPlace.deleteMany).toHaveBeenCalledWith({ where: { id, userId: 'attacker' } });
+    });
+
+    it('rejects malformed saved-place IDs before the user-scoped delete query', async () => {
+        await request(app).delete('/api/saved-places/not-a-uuid').set('x-user-id', 'attacker')
+            .expect(404, { message: 'Saved place not found.' });
+
+        expect(db.userSavedPlace.deleteMany).not.toHaveBeenCalled();
     });
 });

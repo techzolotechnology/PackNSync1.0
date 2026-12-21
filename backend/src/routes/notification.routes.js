@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { authenticate } from '../middleware/auth.middleware.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 
 export const notificationRouter = Router();
+notificationRouter.param('id', uuidRouteParam('Notification not found.'));
 
 // GET /api/notifications — current user's notifications
 notificationRouter.get('/', authenticate, async (req, res) => {

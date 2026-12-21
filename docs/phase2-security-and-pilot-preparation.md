@@ -158,3 +158,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Added route tests that prove these invalid IDs never reach handlers and a valid booking UUID still reaches the existing cancellation authorization path. The existing controller/black-box tests remain responsible for proving owner/host/payer decisions.
 - Focused rental route suite passed **2/2**; full backend suite passed **64 files / 415 tests**; workspace suite passed **71 files / 455 tests**; `git diff --check` passed.
 - This adds parsing coverage for selected rentals endpoints; no live booking/payment, inspection document, staging ZAP, or all-role IDOR test was performed.
+
+## Account-owned read/update route identifiers — 21 December 2026
+
+- Added UUID parameter guards to saved-place deletion and notification read endpoints. Both already scope database writes to the authenticated user; the guard now rejects malformed/SQL-shaped IDs before those handlers run.
+- Added route tests proving invalid IDs do not reach the write query and valid notification IDs remain scoped to the current user. Saved-place ID tampering remains covered by its user-scoped delete assertion.
+- Focused saved-place/notification suites passed **7/7**; the complete backend suite passed **65 files / 418 tests**; the workspace suite passed **72 files / 458 tests**; `git diff --check` passed. These cases cover the named endpoints only; the full route-role matrix remains open.
