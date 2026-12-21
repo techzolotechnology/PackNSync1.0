@@ -230,7 +230,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | DELETE | `/api/users/:id` | Signed-in user; admin accounts require recent MFA | — | `backend/src/routes/user.routes.js:19` |
 | GET | `/api/users/:id` | Guest or signed-in user | — | `backend/src/routes/user.routes.js:16` |
 | PUT | `/api/users/:id` | Signed-in user; admin accounts require recent MFA | B4, C1 | `backend/src/routes/user.routes.js:18` |
-| GET | `/api/users/:id/trips` | Guest or signed-in user | — | `backend/src/routes/user.routes.js:17` |
+| GET | `/api/users/:id/trips` | Guest or signed-in user | B45 | `backend/src/routes/user.routes.js:17` |
 | POST | `/api/users/avatar` | Signed-in user | — | `backend/src/routes/user.routes.js:14` |
 | GET | `/api/users/me/business` | Signed-in user (mounted with authenticate) | — | `backend/src/routes/rentalBusiness.routes.js:10` |
 | PUT | `/api/users/me/business` | Signed-in user (mounted with authenticate) | — | `backend/src/routes/rentalBusiness.routes.js:14` |

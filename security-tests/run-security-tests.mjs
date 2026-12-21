@@ -533,6 +533,9 @@ async function run(ctx) {
   r = await http('PUT', `/trips/${fixtures.victimTripId}`, { token: atk, body: { title: 'Hijacked' } });
   const victimTripTitleAfter = (await prisma.trip.findUnique({ where: { id: fixtures.victimTripId }, select: { title: true } }))?.title;
   check({ id: 'B6', name: "Cannot edit another user's trip or alter its title", category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status) && victimTripTitleAfter === victimTripTitleBefore, detail: `status ${r.status}, title unchanged ${victimTripTitleAfter === victimTripTitleBefore}` });
+  const outsiderTripHistory = await http('GET', `/users/${users.victim.id}/trips`, { token: atk });
+  const ownerTripHistory = await http('GET', `/users/${users.victim.id}/trips`, { token: vic });
+  check({ id: 'B45', name: 'Public profile trip history hides private trips from other users', category: 'privacy', severity: 'high', pass: outsiderTripHistory.status === 200 && !outsiderTripHistory.json?.data?.some((trip) => trip.id === fixtures.victimTripId) && !outsiderTripHistory.text.includes('Victim private trip') && ownerTripHistory.status === 200 && ownerTripHistory.json?.data?.some((trip) => trip.id === fixtures.victimTripId), detail: `outsider cannot see private trip; owner can ${outsiderTripHistory.status}/${ownerTripHistory.status}` });
   r = await http('GET', `/trips/${fixtures.victimTripId}/expenses`, { token: atk });
   check({ id: 'B7', name: 'Non-member cannot read private trip expenses or amount data', category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status) && !r.text?.includes('Private hotel amount') && !r.text?.includes('780'), detail: `status ${r.status}, private expense title hidden ${!r.text?.includes('Private hotel amount')}, amount hidden ${!r.text?.includes('780')}` });
   r = await http('DELETE', `/trips/${fixtures.victimTripId}/expenses/${fixtures.attackerExpenseId}`, { token: tokens.victim });
