@@ -145,3 +145,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - A separate-router audit found that the trip expense router also lacked the shared UUID parameter guard. Added validation for trip, expense, and settlement identifiers, so malformed and SQL-shaped identifiers are rejected before authorization/database handlers run.
 - Updated expense route fixtures to use UUID-shaped synthetic IDs. Added checks for malformed trip/expense/settlement IDs and a SQL-shaped trip ID, and retained cross-trip settlement/expense scoping assertions.
 - Focused expense route suite passed **11/11**; the complete backend suite passed **62 files / 411 tests**; the workspace suite passed **69 files / 451 tests**; `git diff --check` passed. This hardens identifier parsing; it does not replace the broader cross-route authorization matrix.
+
+## Verification withdrawal identifier validation — 21 December 2026
+
+- Added the shared UUID guard to the KYC verification router's `:id` parameter. Malformed, SQL-shaped, and traversal-shaped withdrawal IDs now return 404 before owner-scoped controller/database work.
+- Route tests also prove a valid UUID reaches the existing owner-scoped withdrawal handler. This only proves route parsing and handler dispatch; it does not claim a production KYC storage or deletion test.
+- Focused verification and expense route suites passed **13/13**; the complete backend suite passed **63 files / 413 tests**; the workspace suite passed **70 files / 453 tests**; `git diff --check` passed.
