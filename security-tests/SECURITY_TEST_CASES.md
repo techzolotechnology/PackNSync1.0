@@ -128,6 +128,7 @@ Latest local disposable-PostgreSQL run before the admin evidence additions: **14
 | B63 | As a normal user, list admin payments or refund a synthetic succeeded payment; repeat the refund with stale admin MFA. | All three requests are denied with 403; payment remains `succeeded`. | critical |
 | B64 | As a normal user, list, preview, or create admin offers, or end another user's assigned offer; repeat the end request with stale admin MFA. | All five requests are denied with 403; no offer or credit is created, the assigned offer stays active, and the recipient wallet is unchanged. | critical |
 | B65 | Read the expense ledger and balance summary for a trip as an approved organizer and as a pending member. | Organizer receives the ledger; pending member gets 403/404 for both views and cannot see the private expense ID or member balances. | high |
+| B66 | Attempt admin role changes as an ordinary user and stale-MFA admin, send a SQL-shaped target ID, then change and restore a synthetic user's role as a fresh-MFA admin. | Denied requests do not change the role; malformed target ID returns 404; fresh-MFA admin changes only the targeted synthetic account, which is restored to USER. | critical |
 
 
 | B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404; victim trip's stored title remains unchanged. | high |
