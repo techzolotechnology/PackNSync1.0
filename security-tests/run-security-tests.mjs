@@ -322,6 +322,17 @@ async function run(ctx) {
   const waitlistExtremePage = await http('GET', '/admin/waitlist?page=999999999999999999999', { token: tokens.adminFreshMfa });
   check({ id: 'B69', name: 'Private waitlist data requires fresh admin MFA and SQL-shaped/extreme pagination cannot alter query scope', category: 'privacy', severity: 'high', pass: waitlistAsAnonymous.status === 401 && waitlistAsUser.status === 403 && waitlistWithStaleMfa.status === 403 && waitlistSqlPage.status === 200 && waitlistSqlPage.json?.data?.page === 1 && waitlistSqlPage.headers?.get('cache-control')?.includes('no-store') && waitlistExtremePage.status === 200 && waitlistExtremePage.json?.data?.page === 10000, detail: `anonymous/user/stale-MFA/SQL-page/extreme-page statuses ${waitlistAsAnonymous.status}/${waitlistAsUser.status}/${waitlistWithStaleMfa.status}/${waitlistSqlPage.status}/${waitlistExtremePage.status}; SQL page resolved to ${waitlistSqlPage.json?.data?.page}, extreme page clamped to ${waitlistExtremePage.json?.data?.page}; no-store ${waitlistSqlPage.headers?.get('cache-control')?.includes('no-store')}` });
 
+  const broadcastProbeTitle = `Synthetic security broadcast ${tag}`;
+  const broadcastProbeBody = { title: broadcastProbeTitle, body: 'Synthetic authorization check only.', audience: 'ALL' };
+  const notificationsBeforeBroadcastProbe = await prisma.notification.count({ where: { userId: { in: seededUserIds }, title: broadcastProbeTitle } });
+  const broadcastAsAnonymous = await http('POST', '/admin/broadcasts', { body: broadcastProbeBody });
+  const broadcastAsUser = await http('POST', '/admin/broadcasts', { token: atk, body: broadcastProbeBody });
+  const broadcastWithStaleMfa = await http('POST', '/admin/broadcasts', { token: tokens.adminStaleMfa, body: broadcastProbeBody });
+  const broadcastWithSqlAudience = await http('POST', '/admin/broadcasts', { token: tokens.adminFreshMfa, body: { ...broadcastProbeBody, audience: { $ne: 'ALL' } } });
+  const deniedBroadcastRows = await prisma.broadcast.findMany({ where: { title: broadcastProbeTitle }, select: { id: true } });
+  const notificationsAfterBroadcastProbe = await prisma.notification.count({ where: { userId: { in: seededUserIds }, title: broadcastProbeTitle } });
+  check({ id: 'B70', name: 'Admin broadcasts require fresh MFA and SQL-shaped audience cannot create notifications', category: 'privilege', severity: 'critical', pass: broadcastAsAnonymous.status === 401 && broadcastAsUser.status === 403 && broadcastWithStaleMfa.status === 403 && broadcastWithSqlAudience.status === 400 && deniedBroadcastRows.length === 0 && notificationsBeforeBroadcastProbe === notificationsAfterBroadcastProbe, detail: `anonymous/user/stale-MFA/SQL-audience statuses ${broadcastAsAnonymous.status}/${broadcastAsUser.status}/${broadcastWithStaleMfa.status}/${broadcastWithSqlAudience.status}; broadcast rows ${deniedBroadcastRows.length}; matching notifications ${notificationsBeforeBroadcastProbe}->${notificationsAfterBroadcastProbe}` });
+
   // A. Authentication & session
   check({ id: 'A1', name: 'Protected route rejects no token', category: 'auth', severity: 'high', pass: (await http('GET', '/wallet')).status === 401 });
   const protectedRouteProbes = [

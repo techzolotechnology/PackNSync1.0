@@ -22,7 +22,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | GET | `/api/admin/blog/posts` | ADMIN + recent MFA (inherited from /api/admin) | A43, A44 | `backend/src/routes/blog.routes.js:84` |
 | PATCH | `/api/admin/blog/posts/:id` | ADMIN + recent MFA (inherited from /api/admin) | A45–A48 | `backend/src/routes/blog.routes.js:96` |
 | GET | `/api/admin/broadcasts` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:185` |
-| POST | `/api/admin/broadcasts` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:156` |
+| POST | `/api/admin/broadcasts` | ADMIN + recent MFA (inherited from /api/admin) | B70 | `backend/src/routes/adminContent.routes.js:156` |
 | POST | `/api/admin/broadcasts/preview` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:149` |
 | GET | `/api/admin/businesses` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/rentalBusiness.routes.js:27` |
 | PATCH | `/api/admin/businesses/:id/review` | ADMIN + recent MFA (inherited from /api/admin) | B53–B57 | `backend/src/routes/rentalBusiness.routes.js:31` |

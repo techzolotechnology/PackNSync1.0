@@ -81,6 +81,7 @@ const exactCases = new Map([
     ['PUT /api/admin/users/:id/ban', 'B67'],
     ['POST /api/admin/users/:id/promo', 'B68'],
     ['GET /api/admin/waitlist', 'B69'],
+    ['POST /api/admin/broadcasts', 'B70'],
     ['GET /api/admin/offers', 'B64'],
     ['POST /api/admin/offers/preview', 'B64'],
     ['POST /api/admin/offers', 'B64'],
