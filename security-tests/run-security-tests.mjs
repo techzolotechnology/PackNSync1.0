@@ -298,6 +298,12 @@ async function run(ctx) {
   const victimPayerCount = await prisma.expense.count({ where: { tripId: fixtures.attackerTripId, payerId: users.victim.id } });
   const attackerExpenseAfterCreate = await prisma.expense.count({ where: { tripId: fixtures.attackerTripId, payerId: users.attacker.id } });
   check({ id: 'B32', name: 'Expense body cannot reassign payer or owner', category: 'mass-assignment', severity: 'high', pass: r.status === 201 && assignedExpense?.payerId === users.attacker.id && assignedExpense?.tripId === fixtures.attackerTripId && victimPayerCount === 0 && attackerExpenseAfterCreate === attackerExpenseBaseline + 1, detail: `status ${r.status}, caller owns created expense ${assignedExpense?.payerId === users.attacker.id}, no victim-owned expense ${victimPayerCount === 0}` });
+  const victimReportBeforeAdminWrite = await prisma.report.findUnique({ where: { id: fixtures.victimReportId }, select: { status: true, resolution: true } });
+  r = await http('PATCH', `/admin/reports/${fixtures.victimReportId}`, { token: atk, body: { status: 'CLOSED', resolution: 'Unauthorized synthetic closure' } });
+  const victimReportAfterAdminWrite = await prisma.report.findUnique({ where: { id: fixtures.victimReportId }, select: { status: true, resolution: true } });
+  check({ id: 'B33', name: 'Normal user cannot close an admin report', category: 'privilege', severity: 'high', pass: r.status === 403 && JSON.stringify(victimReportAfterAdminWrite) === JSON.stringify(victimReportBeforeAdminWrite), detail: `status ${r.status}, report unchanged ${JSON.stringify(victimReportAfterAdminWrite) === JSON.stringify(victimReportBeforeAdminWrite)}` });
+  r = await http('GET', `/admin/reports/${fixtures.victimReportId}`, { token: tokens.adminStaleMfa });
+  check({ id: 'B34', name: 'Admin with stale MFA cannot read private report details', category: 'auth', severity: 'high', pass: r.status === 403 && !r.text?.includes(fixtures.victimReportCanary), detail: `status ${r.status}, private report content hidden ${!r.text?.includes(fixtures.victimReportCanary)}` });
   const victimTripTitleBefore = (await prisma.trip.findUnique({ where: { id: fixtures.victimTripId }, select: { title: true } }))?.title;
   r = await http('PUT', `/trips/${fixtures.victimTripId}`, { token: atk, body: { title: 'Hijacked' } });
   const victimTripTitleAfter = (await prisma.trip.findUnique({ where: { id: fixtures.victimTripId }, select: { title: true } }))?.title;

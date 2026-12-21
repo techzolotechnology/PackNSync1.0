@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **76 / 76 passing** on PostgreSQL 18.7 with all 39 migrations applied. New B30–B32 probes cover non-payer expense deletion, cross-trip settlement ID substitution, and expense-owner mass assignment. After the run, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
+Latest local disposable-PostgreSQL run: **78 / 78 passing** on PostgreSQL 18.7 with all 39 migrations applied. B30–B32 cover non-payer expense deletion, cross-trip settlement ID substitution, and expense-owner mass assignment; B33–B34 cover normal-user admin report mutation and stale-MFA private report access. After the run, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
 
 ---
 
@@ -66,6 +66,8 @@ Latest local disposable-PostgreSQL run: **76 / 76 passing** on PostgreSQL 18.7 w
 | B30 | As an approved trip member who is neither payer nor organizer, delete another member's expense. | 403; the expense and payer remain unchanged. | high |
 | B31 | Pair a trip ID you can access with a settlement ID from another trip and submit it. | 404; the foreign settlement keeps its original trip and status. | high |
 | B32 | Include another user's `payerId`, `ownerId`, and `userId` while creating a trip expense. | The saved expense belongs to the authenticated payer; no victim-owned expense is created. | high |
+| B33 | As a normal user, attempt to close a victim's report through the admin route. | 403; report status and resolution remain unchanged. | high |
+| B34 | As an admin with stale MFA, read a victim report's private details. | 403; report description and messages are absent. | high |
 
 
 | B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404; victim trip's stored title remains unchanged. | high |

@@ -64,6 +64,8 @@ const exactCases = new Map([
     ['GET /api/reports/mine', 'A12'],
     ['GET /api/reports/:id', 'B20'],
     ['POST /api/reports/:id/messages', 'B21'],
+    ['GET /api/admin/reports/:id', 'B34'],
+    ['PATCH /api/admin/reports/:id', 'B33'],
     ['GET /api/rentals/listings/host', 'A13'],
     ['GET /api/rentals/bookings/my', 'A14'],
     ['POST /api/rentals/bookings/:id/pay', 'B1, E1'],

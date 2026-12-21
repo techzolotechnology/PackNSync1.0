@@ -52,8 +52,8 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | PATCH | `/api/admin/rentals/listings/:id` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:530` |
 | PATCH | `/api/admin/rentals/listings/:id/details` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:70` |
 | GET | `/api/admin/reports` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminReports.routes.js:16` |
-| GET | `/api/admin/reports/:id` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminReports.routes.js:72` |
-| PATCH | `/api/admin/reports/:id` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminReports.routes.js:140` |
+| GET | `/api/admin/reports/:id` | ADMIN + recent MFA (inherited from /api/admin) | B34 | `backend/src/routes/adminReports.routes.js:72` |
+| PATCH | `/api/admin/reports/:id` | ADMIN + recent MFA (inherited from /api/admin) | B33 | `backend/src/routes/adminReports.routes.js:140` |
 | POST | `/api/admin/reports/:id/messages` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminReports.routes.js:104` |
 | GET | `/api/admin/search` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:201` |
 | GET | `/api/admin/stats` | ADMIN + recent MFA (inherited from /api/admin) | A10, C4 | `backend/src/routes/admin.routes.js:141` |
