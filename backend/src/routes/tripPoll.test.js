@@ -113,6 +113,21 @@ describe('Trip Pakki Hai', () => {
         expect(prisma.tripPoll.findUnique).not.toHaveBeenCalled();
     });
 
+    it('rate limits anonymous poll creation without inserting the rejected poll', async () => {
+        prisma.tripPoll.create.mockImplementation(async () => ({ id: '00000000-0000-0000-0000-000000000000' }));
+        const create = () => request(app).post('/polls')
+            .set('x-forwarded-for', '198.51.100.41')
+            .send(plan);
+
+        for (let count = 0; count < 20; count++) {
+            const response = await create();
+            expect(response.status).toBe(201);
+        }
+        const limited = await create();
+        expect(limited.status).toBe(429);
+        expect(prisma.tripPoll.create).toHaveBeenCalledTimes(20);
+    });
+
     it('uses the route invitation ID even when the JSON body contains a different ID', async () => {
         const routeId = '00000000-0000-0000-0000-000000000000';
         prisma.tripPoll.findUnique.mockResolvedValue(null);
