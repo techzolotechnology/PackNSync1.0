@@ -101,7 +101,29 @@ describe('Trip Pakki Hai', () => {
             expect(response.status).toBe(400);
             expect(response.body.message).toBe('Invalid invitation or browser key.');
         }
+        for (const path of [
+            '/polls/%2F00000000-0000-0000-0000-000000000000',
+            '/polls/%252F00000000-0000-0000-0000-000000000000',
+            '/polls/%2e%2e%2f00000000-0000-0000-0000-000000000000',
+        ]) {
+            const response = await request(app).post(path).send({ secret: 'a'.repeat(64) });
+            expect(response.status).toBe(400);
+            expect(response.body.message).toBe('Invalid invitation or browser key.');
+        }
         expect(prisma.tripPoll.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('uses the route invitation ID even when the JSON body contains a different ID', async () => {
+        const routeId = '00000000-0000-0000-0000-000000000000';
+        prisma.tripPoll.findUnique.mockResolvedValue(null);
+
+        await request(app).post(`/polls/${routeId}`).send({
+            secret: 'a'.repeat(64), pollId: 'victim-poll-id',
+        }).expect(404);
+
+        expect(prisma.tripPoll.findUnique).toHaveBeenCalledWith({
+            where: { id: routeId }, include: { votes: true },
+        });
     });
 
     it('rejects tampered vote payloads without writing any vote', async () => {

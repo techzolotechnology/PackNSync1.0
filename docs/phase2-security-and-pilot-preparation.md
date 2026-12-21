@@ -57,7 +57,7 @@ The successful isolated CI run proves the checks listed here passed on the recor
 | Area | Evidence that ran | Remaining gap |
 | --- | --- | --- |
 | Authentication and sessions | Black-box invalid/expired/forged tokens, banned user, wrong OTP attempts, refresh replay/concurrency and logout replay; HTTP authorization/MFA checks | OTP email delivery and authenticated native-client behavior are not proven by these API fixtures |
-| URL/ID access control | Selected trip, nested expense, vehicle/booking, verification status, KYC document, approve/withdraw, and stale-admin-MFA cases | Not every route and every guest/member/owner/host/admin combination; no complete encoded-separator/traversal matrix |
+| URL/ID access control | Selected trip, nested expense, vehicle/booking, verification status, KYC document, approve/withdraw, stale-admin-MFA cases, and encoded separator/traversal inputs on poll IDs | Not every route and every guest/member/owner/host/admin combination; no complete encoded-separator/traversal matrix across all routes |
 | SQL and input injection | SQL-shaped trip search/IDs and poll content/IDs, object input, mass-assignment, oversized body and synthetic document upload checks | Not exhaustive across every query/body field, sorting parameter, duplicate/encoded parameter, or API route |
 | KYC and private evidence | Disposable PostgreSQL flow checks consent, synthetic document sides, duplicate submission, reviewer access, audit, decision cleanup, RC expiry and notifications | Cloudinary is stubbed in memory; real provider ACL, region, backups, signed URL behavior, production deletion and logs are not tested |
 | Trip Pakki Hai and links | Poll privacy/rate limits, SQL-shaped data, ID tampering, invite rotation, web/app URL response and Android parser checks | No complete browser/AVD user journey, no installed Play-signed OS handoff, and no consented real-group sessions |
@@ -71,6 +71,12 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - The workflow change is a safety guard only; no ZAP scan was run because no owned staging hostname was provided or verified. No scan result is claimed.
 - Added CI coverage for the scanner target guard. The guard test passed **10/10** cases, accepting owned HTTPS staging hosts and rejecting production, HTTP, lookalike hosts, credentials, non-default ports, query/fragment URLs, and malformed input. Both GitHub workflow YAML files parsed and `git diff --check` passed.
 - MobSF remains a private local scan requirement. No Android APK was sent to a hosted scanner; this workstation does not currently have a verified private MobSF runtime. The approved QA APKs are debug-signed, so they cannot be represented as production artifacts.
+
+## URL and identifier tampering regression — 21 December 2026
+
+- Extended the Trip Pakki Hai route test with single-encoded slash, double-encoded slash, and encoded traversal-shaped invitation IDs. All return 400 before the database is queried.
+- Added a request-body ID override case: when the JSON body contains a different `pollId`, the route still queries only the canonical ID from the invitation URL.
+- Focused backend route suite passed **10/10** tests. This improves poll-route coverage only; the complete route-by-role and encoded-path matrix remains pending.
 
 ## Follow-up work — 21 December 2026
 
