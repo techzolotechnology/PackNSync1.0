@@ -228,7 +228,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | POST | `/api/trips/polls` | Public; verify route-specific policy in source | P1, P2 | `backend/src/routes/tripPoll.routes.js:93` |
 | POST | `/api/trips/polls/:id` | Guest or signed-in user | D4, D5, D6, P1 | `backend/src/routes/tripPoll.routes.js:98` |
 | DELETE | `/api/users/:id` | Signed-in user; admin accounts require recent MFA | — | `backend/src/routes/user.routes.js:19` |
-| GET | `/api/users/:id` | Guest or signed-in user | — | `backend/src/routes/user.routes.js:16` |
+| GET | `/api/users/:id` | Guest or signed-in user | B46 | `backend/src/routes/user.routes.js:16` |
 | PUT | `/api/users/:id` | Signed-in user; admin accounts require recent MFA | B4, C1 | `backend/src/routes/user.routes.js:18` |
 | GET | `/api/users/:id/trips` | Guest or signed-in user | B45 | `backend/src/routes/user.routes.js:17` |
 | POST | `/api/users/avatar` | Signed-in user | — | `backend/src/routes/user.routes.js:14` |
