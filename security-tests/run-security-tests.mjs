@@ -545,6 +545,13 @@ async function run(ctx) {
   check({ id: 'B47', name: 'Public profile read omits private phone and emergency contact', category: 'privacy', severity: 'high', pass: outsiderProfile.status === 200 && outsiderProfile.json?.data?.phoneNumber === undefined && outsiderProfile.json?.data?.emergencyContact === undefined && !outsiderProfile.text.includes(fixtures.victimPhoneCanary) && !outsiderProfile.text.includes(fixtures.victimEmergencyCanary) && ownerProfile.json?.data?.phoneNumber === fixtures.victimPhoneCanary && ownerProfile.json?.data?.emergencyContact === fixtures.victimEmergencyCanary, detail: `outsider phone and emergency contact hidden; owner can see both` });
   r = await http('GET', `/users/me/referral?userId=${users.victim.id}`, { token: atk });
   check({ id: 'B48', name: 'Referral lookup ignores a tampered foreign user ID', category: 'access-control', severity: 'high', pass: r.status === 200 && r.json?.data?.code === users.attacker.referralCode && r.json?.data?.code !== users.victim.referralCode, detail: `status ${r.status}, returned referral belongs only to caller` });
+  const avatarBeforeOversizeUpload = (await prisma.user.findUnique({ where: { id: users.attacker.id }, select: { avatarUrl: true } }))?.avatarUrl;
+  const oversizedAvatar = new FormData();
+  oversizedAvatar.append('image', new Blob([Buffer.alloc(5 * 1024 * 1024 + 1)], { type: 'image/png' }), 'oversized.png');
+  const oversizedAvatarResponse = await fetch(`${API}/users/avatar`, { method: 'POST', headers: { Authorization: `Bearer ${atk}` }, body: oversizedAvatar });
+  await oversizedAvatarResponse.text();
+  const avatarAfterOversizeUpload = (await prisma.user.findUnique({ where: { id: users.attacker.id }, select: { avatarUrl: true } }))?.avatarUrl;
+  check({ id: 'B49', name: 'Oversized avatar upload is rejected without changing profile', category: 'upload', severity: 'medium', pass: oversizedAvatarResponse.status === 400 && avatarAfterOversizeUpload === avatarBeforeOversizeUpload, detail: `status ${oversizedAvatarResponse.status}, avatar unchanged ${avatarAfterOversizeUpload === avatarBeforeOversizeUpload}` });
   r = await http('GET', `/trips/${fixtures.victimTripId}/expenses`, { token: atk });
   check({ id: 'B7', name: 'Non-member cannot read private trip expenses or amount data', category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status) && !r.text?.includes('Private hotel amount') && !r.text?.includes('780'), detail: `status ${r.status}, private expense title hidden ${!r.text?.includes('Private hotel amount')}, amount hidden ${!r.text?.includes('780')}` });
   r = await http('DELETE', `/trips/${fixtures.victimTripId}/expenses/${fixtures.attackerExpenseId}`, { token: tokens.victim });
