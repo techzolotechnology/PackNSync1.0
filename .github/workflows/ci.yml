@@ -46,6 +46,22 @@ jobs:
         working-directory: ${{ matrix.directory }}
         run: npx expo prebuild --platform android --clean --no-install
 
+      - name: Install Android NDK with download retry
+        shell: bash
+        run: |
+          sdkmanager="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          ndk_path="${ANDROID_HOME}/ndk/27.1.12297006"
+          for attempt in 1 2 3; do
+            if "$sdkmanager" --install "ndk;27.1.12297006" && test -f "$ndk_path/source.properties"; then
+              exit 0
+            fi
+            rm -rf "$ndk_path"
+            "$sdkmanager" --clear-cache || true
+            sleep $((attempt * 5))
+          done
+          echo "Android NDK 27.1.12297006 could not be installed after three attempts." >&2
+          exit 1
+
       - name: Build installable QA APK (release JS bundle, debug signing)
         working-directory: ${{ matrix.directory }}/android
         run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=x86_64
