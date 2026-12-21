@@ -32,7 +32,7 @@ For every issue, capture a sanitized request summary, response status, before/af
 
 1. Recruit 5–10 consented groups with a clear trip-planning need. Use the same onboarding and support path intended for new users.
 2. Observe whether a group creates a trip decision, gets at least two members to participate, reaches a choice, and turns that choice into a plan.
-3. Track only event counts and timestamps needed for the funnel: `trip_decision_started`, `invite_sent`, `member_joined`, `vote_submitted`, `decision_reached`, and `plan_created`. Do not log message text or personal data in analytics.
+3. Track only event counts and timestamps needed for the funnel. Current Trip Pakki Hai events are `created` (decision started), `whatsapp`/`copy` (share action attempted, not confirmed delivery), `invite_open`, `voted`/`confirmed`, `decision_reached` (target number of Yes votes reached), and `split` (splitter opened, not a saved trip plan). Do not treat these as unique groups or delivered invites; collect consented pilot outcomes separately, without names, emails, message text, or personal budgets in analytics.
 4. Ask participants what was confusing, what they did outside PickAndSync, and whether they would use the flow for their next group trip.
 5. Review results weekly. Fix severe blockers before recruiting more groups; do not claim product-market fit from a small pilot.
 
@@ -257,3 +257,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Reinstalled EAS CLI into an isolated temporary directory after the normal `npx eas` cache failed to load. EAS authentication succeeded as the PickAndSync owner.
 - Attempted the previously approved customer preview APK build. EAS accepted and fingerprinted the 108 MB source archive, then rejected the build because this account has exhausted its free Android build quota for the month; the service reported reset on **1 January 2027**. No build artifact or job was produced, and no paid plan was enabled.
 - Did not start the host build after the customer build hit the account-wide quota. Current-source APK installation and AVD app-flow QA therefore remain open. The Android emulator is still connected; the native local-build fallback remains blocked by Windows `LongPathsEnabled=0` in a non-administrator shell.
+
+## Trip Pakki Hai funnel milestone — 21 December 2026
+
+- Added a privacy-safe `trip_poll_decision_reached` analytics event when an active poll first displays enough Yes votes to meet its target. It fires once per mounted poll view and sends no poll ID, voter name, or budget.
+- Updated pilot instrumentation notes to distinguish a share action (`whatsapp`/`copy`) from delivered invitations and opening the expense splitter (`split`) from actually creating a saved trip plan. Counts are directional event counts, not unique-group or delivery proof; pilot outcomes must be reconciled with consented group observations.
+- Added focused pure-logic tests for target reached/not reached and malformed/missing counts. Full workspace tests passed **77 files / 478 tests**; frontend production build succeeded; frontend lint exited successfully with **12 existing warnings and 0 errors**. `git diff --check` passed.

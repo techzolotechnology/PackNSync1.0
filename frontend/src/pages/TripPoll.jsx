@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../api/index.js';
 import { useAuthStore } from '../store/authStore.js';
@@ -6,6 +6,7 @@ import { encodeState } from '../utils/splitCalculator.js';
 import { copyLink, whatsappUrl } from '../utils/share.js';
 import useSeo from '../hooks/useSeo.js';
 import { ROUTE_SEO } from '../seo/seoConfig.js';
+import { isTripPollDecisionReached } from '../utils/tripPollAnalytics.js';
 import './TripPoll.css';
 
 const path = 'tools/trip-pakki-hai';
@@ -80,6 +81,7 @@ function Planner({ id, createdHere }) {
     const [notice, setNotice] = useState('');
     const [error, setError] = useState('');
     const [drop, setDrop] = useState(1);
+    const decisionReachedTracked = useRef(false);
     const link = window.location.origin + '/' + path + '/#' + id;
     const [expired, setExpired] = useState(false);
     const closed = expired || (poll && Date.parse(poll.deadline) <= Date.now());
@@ -89,6 +91,12 @@ function Planner({ id, createdHere }) {
             if (Date.parse(poll.deadline) <= Date.now()) setExpired(true);
         }, 10000);
         return () => clearInterval(timer);
+    }, [poll, closed]);
+
+    useEffect(() => {
+        if (closed || decisionReachedTracked.current || !isTripPollDecisionReached(poll)) return;
+        decisionReachedTracked.current = true;
+        track('decision_reached');
     }, [poll, closed]);
 
     async function request(action) {
