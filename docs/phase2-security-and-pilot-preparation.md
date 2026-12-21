@@ -126,3 +126,8 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Added `Cache-Control: private, no-store` to itinerary responses so private trip schedules are not stored by shared or browser caches.
 - Added route tests proving a viewer denied access to a private trip never reaches the itinerary-item query and successful itinerary responses carry the no-store header.
 - Focused itinerary route suite passed **5/5**; backend passed **60 files / 403 tests**; workspace passed **67 files / 443 tests**; `git diff --check` passed. This does not prove every API route has equivalent cache and role coverage.
+
+## User route ID validation — 21 December 2026
+
+- The user router also had no UUID guard for profile, trip-history, update, and delete routes. Added the existing shared guard on `:id` and route tests proving SQL-shaped IDs and malformed mutation IDs return 404 before controller access.
+- Focused user-route suite passed **2/2**; backend passed **61 files / 405 tests**; workspace passed **68 files / 445 tests**; `git diff --check` passed. This blocks malformed identifiers; valid-ID authorization still depends on the controller checks and needs broader role-by-route coverage.
