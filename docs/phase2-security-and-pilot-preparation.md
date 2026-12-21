@@ -311,3 +311,8 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - The build then completed Gradle configuration, Android/Kotlin compilation, and native codegen, but failed in `:app:buildCMakeDebug[x86_64]`. Ninja could not create the generated `react-native-safe-area-context` directory under `D:/pnsq/node_modules/...`; the machine still reports `LongPathsEnabled=0`. The same native-path failure was reproduced without Gradle `--configure-on-demand` and with two workers.
 - No current-source APK was produced or installed. The existing AVD remains connected, and the user-approved target is still virtual. The build did not touch Play Console or production.
 - This confirms the current local Windows build gate. Resolving it requires machine-level long-path support and a Windows restart, or a native build on another OS/CI runner. No machine setting was changed in this turn.
+
+## Emulator build and branch review follow-up — 21 December 2026
+
+- Retried the native customer APK from a one-letter `N:` SUBST drive pointing at the clean worktree. Gradle configuration and most native tasks completed, but React Native placed the canonical `D:/pnsq` node_modules path into generated CMake targets. Ninja failed at the same `react_codegen_safeareacontext` directory. No APK was produced or installed; the connected virtual device remains `emulator-5554`.
+- GitHub's comparison against `main` showed this feature branch contains **219 commits / 199 files** beyond `main`. No PR was opened because the accumulated diff is not a scoped, safe review. Changes remain on the pushed feature branch.
