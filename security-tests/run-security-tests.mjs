@@ -383,18 +383,32 @@ async function run(ctx) {
     && attackerSpendCountAfter === attackerSpendCount
     && attackerPaymentCountAfter === attackerPaymentCount;
   check({ id: 'E1', name: 'Wrong (tiny) expected booking amount is rejected without charge or state change', category: 'payment', severity: 'critical', pass: underpaymentRejectedWithoutMutation, detail: `status ${r.status}, booking ${attackerBookingBefore.status}->${attackerBookingAfter?.status}, wallet unchanged ${attackerWalletAfter?.balance === attackerBalanceBefore}, spends ${attackerSpendCount}->${attackerSpendCountAfter}, payments ${attackerPaymentCount}->${attackerPaymentCountAfter}` });
+  const victimTopupBeforeVerify = await prisma.walletTransaction.findFirst({ where: { referenceId: fixtures.victimTopupOrderId, type: 'TOPUP' }, select: { status: true } });
+  const victimBalanceBeforeVerify = (await prisma.wallet.findUnique({ where: { userId: users.victim.id }, select: { balance: true } }))?.balance;
   r = await http('POST', '/wallet/topup/verify', { token: atk, body: { orderId: fixtures.victimTopupOrderId } });
-  check({ id: 'E2', name: "Cannot verify another user's top-up order", category: 'payment', severity: 'high', pass: [403, 404].includes(r.status), detail: `status ${r.status}` });
+  const victimTopupAfterVerify = await prisma.walletTransaction.findFirst({ where: { referenceId: fixtures.victimTopupOrderId, type: 'TOPUP' }, select: { status: true } });
+  const victimBalanceAfterVerify = (await prisma.wallet.findUnique({ where: { userId: users.victim.id }, select: { balance: true } }))?.balance;
+  check({ id: 'E2', name: "Cannot verify another user's top-up or alter its wallet", category: 'payment', severity: 'high', pass: r.status === 403 && victimTopupBeforeVerify?.status === 'PENDING' && victimTopupAfterVerify?.status === 'PENDING' && victimBalanceAfterVerify === victimBalanceBeforeVerify, detail: `status ${r.status}, order ${victimTopupBeforeVerify?.status}->${victimTopupAfterVerify?.status}, wallet unchanged ${victimBalanceAfterVerify === victimBalanceBeforeVerify}` });
   const beforeResponse = await http('GET', '/wallet', { token: vic });
   const before = beforeResponse.json?.data?.balance;
+  const victimTopupBeforeWebhook = await prisma.walletTransaction.findFirst({ where: { referenceId: fixtures.victimTopupOrderId, type: 'TOPUP' }, select: { status: true } });
   const forgedWebhook = await fetch(`${API}/wallet/webhook/cashfree`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: fixtures.victimTopupOrderId, order_status: 'PAID' } } }) }).catch(() => ({ status: 0 }));
   const afterResponse = await http('GET', '/wallet', { token: vic });
   const afterBal = afterResponse.json?.data?.balance;
-  check({ id: 'E3', name: 'Unsigned forged payment webhook is rejected without crediting wallet', category: 'payment', severity: 'critical', pass: forgedWebhook.status === 401 && walletBalanceUnchanged({ status: beforeResponse.status, balance: before }, { status: afterResponse.status, balance: afterBal }), detail: `status ${forgedWebhook.status}, wallet reads ${beforeResponse.status}/${afterResponse.status}, before ${before} after ${afterBal}` });
+  const victimTopupAfterWebhook = await prisma.walletTransaction.findFirst({ where: { referenceId: fixtures.victimTopupOrderId, type: 'TOPUP' }, select: { status: true } });
+  check({ id: 'E3', name: 'Unsigned forged payment webhook cannot credit or settle a top-up', category: 'payment', severity: 'critical', pass: forgedWebhook.status === 401 && walletBalanceUnchanged({ status: beforeResponse.status, balance: before }, { status: afterResponse.status, balance: afterBal }) && victimTopupBeforeWebhook?.status === 'PENDING' && victimTopupAfterWebhook?.status === 'PENDING', detail: `status ${forgedWebhook.status}, wallet reads ${beforeResponse.status}/${afterResponse.status}, balance ${before}->${afterBal}, order ${victimTopupBeforeWebhook?.status}->${victimTopupAfterWebhook?.status}` });
+  const attackerWalletBeforeTopup = await prisma.wallet.findUnique({ where: { userId: users.attacker.id } });
+  const attackerTransactionsBeforeTopup = await prisma.walletTransaction.count({ where: { walletId: attackerWalletBeforeTopup.id } });
   const negativeTopup = await http('POST', '/wallet/topup', { token: atk, body: { amount: -5000 } });
-  check({ id: 'E4', name: 'Negative top-up amount rejected', category: 'payment', severity: 'high', pass: negativeTopup.status >= 400 && negativeTopup.status < 500, detail: `status ${negativeTopup.status}` });
+  const attackerWalletAfterTopup = await prisma.wallet.findUnique({ where: { userId: users.attacker.id } });
+  const attackerTransactionsAfterTopup = await prisma.walletTransaction.count({ where: { walletId: attackerWalletBeforeTopup.id } });
+  check({ id: 'E4', name: 'Negative top-up rejected without wallet or ledger mutation', category: 'payment', severity: 'high', pass: negativeTopup.status === 400 && attackerWalletAfterTopup?.balance === attackerWalletBeforeTopup.balance && attackerTransactionsAfterTopup === attackerTransactionsBeforeTopup, detail: `status ${negativeTopup.status}, wallet unchanged ${attackerWalletAfterTopup?.balance === attackerWalletBeforeTopup.balance}, transactions ${attackerTransactionsBeforeTopup}->${attackerTransactionsAfterTopup}` });
+  const attackerWalletBeforeWithdraw = await prisma.wallet.findUnique({ where: { userId: users.attacker.id } });
+  const attackerTransactionsBeforeWithdraw = await prisma.walletTransaction.count({ where: { walletId: attackerWalletBeforeWithdraw.id } });
   r = await http('POST', '/wallet/withdraw', { token: atk, body: { amount: 1000000, mode: 'upi', upiId: 'x@upi', accountName: 'X' } });
-  check({ id: 'E5', name: 'Cannot withdraw more than wallet balance', category: 'payment', severity: 'critical', pass: r.status >= 400 && r.status < 500, detail: `status ${r.status}` });
+  const attackerWalletAfterWithdraw = await prisma.wallet.findUnique({ where: { userId: users.attacker.id } });
+  const attackerTransactionsAfterWithdraw = await prisma.walletTransaction.count({ where: { walletId: attackerWalletBeforeWithdraw.id } });
+  check({ id: 'E5', name: 'Cannot withdraw more than wallet balance or create a payout', category: 'payment', severity: 'critical', pass: r.status === 400 && attackerWalletAfterWithdraw?.balance === attackerWalletBeforeWithdraw.balance && attackerWalletAfterWithdraw?.promoBalance === attackerWalletBeforeWithdraw.promoBalance && attackerTransactionsAfterWithdraw === attackerTransactionsBeforeWithdraw, detail: `status ${r.status}, balances unchanged ${attackerWalletAfterWithdraw?.balance === attackerWalletBeforeWithdraw.balance && attackerWalletAfterWithdraw?.promoBalance === attackerWalletBeforeWithdraw.promoBalance}, transactions ${attackerTransactionsBeforeWithdraw}->${attackerTransactionsAfterWithdraw}` });
 
   // F. Transport, headers, rate limiting
   r = await http('GET', '/trips?limit=1');

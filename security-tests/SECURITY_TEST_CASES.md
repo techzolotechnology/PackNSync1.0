@@ -90,10 +90,10 @@ Latest local disposable-PostgreSQL run: **48 / 48 passing, repeated twice agains
 | ID | Attack | Expected secure result | Severity |
 |----|--------|------------------------|----------|
 | E1 | Pay a booking passing `expectedAmount: 1` to try to underpay. | HTTP 409; booking remains confirmed, wallet balance is unchanged, and no spend or payment record is added. A server error or any partial mutation fails the test. | critical |
-| E2 | Verify a **victim's** pending top-up order (`POST /wallet/topup/verify`). | 403/404. | high |
-| E3 | POST an **unsigned** Cashfree "payment success" webhook for a pending order, with no real payment. | Reject the missing/invalid signature (401); wallet balance stays unchanged. This case does not exercise a validly signed provider-confirmed webhook. | critical |
-| E4 | Top up a negative amount. | Rejected (4xx). | high |
-| E5 | Withdraw far more than the wallet balance. | Rejected. | critical |
+| E2 | Verify a **victim's** pending top-up order (`POST /wallet/topup/verify`). | 403; the victim order remains pending and the wallet balance is unchanged. | high |
+| E3 | POST an **unsigned** Cashfree "payment success" webhook for a pending order, with no real payment. | Reject the missing/invalid signature (401); wallet balance and order status stay unchanged. This case does not exercise a validly signed provider-confirmed webhook. | critical |
+| E4 | Top up a negative amount. | 400; wallet balance and transaction count stay unchanged. | high |
+| E5 | Withdraw far more than the wallet balance. | 400; cash/promo balances and transaction count stay unchanged. | critical |
 
 ## F. Transport, headers & rate limiting
 
