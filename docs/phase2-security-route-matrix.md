@@ -51,7 +51,7 @@ inventory is not a coverage claim.
 | Upload abuse / private file access | F3 and verification/report route checks | MIME-signature mismatch, extension mismatch, oversized files, traversal, ownership change, cache-control and deletion lifecycle. Synthetic non-sensitive files only. |
 | CSRF/CORS, headers and body/rate limits | F1–F5 and app-level CSRF origin middleware | Test credentialed browser requests and allowed-origin matrix in local browser; verify distributed rate-limit assumptions separately. |
 | Business logic / replay / race | OTP/refresh race, KYC review race, payment amount and webhook probes, poll capacity | Add expense settlement races, booking availability, offer claim, subscription callbacks and retries with provider stubs. |
-| Dependency/configuration | `npm audit --omit=dev` reported zero known production advisories at the recorded run | Re-run advisory audit at release time; secret scanning and container/deployment configuration review remain separate. |
+| Dependency/configuration and mobile source | `npm audit --omit=dev` reported zero known production advisories at the recorded run. The pinned MobSF source action completed customer and host scans with zero scanner errors; findings and triage are recorded in [`phase2-zap-local-preview-20261221.md`](./phase2-zap-local-preview-20261221.md). | Re-run dependency audit at release time; secret scanning, container/deployment review, APK static analysis and payment WebView runtime checks remain separate. |
 
 ## Phase 2 completion gates
 
