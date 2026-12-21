@@ -46,15 +46,15 @@ jobs:
         working-directory: ${{ matrix.directory }}
         run: npx expo prebuild --platform android --clean --no-install
 
-      - name: Build debug APK
+      - name: Build installable QA APK (release JS bundle, debug signing)
         working-directory: ${{ matrix.directory }}/android
-        run: ./gradlew :app:assembleDebug --no-daemon --max-workers=2 -PreactNativeArchitectures=x86_64
+        run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=x86_64
 
       - name: Upload emulator APK
         uses: actions/upload-artifact@v4
         with:
           name: pickandsync-${{ matrix.app }}-android-qa-${{ github.sha }}
-          path: ${{ matrix.directory }}/android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ matrix.directory }}/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7
 
