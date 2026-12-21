@@ -75,7 +75,7 @@ itineraryRouter.get('/:id/itinerary', optionalAuth, async (req, res) => {
         where: { tripId: req.params.id },
         orderBy: [{ dayNumber: 'asc' }, { order: 'asc' }],
     });
-    res.json({ success: true, data: items });
+    res.set('Cache-Control', 'private, no-store').json({ success: true, data: items });
 });
 
 itineraryRouter.get('/:id/place-ideas', optionalAuth, listTripPlaceIdeas);

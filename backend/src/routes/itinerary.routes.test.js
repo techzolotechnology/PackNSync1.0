@@ -3,16 +3,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 
-const { db, board } = vi.hoisted(() => ({
+const { db, board, access } = vi.hoisted(() => ({
     db: {
         trip: { findUnique: vi.fn() },
         itineraryItem: { findMany: vi.fn(), create: vi.fn(), findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
     },
     board: { listTripPlaceIdeas: vi.fn(), createTripPlaceIdea: vi.fn(), deleteTripPlaceIdea: vi.fn(), voteForTripPlaceIdea: vi.fn(), commentOnTripPlaceIdea: vi.fn() },
+    access: { canViewTrip: vi.fn() },
 }));
 
 vi.mock('../utils/prisma.js', () => ({ prisma: db }));
-vi.mock('../utils/tripAccess.js', () => ({ canViewTrip: () => true }));
+vi.mock('../utils/tripAccess.js', () => access);
 vi.mock('../middleware/auth.middleware.js', () => ({
     authenticate: (req, _res, next) => { req.user = { id: 'owner' }; next(); },
     optionalAuth: (_req, _res, next) => next(),
@@ -63,5 +64,24 @@ describe('itinerary route identifier validation', () => {
 
         expect(board.voteForTripPlaceIdea).not.toHaveBeenCalled();
         expect(db.trip.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('does not query itinerary items for a private trip the viewer cannot access', async () => {
+        db.trip.findUnique.mockResolvedValue({ id: '11aa2222-3333-4444-8555-666677778888', members: [], isPublic: false });
+        access.canViewTrip.mockReturnValue(false);
+
+        await request(app).get('/api/trips/11aa2222-3333-4444-8555-666677778888/itinerary').expect(404);
+
+        expect(db.itineraryItem.findMany).not.toHaveBeenCalled();
+    });
+
+    it('marks itinerary responses private and non-cacheable', async () => {
+        db.trip.findUnique.mockResolvedValue({ id: '11aa2222-3333-4444-8555-666677778888', members: [], isPublic: false });
+        db.itineraryItem.findMany.mockResolvedValue([]);
+        access.canViewTrip.mockReturnValue(true);
+
+        const response = await request(app).get('/api/trips/11aa2222-3333-4444-8555-666677778888/itinerary').expect(200);
+
+        expect(response.headers['cache-control']).toBe('private, no-store');
     });
 });

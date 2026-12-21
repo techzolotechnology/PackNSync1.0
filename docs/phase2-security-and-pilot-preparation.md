@@ -120,3 +120,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - A route-surface review found that `/api/trips` itinerary, saved-media, and place-board routes use a separate Express router from `trip.routes.js`. The trip router's UUID parameter guard therefore did not cover these handlers; malformed trip/item/idea IDs could reach route logic and Prisma validation.
 - Added the existing shared UUID guard to the itinerary router for `id`, `itemId`, and `ideaId`. Three route tests verify SQL-shaped/malformed trip IDs, malformed itinerary-item IDs, and malformed place-idea vote IDs are rejected before database/controller calls.
 - Focused test passed **3/3**; backend suite passed **60 files / 401 tests**; workspace suite passed **67 files / 441 tests**; `git diff --check` passed. This closes these malformed-ID paths only; valid-UUID cross-account IDOR coverage across every itinerary/place-board route remains required.
+
+## Itinerary privacy and cache handling — 21 December 2026
+
+- Added `Cache-Control: private, no-store` to itinerary responses so private trip schedules are not stored by shared or browser caches.
+- Added route tests proving a viewer denied access to a private trip never reaches the itinerary-item query and successful itinerary responses carry the no-store header.
+- Focused itinerary route suite passed **5/5**; backend passed **60 files / 403 tests**; workspace passed **67 files / 443 tests**; `git diff --check` passed. This does not prove every API route has equivalent cache and role coverage.
