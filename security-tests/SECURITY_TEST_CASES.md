@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **123 / 123 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A48 cover admin earnings/top-up/blog access and actions, stale-MFA rejection, payout idempotency, malformed input and SQL-shaped admin URL IDs; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B43 cover settlement membership and transitions, duplicate UPI references, settlement race, private offer-list/popup isolation, and notification-list isolation; D7–D13 cover pending-blog privacy, author-only history, script rejection, mass-assignment rejection, and fail-closed moderation. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
+Latest local disposable-PostgreSQL run: **124 / 124 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A48 cover admin earnings/top-up/blog access and actions, stale-MFA rejection, payout idempotency, malformed input and SQL-shaped admin URL IDs; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B44 cover settlement membership and transitions, duplicate UPI references, settlement race, private offer-list/popup isolation, and notification-list and mark-all isolation; D7–D13 cover pending-blog privacy, author-only history, script rejection, mass-assignment rejection, and fail-closed moderation. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
 
 ---
 
@@ -106,6 +106,7 @@ Latest local disposable-PostgreSQL run: **123 / 123 passing** on PostgreSQL 18.7
 | B41 | Read the wallet offer list as a user who was not assigned the victim's offer. | 200; victim offer ID and title are absent. | high |
 | B42 | Read the offer popup as a user who was not assigned the victim's offer. | 200; victim offer ID and title are absent. | high |
 | B43 | Read the notification list as a different signed-in user. | 200; victim notification ID and title are absent. | high |
+| B44 | Send another user's `userId` to mark-all-read. | 200; only the caller's notification changes to read. | high |
 
 
 | B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404; victim trip's stored title remains unchanged. | high |

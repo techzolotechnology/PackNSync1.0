@@ -130,7 +130,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | PUT | `/api/notifications/:id/read` | Signed-in user | B24 | `backend/src/routes/notification.routes.js:29` |
 | POST | `/api/notifications/push/register` | Signed-in user | B26 | `backend/src/routes/notification.routes.js:40` |
 | POST | `/api/notifications/push/unregister` | Signed-in user | B25 | `backend/src/routes/notification.routes.js:56` |
-| PUT | `/api/notifications/read-all` | Signed-in user | — | `backend/src/routes/notification.routes.js:20` |
+| PUT | `/api/notifications/read-all` | Signed-in user | B44 | `backend/src/routes/notification.routes.js:20` |
 | POST | `/api/offers/:id/claim` | Signed-in user | B27 | `backend/src/routes/offer.routes.js:17` |
 | GET | `/api/offers/mine` | Signed-in user | A18, B41 | `backend/src/routes/offer.routes.js:9` |
 | GET | `/api/offers/popup` | Signed-in user | B42 | `backend/src/routes/offer.routes.js:13` |
