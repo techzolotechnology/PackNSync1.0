@@ -728,6 +728,11 @@ async function run(ctx) {
   r = await http('GET', `/trips?search=${encodeURIComponent(sqli)}`);
   const noSearchMatches = r.json?.pagination?.total === 0 && Array.isArray(r.json?.data) && r.json.data.length === 0;
   check({ id: 'D1', name: 'Boolean-style SQL input stays literal and cannot broaden trip search', category: 'injection', severity: 'critical', pass: r.status === 200 && noSearchMatches, detail: `status ${r.status}, no matches ${noSearchMatches}` });
+  r = await http('GET', `/rentals/listings?location=${encodeURIComponent(sqli)}`);
+  const noRentalSearchMatches = r.status === 200 && Array.isArray(r.json?.data) && r.json.data.length === 0;
+  check({ id: 'D14', name: 'Boolean-style SQL input stays literal in rental location search', category: 'injection', severity: 'high', pass: noRentalSearchMatches, detail: `status ${r.status}, no matches ${noRentalSearchMatches}` });
+  r = await http('GET', `/rentals/listings/${encodeURIComponent(sqli)}`);
+  check({ id: 'D15', name: 'SQL-shaped rental listing URL cannot select a listing', category: 'access-control', severity: 'high', pass: r.status === 404, detail: `status ${r.status}` });
   r = await http('POST', '/auth/request-otp', { body: { contact: { not: '' } } });
   check({ id: 'D2', name: 'Object/operator injection in contact handled cleanly', category: 'input-validation', severity: 'low', pass: r.status >= 400 && r.status < 500, detail: `status ${r.status} (500 = unhandled type)` });
   const xss = '<script>alert(document.cookie)</script>';
