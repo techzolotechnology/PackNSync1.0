@@ -325,3 +325,11 @@ The disposable-PostgreSQL HTTP runner attempts to send a synthetic broadcast
 without authentication, as a regular user, with stale admin MFA, and with a
 SQL-shaped audience value. It expects 401, 403, 403, and 400 respectively, then
 checks that neither a broadcast row nor matching notifications were created.
+
+### B71 — Admin withdrawal authorization and URL-ID tampering
+
+The disposable-PostgreSQL HTTP runner uses a synthetic pending withdrawal to
+check anonymous, ordinary-user, and stale-MFA access to the admin list, payout
+completion, and rejection routes. Fresh-MFA SQL-shaped IDs must resolve to 404.
+Database read-back checks that denied attempts leave the withdrawal pending,
+the wallet unchanged, and no payout notification created.

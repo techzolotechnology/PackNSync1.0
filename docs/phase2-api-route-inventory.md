@@ -83,9 +83,9 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | POST | `/api/admin/wallet/topups/:id/recheck` | ADMIN + recent MFA (inherited from /api/admin) | A37, A38, A42 | `backend/src/routes/adminMoney.routes.js:106` |
 | POST | `/api/admin/wallet/topups/recheck-all` | ADMIN + recent MFA (inherited from /api/admin) | A39, A40 | `backend/src/routes/adminMoney.routes.js:116` |
 | GET | `/api/admin/wallet/transactions` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:314` |
-| GET | `/api/admin/wallet/withdrawals` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:235` |
-| POST | `/api/admin/wallet/withdrawals/:id/complete` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:254` |
-| POST | `/api/admin/wallet/withdrawals/:id/reject` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:288` |
+| GET | `/api/admin/wallet/withdrawals` | ADMIN + recent MFA (inherited from /api/admin) | B71 | `backend/src/routes/adminOps.routes.js:235` |
+| POST | `/api/admin/wallet/withdrawals/:id/complete` | ADMIN + recent MFA (inherited from /api/admin) | B71 | `backend/src/routes/adminOps.routes.js:254` |
+| POST | `/api/admin/wallet/withdrawals/:id/reject` | ADMIN + recent MFA (inherited from /api/admin) | B71 | `backend/src/routes/adminOps.routes.js:288` |
 | GET | `/api/admin/website-growth` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:62` |
 | POST | `/api/auth/logout` | Signed-in user | A9 | `backend/src/routes/auth.routes.js:10` |
 | GET | `/api/auth/me` | Signed-in user | A4, A6 | `backend/src/routes/auth.routes.js:12` |
