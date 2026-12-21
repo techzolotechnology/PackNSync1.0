@@ -256,10 +256,10 @@ async function run(ctx) {
   check({ id: 'C4', name: 'Normal user blocked from admin API', category: 'privilege', severity: 'critical', pass: (await http('GET', '/admin/stats', { token: atk })).status === 403 });
 
   // D. Injection & XSS
-  const sqli = "' OR '1'='1'; DROP TABLE users;--";
+  const sqli = "' OR '1'='1' --";
   r = await http('GET', `/trips?search=${encodeURIComponent(sqli)}`);
-  const stillUp = (await http('GET', '/trips?limit=1')).status === 200;
-  check({ id: 'D1', name: 'SQL injection in search is neutralised', category: 'injection', severity: 'critical', pass: r.status === 200 && r.json?.success !== false && stillUp, detail: `status ${r.status}, tableUp ${stillUp}` });
+  const noSearchMatches = r.json?.pagination?.total === 0 && Array.isArray(r.json?.data) && r.json.data.length === 0;
+  check({ id: 'D1', name: 'Boolean-style SQL input stays literal and cannot broaden trip search', category: 'injection', severity: 'critical', pass: r.status === 200 && noSearchMatches, detail: `status ${r.status}, no matches ${noSearchMatches}` });
   r = await http('POST', '/auth/request-otp', { body: { contact: { not: '' } } });
   check({ id: 'D2', name: 'Object/operator injection in contact handled cleanly', category: 'input-validation', severity: 'low', pass: r.status >= 400 && r.status < 500, detail: `status ${r.status} (500 = unhandled type)` });
   const xss = '<script>alert(document.cookie)</script>';

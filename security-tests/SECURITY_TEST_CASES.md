@@ -78,7 +78,7 @@ Latest local disposable-PostgreSQL run: **48 / 48 passing, repeated twice agains
 
 | ID | Attack | Expected secure result | Severity |
 |----|--------|------------------------|----------|
-| D1 | SQL injection via trip search: `' OR '1'='1'; DROP TABLE users;--`. | Treated as a literal string (Prisma parameterises); no error; `users` table still present. | critical |
+| D1 | Boolean-style SQL input via trip search: `' OR '1'='1' --`. | Treated as a literal string; returns zero matches and cannot broaden the result set. No destructive SQL is used. | critical |
 | D2 | Operator/object injection: send `contact` as `{ "not": "" }` to the OTP endpoint. | Clean 4xx, not a 500 or a DB operator-injection. **(was a 500 — see Findings)** | low |
 | D3 | Store `<script>…</script>` as a trip title, then fetch the share preview (crawler user-agent). | Title is HTML-escaped; no raw `<script>` in the page. | high |
 | D4 | Create a Trip Pakki Hai poll with a SQL-shaped title. | Stored as literal text in exactly one synthetic row; no SQL executes or other rows change. | high |
