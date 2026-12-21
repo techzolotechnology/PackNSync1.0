@@ -4,14 +4,14 @@
 
 **Current status:** Phase 1 remains active. The proposed KYC changes are in open draft PR [#72](https://github.com/techzolotechnology/PackNSync1.0/pull/72) and are not live. The separate share Worker is deployed and currently passes its live route checks.
 
-**Latest AVD evidence (21 Dec 2026):** customer and host QA APKs from the current source built, installed, and launched on the Pixel 7 virtual device. Customer email sign-in and keyboard focus were confirmed. This supersedes earlier notes that the customer app still failed at startup and the current host QA build had failed. OTP delivery, signed-in flows, production KYC/storage gates, legal review, and OS-level verified app-link handoff are still open; Phase 1 is not complete.
+**Latest Android evidence (21 Dec 2026):** Expo Android bundles succeeded for customer and host, but current-source native APK builds failed in Windows CMake/Ninja while creating the safe-area codegen directory. A customer debug APK made by skipping CMake installed but crashed because `PlatformConstants` was missing; the host app was not installed. The SDK now has CMake 3.31.6/Ninja 1.12.1, but Windows long-path support remains disabled and the build shell is not elevated. No current-source app UI, sign-in or OTP flow was validated on the virtual device. Phase 1 remains active; OTP delivery, signed-in flows, legal/privacy review, production KYC/storage gates and Play-signed app-link handoff remain open.
 
 ## Gate 0 — Required product changes
 
 - [x] Backend and website support manual Aadhaar/PAN sides, driver licence sides, and host RC review with private storage, consent, admin MFA, audit trail, and retention cleanup.
 - [x] Require at least three vehicle photos before RC approval/listing.
 - [x] App-originated trip links have a distinct Android App Link route and website fallback; website shares remain website URLs.
-- [x] Set the next Android release metadata above the installed production builds (version code 19; customer 1.1.3, host 1.2.3). Current-source QA APKs were installed on Pixel 7 AVD and launch/sign-in screens were smoke-checked; they are debug-signed and not release candidates.
+- [x] Set Android release metadata (version code 19; customer 1.1.3, host 1.2.3). These are source settings only; no current-source release candidate was built or installed in the latest AVD attempt.
 - [x] Deploy Cloudflare route and Android `assetlinks.json` using the configured Play App Signing SHA-256 certificate. The live association and redirect checks pass. Device association with a Play-signed release remains unverified.
 - [ ] Owner review of affected Android screens is incomplete. Show the actual screens and obtain separate build approval before any Play submission.
 - [ ] Complete qualified privacy/legal review of Aadhaar collection, masking, retention, and reviewer access before production KYC rollout, using the [production review checklist](./kyc-production-review-checklist.md).
