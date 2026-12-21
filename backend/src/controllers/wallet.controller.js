@@ -64,7 +64,8 @@ export const getWallet = async (req, res) => {
 // GET /api/wallet/transactions
 export const listTransactions = async (req, res) => {
     const wallet = await getOrCreateWallet(req.user.id);
-    const limit = Math.min(Number(req.query.limit) || 50, 100);
+    const requestedLimit = Number(req.query.limit);
+    const limit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(Math.max(1, Math.floor(requestedLimit)), 100) : 50;
     const rows = await prisma.walletTransaction.findMany({
         where: { walletId: wallet.id },
         orderBy: { createdAt: 'desc' },
