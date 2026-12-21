@@ -130,6 +130,7 @@ Latest local disposable-PostgreSQL run before the admin evidence additions: **14
 | B65 | Read the expense ledger and balance summary for a trip as an approved organizer and as a pending member. | Organizer receives the ledger; pending member gets 403/404 for both views and cannot see the private expense ID or member balances. | high |
 | B66 | Attempt admin role changes as an ordinary user and stale-MFA admin; send a SQL-shaped target ID and invalid role value; attempt self-demotion; then change and restore a synthetic user's role as a fresh-MFA admin. | Unauthorized/malformed requests are rejected without role changes; the admin remains ADMIN after self-demotion is rejected; fresh-MFA admin changes only the targeted synthetic account, which is restored to USER. | critical |
 | B67 | Attempt account bans as an ordinary user and stale-MFA admin; send a SQL-shaped target ID and non-boolean value; attempt self-ban and ban of another admin; then ban/unban a synthetic user as fresh-MFA admin. | Denied requests leave the account unchanged; ban revokes both refresh tokens; unban restores the synthetic account's original state and test tokens. | critical |
+| B68 | Attempt an admin promo-credit grant as an ordinary user and stale-MFA admin; send a SQL-shaped target ID and malformed amount with fresh MFA. | Requests are denied with 403/404/400 and the synthetic victim's promo balance remains unchanged. | critical |
 
 
 | B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404; victim trip's stored title remains unchanged. | high |
