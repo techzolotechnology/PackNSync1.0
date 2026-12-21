@@ -112,6 +112,17 @@ async function seed() {
   await prisma.message.create({ data: { tripId: attackerTrip.id, userId: attacker.id, content: approvedChatCanary } });
   const attackerExpense = await prisma.expense.create({ data: { tripId: attackerTrip.id, payerId: attacker.id, title: 'Attacker fuel', amount: 250, category: 'TRANSPORT', date: new Date() } });
   const victimPendingVerification = await prisma.verification.create({ data: { userId: victim.id, documentType: 'AADHAAR_FRONT', status: 'PENDING', digiLockerId: 'cloudinary://sectest/private-document-placeholder' } });
+  const victimReportCanary = 'Private synthetic report canary';
+  const victimReport = await prisma.report.create({
+    data: {
+      reporterId: victim.id,
+      category: 'OTHER',
+      priority: 'NORMAL',
+      subject: 'Synthetic private report',
+      description: victimReportCanary,
+      messages: { create: { authorId: victim.id, fromAdmin: false, body: victimReportCanary } },
+    },
+  });
   const victimWallet = await prisma.wallet.findUnique({ where: { userId: victim.id } });
   const topupOrderId = `topup_${tag}_victim`;
   await prisma.walletTransaction.create({ data: { walletId: victimWallet.id, type: 'TOPUP', amount: 2500, status: 'PENDING', provider: 'CASHFREE', referenceId: topupOrderId, description: 'Seeded pending top-up' } });
@@ -127,7 +138,7 @@ async function seed() {
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
     },
-    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, privateChatCanary, approvedChatCanary },
+    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, privateChatCanary, approvedChatCanary },
   };
 }
 
@@ -257,6 +268,11 @@ async function run(ctx) {
   check({ id: 'B18', name: 'Pending trip member cannot read private trip chat', category: 'access-control', severity: 'high', pass: r.status === 403 && !r.text?.includes(fixtures.privateChatCanary), detail: `status ${r.status}, private message hidden ${!r.text?.includes(fixtures.privateChatCanary)}` });
   r = await http('GET', `/trips/${fixtures.attackerTripId}/messages`, { token: atk });
   check({ id: 'B19', name: 'Approved trip member can read their own trip chat', category: 'access-control', severity: 'medium', pass: r.status === 200 && r.text?.includes(fixtures.approvedChatCanary), detail: `status ${r.status}, own message present ${r.text?.includes(fixtures.approvedChatCanary)}` });
+  r = await http('GET', `/reports/${fixtures.victimReportId}`, { token: atk });
+  check({ id: 'B20', name: 'Changing a report URL ID cannot read another user report', category: 'access-control', severity: 'high', pass: r.status === 404 && !r.text?.includes(fixtures.victimReportCanary), detail: `status ${r.status}, private report content hidden ${!r.text?.includes(fixtures.victimReportCanary)}` });
+  r = await http('POST', `/reports/${fixtures.victimReportId}/messages`, { token: atk, body: { body: 'Unauthorized synthetic reply' } });
+  const foreignReportReplyCount = await prisma.reportMessage.count({ where: { reportId: fixtures.victimReportId, body: 'Unauthorized synthetic reply' } });
+  check({ id: 'B21', name: 'Changing a report URL ID cannot add a reply to another user report', category: 'access-control', severity: 'high', pass: r.status === 404 && foreignReportReplyCount === 0, detail: `status ${r.status}, unauthorized reply rows ${foreignReportReplyCount}` });
   r = await http('GET', `/admin/verification-documents/${fixtures.victimPendingVerificationId}`, { token: atk });
   check({ id: 'B10', name: 'Normal user cannot fetch a private KYC document by URL ID', category: 'access-control', severity: 'high', pass: r.status === 403 && !r.text?.includes('sectest/private-document-placeholder'), detail: `status ${r.status}, synthetic storage reference hidden ${!r.text?.includes('sectest/private-document-placeholder')}` });
   r = await http('GET', `/admin/verification-documents/${fixtures.victimPendingVerificationId}`, { token: tokens.adminStaleMfa });

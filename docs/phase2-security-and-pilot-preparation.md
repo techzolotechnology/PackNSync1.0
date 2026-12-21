@@ -346,3 +346,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Re-ran the complete runner against the loopback API and disposable PostgreSQL 18.7 database with all 39 migrations applied: **63/63 passed**. Re-ran the root Vitest suite: **79 files / 492 tests passed**. `node --check security-tests/run-security-tests.mjs` and `git diff --check` passed.
 - Cleanup read-back found **zero** synthetic users, polls, poll votes, or verification rows. The local backend and PostgreSQL process were stopped after the checks. No production/staging requests, writes, or real data were used.
 - This adds anonymous-boundary coverage only. Authenticated cross-role authorization is still selective, and the complete route-by-role matrix, approved staging ZAP/MobSF checks, KYC/provider and legal/privacy gates, app-link gate, and consented group pilot remain outstanding.
+
+## Private-report URL authorization probes — 21 December 2026
+
+- Added two authenticated IDOR probes using a synthetic victim report: changing the report ID cannot read its description/messages, and cannot create a reply on it.
+- Re-ran the complete black-box suite against the isolated loopback API and a fresh PostgreSQL 18.7 database with all 39 migrations applied: **65/65 passed**, including the new report checks. The runner's cleanup deletes its synthetic users; database deletion cascades the report and its message.
+- No production or staging service/data was touched. This remains a focused slice of the route matrix; complete role-by-route coverage, authorized staging ZAP/MobSF scans, and Phase 1 gates remain outstanding.

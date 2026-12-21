@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **63 / 63 passing** on the current source against PostgreSQL 18.7 with all 39 migrations applied. The suite includes ten unauthenticated-read probes across admin, verification, reports, rentals, trip expenses, saved places, notifications, offers, and saved AI plans, in addition to SQL injection, URL/ID tampering, selected IDOR, payment, privacy, and rate-limit checks. Cleanup verified zero synthetic users, polls, poll votes, and verification rows. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
+Latest local disposable-PostgreSQL run: **65 / 65 passing** on the current source against PostgreSQL 18.7 with all 39 migrations applied. The suite includes ten unauthenticated-read probes across admin, verification, reports, rentals, trip expenses, saved places, notifications, offers, and saved AI plans, in addition to SQL injection, URL/ID tampering, selected IDOR, payment, privacy, and rate-limit checks. Cleanup verified zero synthetic users, polls, poll votes, and verification rows. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
 
 ---
 
@@ -72,6 +72,8 @@ Latest local disposable-PostgreSQL run: **63 / 63 passing** on the current sourc
 | B14 | As an admin whose MFA timestamp is stale, enumerate the KYC review queue. | 403; no record metadata is returned. | high |
 | B15 | Request `/verifications/status` with another user's `userId` query parameter. | Status contains only records belonging to the authenticated user. | high |
 | B16 | As one user, POST a pending verification ID owned by another user to `/verifications/:id/withdraw`. | 404; foreign record stays pending and owned by the original user. | high |
+| B20 | As another user, change the report URL ID and request a private report. | 404; report description and message are absent. | high |
+| B21 | As another user, change the report URL ID and post a reply. | 404; no reply is created on the victim's report. | high |
 | B17 | Race an authorized admin's KYC approval against the owner withdrawing that same pending record. | Exactly one request succeeds; the loser receives 409 and the record has one terminal state. | high |
 | B18 | As a pending member, request the victim trip's messages. | 403; a seeded private chat canary is absent. | high |
 | B19 | As an approved member, request messages for your own trip. | 200; the member's synthetic chat canary is present. | medium |
