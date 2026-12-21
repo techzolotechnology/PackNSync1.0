@@ -94,7 +94,7 @@ const exactCases = new Map([
     ['GET /api/saved-places', 'A16'],
     ['POST /api/saved-places', 'B23'],
     ['DELETE /api/saved-places/:id', 'B22'],
-    ['GET /api/notifications', 'A17'],
+    ['GET /api/notifications', 'A17, B43'],
     ['PUT /api/notifications/:id/read', 'B24'],
     ['POST /api/notifications/push/register', 'B26'],
     ['POST /api/notifications/push/unregister', 'B25'],

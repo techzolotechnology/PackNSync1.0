@@ -126,7 +126,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | POST | `/api/explore/plans/save-preview` | Signed-in user | — | `backend/src/routes/explore.routes.js:48` |
 | POST | `/api/explore/search` | Guest or signed-in user | — | `backend/src/routes/explore.routes.js:38` |
 | GET | `/api/explore/status` | Public; verify route-specific policy in source | — | `backend/src/routes/explore.routes.js:36` |
-| GET | `/api/notifications` | Signed-in user | A17 | `backend/src/routes/notification.routes.js:10` |
+| GET | `/api/notifications` | Signed-in user | A17, B43 | `backend/src/routes/notification.routes.js:10` |
 | PUT | `/api/notifications/:id/read` | Signed-in user | B24 | `backend/src/routes/notification.routes.js:29` |
 | POST | `/api/notifications/push/register` | Signed-in user | B26 | `backend/src/routes/notification.routes.js:40` |
 | POST | `/api/notifications/push/unregister` | Signed-in user | B25 | `backend/src/routes/notification.routes.js:56` |
