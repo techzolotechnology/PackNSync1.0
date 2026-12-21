@@ -102,6 +102,7 @@ async function seed() {
   const victimConfirmed = await makeBooking(atk.listing, victim, 'CONFIRMED');
   const trip = await prisma.trip.create({ data: { title: 'Victim private trip', destination: 'Nowhere', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 5 * day), maxParticipants: 6, status: 'OPEN', isPublic: false, organizerId: victim.id } });
   await prisma.tripMember.create({ data: { tripId: trip.id, userId: victim.id, status: 'APPROVED' } });
+  const victimPrivateExpense = await prisma.expense.create({ data: { tripId: trip.id, payerId: victim.id, title: 'Private hotel amount', amount: 780, category: 'ACCOMMODATION', date: new Date() } });
   const attackerTrip = await prisma.trip.create({ data: { title: 'Attacker private trip', destination: 'Elsewhere', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 5 * day), maxParticipants: 6, status: 'OPEN', isPublic: false, organizerId: attacker.id } });
   await prisma.tripMember.create({ data: { tripId: attackerTrip.id, userId: attacker.id, status: 'APPROVED' } });
   const attackerExpense = await prisma.expense.create({ data: { tripId: attackerTrip.id, payerId: attacker.id, title: 'Attacker fuel', amount: 250, category: 'TRANSPORT', date: new Date() } });
@@ -121,7 +122,7 @@ async function seed() {
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
     },
-    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerExpenseId: attackerExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id },
+    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerExpenseId: attackerExpense.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id },
   };
 }
 
@@ -225,7 +226,7 @@ async function run(ctx) {
   const victimTripTitleAfter = (await prisma.trip.findUnique({ where: { id: fixtures.victimTripId }, select: { title: true } }))?.title;
   check({ id: 'B6', name: "Cannot edit another user's trip or alter its title", category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status) && victimTripTitleAfter === victimTripTitleBefore, detail: `status ${r.status}, title unchanged ${victimTripTitleAfter === victimTripTitleBefore}` });
   r = await http('GET', `/trips/${fixtures.victimTripId}/expenses`, { token: atk });
-  check({ id: 'B7', name: 'Non-member cannot read private trip expenses', category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status), detail: `status ${r.status}` });
+  check({ id: 'B7', name: 'Non-member cannot read private trip expenses or amount data', category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status) && !r.text?.includes('Private hotel amount') && !r.text?.includes('780'), detail: `status ${r.status}, private expense title hidden ${!r.text?.includes('Private hotel amount')}, amount hidden ${!r.text?.includes('780')}` });
   r = await http('DELETE', `/trips/${fixtures.victimTripId}/expenses/${fixtures.attackerExpenseId}`, { token: tokens.victim });
   const crossTripExpenseStillExists = !!(await prisma.expense.findUnique({ where: { id: fixtures.attackerExpenseId }, select: { id: true } }));
   check({ id: 'B8', name: 'Changing a nested expense URL ID cannot target another trip', category: 'access-control', severity: 'high', pass: r.status === 404 && crossTripExpenseStillExists, detail: `status ${r.status}, foreign expense preserved ${crossTripExpenseStillExists}` });
