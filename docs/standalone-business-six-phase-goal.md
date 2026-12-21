@@ -4,7 +4,7 @@
 
 **Current status:** Phase 1 remains active. The proposed KYC changes are in open draft PR [#72](https://github.com/techzolotechnology/PackNSync1.0/pull/72) and are not live. The separate share Worker is deployed and currently passes its live route checks.
 
-**Latest Android evidence (21 Dec 2026):** Expo Android bundles succeeded for customer and host, but current-source native APK builds failed in Windows CMake/Ninja while creating the safe-area codegen directory. A customer debug APK made by skipping CMake installed but crashed because `PlatformConstants` was missing; the host app was not installed. The SDK now has CMake 3.31.6/Ninja 1.12.1, but Windows long-path support remains disabled and the build shell is not elevated. No current-source app UI, sign-in or OTP flow was validated on the virtual device. Phase 1 remains active; OTP delivery, signed-in flows, legal/privacy review, production KYC/storage gates and Play-signed app-link handoff remain open.
+**Latest Android evidence (21 Dec 2026):** Current-source customer and host debug QA APKs were built and installed on `emulator-5554`; customer home and host sign-in rendered, and each launch offer dialog could be dismissed. The available AVD identifies as generic `sdk_gphone64_x86_64`, not a verified Pixel 7 image. No OTP, authenticated account, upload or payment flow was exercised. These debug artifacts are QA-only and were not submitted to Play Console. This supersedes earlier native-startup/build failures for basic launch only. Phase 1 remains active; OTP delivery, signed-in flows, legal/privacy review, production KYC/storage gates and Play-signed app-link handoff remain open.
 
 ## Gate 0 — Required product changes
 

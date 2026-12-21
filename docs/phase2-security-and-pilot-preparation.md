@@ -47,8 +47,15 @@ For every issue, capture a sanitized request summary, response status, before/af
 ## Current preparation evidence
 
 - Existing integration-branch regression evidence: 48/48 scoped black-box assertions passed twice on disposable PostgreSQL after all 39 migrations; root Vitest previously passed 428/428. These checks cover selected auth, KYC, URL/ID tampering, SQL-shaped input, privacy, rates, payment webhook tampering, and concurrency cases. They are not the complete matrix above.
-- Current-source Pixel 7 AVD attempt found a customer startup crash. This is a Phase 1 blocker and prevents Phase 2 execution.
+- Current-source customer and host debug QA APKs have since launched on the available generic x86_64 AVD; see the dated refresh below. This clears only the basic-startup smoke blocker, not the remaining Phase 1 gates.
 - No Phase 2 participant pilot or production security probe has been run.
+
+## Current-source AVD and disposable-database refresh — 21 December 2026
+
+- On revision `1620baf475c7a6bf484a9650da990c046d1e9d1b`, with the user's explicit QA-build approval, customer and host debug APKs were built and installed on AVD `emulator-5554`. A generated Android build file used a local CMake staging-directory workaround; no tracked app build configuration was changed. These are debug QA artifacts, not production builds, and nothing was submitted to Play Console.
+- The available AVD identifies as `sdk_gphone64_x86_64`; it is not verified as a Pixel 7 image. Customer home rendered and its launch offer dialog could be dismissed. Host launch offer and sign-in screen rendered. No OTP, account, upload, payment or authenticated flow was exercised. The screenshots are local QA evidence under `qa-screenshots/` and are not release artifacts.
+- Root workspace Vitest passed **76 files / 466 tests**; customer app tests passed **8/8**; host app tests passed **21/21**. The local black-box security runner passed **48/48 assertions in each of two runs** against a loopback-only API and disposable PostgreSQL 18.7 database after all 39 Prisma migrations. Coverage included selected auth/session, KYC authorization and URL tampering, SQL-shaped inputs, nested ID changes, guest poll privacy, rate limits, payment/webhook tampering and concurrent KYC decision races. Database checks after both runs found zero users, `TripPoll` rows or `TripPollVote` rows; temporary local credentials were deleted and the database server was stopped.
+- This is stronger current-source smoke and database-backed evidence than earlier build-failure entries, which are superseded for basic app startup and this specific security suite. It does **not** complete the Phase 1 release, legal/privacy, production storage/deletion, authenticated OTP, or Play-signed app-link gates. It also does not complete the Phase 2 route-by-role security matrix, ZAP/MobSF staging scans, participant sessions, or activation/retention measurements. No production target or customer data was tested.
 
 ## CI coverage audit — 21 December 2026
 
