@@ -24,6 +24,7 @@ The alert totals are not six independent vulnerabilities per route: 77 repeated 
 
 ## Decision and follow-up
 
+- Android manifest review found `android.permission.SYSTEM_ALERT_WINDOW` in both installed QA packages. Neither app source calls an overlay API. Added Expo `android.blockedPermissions` entries for both apps and a config check (`node scripts/check-android-permissions.mjs`). The current installed APKs still contain the permission; a new native build and merged-manifest inspection are required to verify removal. That build is held for the user's required screen review and explicit approval.
 - Do not patch production security headers from this preview-only result. The GitHub Pages deployment path and current Vite preview do not demonstrate the headers sent by the live site, so a local finding cannot establish production exposure.
 - Next required evidence is an authorized ZAP passive/baseline scan against an owned staging hostname and a direct check of that staging origin's response headers. The repository's staging target guard must remain enabled. No staging hostname was available during this run.
 - MobSF review of current Android packages, complete API route-by-role coverage, and the Phase 1 KYC/link/release gates also remain open. This scan does not complete Phase 2 and is not an independent penetration-test certification.

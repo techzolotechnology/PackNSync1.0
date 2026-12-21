@@ -14,6 +14,9 @@
     "android": {
       "package": "com.packandsync.app",
       "versionCode": 19,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "intentFilters": [
         {
           "action": "VIEW",
