@@ -20,6 +20,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Test ZAP target safety guard
+        run: node --test security-tests/validate-zap-target.test.mjs
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:

@@ -61,9 +61,16 @@ The successful isolated CI run proves the checks listed here passed on the recor
 | SQL and input injection | SQL-shaped trip search/IDs and poll content/IDs, object input, mass-assignment, oversized body and synthetic document upload checks | Not exhaustive across every query/body field, sorting parameter, duplicate/encoded parameter, or API route |
 | KYC and private evidence | Disposable PostgreSQL flow checks consent, synthetic document sides, duplicate submission, reviewer access, audit, decision cleanup, RC expiry and notifications | Cloudinary is stubbed in memory; real provider ACL, region, backups, signed URL behavior, production deletion and logs are not tested |
 | Trip Pakki Hai and links | Poll privacy/rate limits, SQL-shaped data, ID tampering, invite rotation, web/app URL response and Android parser checks | No complete browser/AVD user journey, no installed Play-signed OS handoff, and no consented real-group sessions |
-| Abuse and operations | Auth and poll rate limits, request-size rejection, headers/CORS and selected concurrency/settlement regressions | Search/AI/upload/invite abuse budgets, dependency runtime monitoring, full-route ZAP scan, MobSF scan and production incident readiness remain unverified |
+| Abuse and operations | Auth and poll rate limits, request-size rejection, headers/CORS and selected concurrency/settlement regressions | Search/AI/upload/invite abuse budgets, dependency runtime monitoring, staging ZAP baseline, private MobSF scan and production incident readiness remain unverified |
 
 Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki Hai acceptance thresholds are measured with consented groups. Do not use production data for attack testing.
+
+## Scanner scope correction — 21 December 2026
+
+- Changed the ZAP baseline workflow from an automatic live-site crawl to a manual workflow that requires an HTTPS `staging.pickandsync.com` target and rejects production or unrelated hosts before scanning. This keeps future scans inside the approved owned-staging boundary.
+- The workflow change is a safety guard only; no ZAP scan was run because no owned staging hostname was provided or verified. No scan result is claimed.
+- Added CI coverage for the scanner target guard. The guard test passed **10/10** cases, accepting owned HTTPS staging hosts and rejecting production, HTTP, lookalike hosts, credentials, non-default ports, query/fragment URLs, and malformed input. Both GitHub workflow YAML files parsed and `git diff --check` passed.
+- MobSF remains a private local scan requirement. No Android APK was sent to a hosted scanner; this workstation does not currently have a verified private MobSF runtime. The approved QA APKs are debug-signed, so they cannot be represented as production artifacts.
 
 ## Follow-up work — 21 December 2026
 

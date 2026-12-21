@@ -4,9 +4,9 @@ This guide records how to use MobSF, ZAP, and SafeLine with the current deployme
 
 ## OWASP ZAP
 
-`.github/workflows/security-zap-baseline.yml` runs ZAP's passive baseline against `https://pickandsync.com/` when this security branch is updated, or when manually started from GitHub Actions. It crawls pages and evaluates observed responses; it does not run ZAP's active attack scan. Findings are uploaded as the `pickandsync-zap-baseline` workflow artifact and do not automatically block deployment or create issues. Review each finding before changing the ZAP rules.
+`.github/workflows/security-zap-baseline.yml` is manual-only. Supply an HTTPS URL on `staging.pickandsync.com` or one of its subdomains. The workflow rejects production and unrelated hosts before starting ZAP. It performs a passive baseline crawl, not an active attack scan. Findings are uploaded as the `pickandsync-zap-baseline` workflow artifact and do not automatically block deployment or create issues. Review each finding before changing the ZAP rules. Run it only when that staging target is owned by PickAndSync and contains no production data.
 
-The current workflow targets the public website only. Do not point an active scan at production. To assess authenticated flows or the API, use an isolated staging environment and a scoped API definition/test account; never place real user data or production credentials in scan artifacts.
+The workflow is unauthenticated and covers only pages reachable by the baseline crawler. It does not test the API's full route matrix, authenticated roles, or active injection behavior. For those checks, use an isolated staging environment and synthetic test accounts; never place real user data or production credentials in scan artifacts.
 
 ## MobSF (Mobile Security Framework)
 
