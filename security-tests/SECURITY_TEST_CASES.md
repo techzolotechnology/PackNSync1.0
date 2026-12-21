@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **115 / 115 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A48 cover admin earnings/top-up/blog access and actions, stale-MFA rejection, payout idempotency, malformed input and SQL-shaped admin URL IDs; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race; D7–D8 cover pending user-story privacy. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
+Latest local disposable-PostgreSQL run: **120 / 120 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A48 cover admin earnings/top-up/blog access and actions, stale-MFA rejection, payout idempotency, malformed input and SQL-shaped admin URL IDs; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race; D7–D13 cover pending-blog privacy, author-only history, script rejection, mass-assignment rejection, and fail-closed moderation. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
 
 ---
 
@@ -150,6 +150,11 @@ Latest local disposable-PostgreSQL run: **115 / 115 passing** on PostgreSQL 18.7
 | D6 | Save a guest vote, then read the poll with a different browser key. | The guest's budget is absent, the browser key is stored only as a hash, and responses are `private, no-store`. | high |
 | D7 | Request a pending synthetic blog story from the public detail route. | 404; pending story body is absent. | high |
 | D8 | Request the public blog index while a synthetic story is pending. | Index omits the pending story title and body. | high |
+| D9 | Request blog submission history as an author who does not own the pending draft. | 200 with no foreign story, title, or body. | high |
+| D10 | Submit a user story with `status: PUBLISHED` as an extra field. | 400; no story row is created. | high |
+| D11 | Submit a script tag in the plain-text story body. | 400 before moderation/persistence; no story row is created. | high |
+| D12 | Submit valid text while the moderation provider is unconfigured. | 201 only as a private `PENDING`, `screened=false` draft; it is not published. | high |
+| D13 | Read the author's own pending draft from submission history. | Draft metadata is returned to its author; body is omitted and public routes do not expose it. | medium |
 
 ## E. Payment integrity
 

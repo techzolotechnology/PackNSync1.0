@@ -104,8 +104,8 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | GET | `/api/aviation/inquiries/my` | Signed-in user | — | `backend/src/routes/aviation.routes.js:12` |
 | GET | `/api/blog/posts` | Public; verify route-specific policy in source | D8 | `backend/src/routes/blog.routes.js:44` |
 | GET | `/api/blog/posts/:id` | Public; verify route-specific policy in source | D7, A48 | `backend/src/routes/blog.routes.js:53` |
-| GET | `/api/blog/submissions` | Signed-in user | — | `backend/src/routes/blog.routes.js:63` |
-| POST | `/api/blog/submissions` | Signed-in user | — | `backend/src/routes/blog.routes.js:71` |
+| GET | `/api/blog/submissions` | Signed-in user | D9, D13 | `backend/src/routes/blog.routes.js:63` |
+| POST | `/api/blog/submissions` | Signed-in user | D10–D12 | `backend/src/routes/blog.routes.js:71` |
 | POST | `/api/explore/chat` | Guest or signed-in user | — | `backend/src/routes/explore.routes.js:39` |
 | GET | `/api/explore/chat/:sessionId` | Guest or signed-in user | — | `backend/src/routes/explore.routes.js:44` |
 | POST | `/api/explore/chat/clear` | Guest or signed-in user | — | `backend/src/routes/explore.routes.js:42` |

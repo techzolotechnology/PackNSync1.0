@@ -76,6 +76,8 @@ const exactCases = new Map([
     ['GET /api/reports/mine', 'A12'],
     ['GET /api/blog/posts', 'D8'],
     ['GET /api/blog/posts/:id', 'D7, A48'],
+    ['GET /api/blog/submissions', 'D9, D13'],
+    ['POST /api/blog/submissions', 'D10–D12'],
     ['GET /api/reports/:id', 'B20'],
     ['POST /api/reports/:id/messages', 'B21'],
     ['GET /api/admin/reports/:id', 'B34'],
