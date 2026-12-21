@@ -298,3 +298,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 
 - Public website home and `https://api.pickandsync.com/health` returned HTTP **200**. Both responses included HSTS, Content-Security-Policy, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, and `Referrer-Policy: no-referrer`.
 - This was an ordinary unauthenticated GET only. No injection, URL tampering, authenticated request, or write was sent to production. Header presence is a baseline check, not proof that the policies are complete or that the services are free of vulnerabilities.
+
+## Frontend and app export validation — 21 December 2026
+
+- `npm run build:frontend` succeeded for the website. Vite emitted its existing dynamic/static import chunking warning; the production bundle completed successfully.
+- Customer and host Expo web exports both succeeded from the current branch. These prove frontend bundles can be produced; they do not prove native Android startup, responsive device layouts, login/OTP, or live backend flows.
+- Native APK and AVD validation remain pending for the current source revision. No release build or Play submission was made.
