@@ -343,8 +343,23 @@ async function run(ctx) {
   check({ id: 'P2', name: 'Trip poll endpoint is rate limited', category: 'hardening', severity: 'medium', pass: pollThrottled, detail: `last status ${pollRequestStatus}` });
 
   // E. Payment integrity
+  const attackerWallet = await prisma.wallet.findUnique({ where: { userId: users.attacker.id } });
+  const attackerSpendCount = await prisma.walletTransaction.count({ where: { walletId: attackerWallet.id, type: 'SPEND' } });
+  const attackerPaymentCount = await prisma.payment.count({ where: { userId: users.attacker.id } });
+  const attackerBookingBefore = await prisma.rentalBooking.findUnique({ where: { id: fixtures.attackerBookingId }, select: { status: true, totalPrice: true } });
+  const attackerBalanceBefore = attackerWallet.balance;
   r = await http('POST', `/rentals/bookings/${fixtures.attackerBookingId}/pay`, { token: atk, body: { method: 'wallet', expectedAmount: 1 } });
-  check({ id: 'E1', name: 'Cannot pay a booking for the wrong (tiny) amount', category: 'payment', severity: 'critical', pass: !(r.status === 200 && r.json?.success !== false), detail: `status ${r.status}` });
+  const attackerBookingAfter = await prisma.rentalBooking.findUnique({ where: { id: fixtures.attackerBookingId }, select: { status: true } });
+  const attackerWalletAfter = await prisma.wallet.findUnique({ where: { userId: users.attacker.id } });
+  const attackerSpendCountAfter = await prisma.walletTransaction.count({ where: { walletId: attackerWallet.id, type: 'SPEND' } });
+  const attackerPaymentCountAfter = await prisma.payment.count({ where: { userId: users.attacker.id } });
+  const underpaymentRejectedWithoutMutation = r.status === 409
+    && attackerBookingBefore.status === 'CONFIRMED'
+    && attackerBookingAfter?.status === 'CONFIRMED'
+    && attackerWalletAfter?.balance === attackerBalanceBefore
+    && attackerSpendCountAfter === attackerSpendCount
+    && attackerPaymentCountAfter === attackerPaymentCount;
+  check({ id: 'E1', name: 'Wrong (tiny) expected booking amount is rejected without charge or state change', category: 'payment', severity: 'critical', pass: underpaymentRejectedWithoutMutation, detail: `status ${r.status}, booking ${attackerBookingBefore.status}->${attackerBookingAfter?.status}, wallet unchanged ${attackerWalletAfter?.balance === attackerBalanceBefore}, spends ${attackerSpendCount}->${attackerSpendCountAfter}, payments ${attackerPaymentCount}->${attackerPaymentCountAfter}` });
   r = await http('POST', '/wallet/topup/verify', { token: atk, body: { orderId: fixtures.victimTopupOrderId } });
   check({ id: 'E2', name: "Cannot verify another user's top-up order", category: 'payment', severity: 'high', pass: [403, 404].includes(r.status), detail: `status ${r.status}` });
   const beforeResponse = await http('GET', '/wallet', { token: vic });
