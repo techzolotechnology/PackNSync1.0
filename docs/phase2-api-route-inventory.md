@@ -246,7 +246,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | GET | `/api/verifications/policies/status` | Signed-in user | — | `backend/src/routes/verification.routes.js:22` |
 | POST | `/api/verifications/rc/upload` | Signed-in user | — | `backend/src/routes/verification.routes.js:19` |
 | GET | `/api/verifications/status` | Signed-in user | A11, B15 | `backend/src/routes/verification.routes.js:20` |
-| POST | `/api/verifications/submit` | Signed-in user | — | `backend/src/routes/verification.routes.js:18` |
+| POST | `/api/verifications/submit` | Signed-in user | B62 | `backend/src/routes/verification.routes.js:18` |
 | POST | `/api/waitlist` | Public; verify route-specific policy in source | — | `backend/src/routes/waitlist.routes.js:6` |
 | GET | `/api/wallet` | Signed-in user | — | `backend/src/routes/wallet.routes.js:14` |
 | POST | `/api/wallet/topup` | Signed-in user | E4 | `backend/src/routes/wallet.routes.js:16` |

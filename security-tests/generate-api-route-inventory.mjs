@@ -83,6 +83,7 @@ const exactCases = new Map([
     ['PATCH /api/admin/blog/posts/:id', 'A45–A48'],
     ['GET /api/verifications/status', 'A11, B15'],
     ['POST /api/verifications/:id/withdraw', 'B16, B17'],
+    ['POST /api/verifications/submit', 'B62'],
     ['GET /api/admin/verifications', 'B14'],
     ['GET /api/admin/verification-documents/:id', 'A52, B10, B11'],
     ['PUT /api/admin/verifications/:id/approve', 'B12, B13, B17'],

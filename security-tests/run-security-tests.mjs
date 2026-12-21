@@ -590,6 +590,21 @@ async function run(ctx) {
   await spoofedAvatarResponse.text();
   const avatarAfterSpoofedUpload = (await prisma.user.findUnique({ where: { id: users.attacker.id }, select: { avatarUrl: true } }))?.avatarUrl;
   check({ id: 'B58', name: 'Avatar route rejects spoofed image content before profile update', category: 'upload', severity: 'medium', pass: spoofedAvatarResponse.status === 400 && avatarAfterSpoofedUpload === avatarBeforeOversizeUpload, detail: `status ${spoofedAvatarResponse.status}, avatar unchanged ${avatarAfterSpoofedUpload === avatarBeforeOversizeUpload}` });
+  const attackerVerificationCountBeforeSpoof = await prisma.verification.count({ where: { userId: users.attacker.id } });
+  const spoofedVerificationUpload = new FormData();
+  spoofedVerificationUpload.append('documentType', 'AADHAAR_FRONT');
+  spoofedVerificationUpload.append('consent', 'true');
+  spoofedVerificationUpload.append('redactionMasks', JSON.stringify([
+    { x: 0.1, y: 0.1, width: 0.25, height: 0.08 },
+    { x: 0.6, y: 0.6, width: 0.2, height: 0.12 },
+  ]));
+  spoofedVerificationUpload.append('document', new Blob(['synthetic html, not an image'], { type: 'image/png' }), 'synthetic.png');
+  const cleanupQueueCountBeforeSpoof = await prisma.privateDocumentCleanup.count();
+  const spoofedVerificationResponse = await fetch(`${API}/verifications/submit`, { method: 'POST', headers: { Authorization: `Bearer ${atk}` }, body: spoofedVerificationUpload });
+  await spoofedVerificationResponse.text();
+  const attackerVerificationCountAfterSpoof = await prisma.verification.count({ where: { userId: users.attacker.id } });
+  const cleanupQueueCountAfterSpoof = await prisma.privateDocumentCleanup.count();
+  check({ id: 'B62', name: 'Identity verification upload rejects image-MIME spoofing before storing a document', category: 'upload', severity: 'high', pass: spoofedVerificationResponse.status === 400 && attackerVerificationCountAfterSpoof === attackerVerificationCountBeforeSpoof && cleanupQueueCountAfterSpoof === cleanupQueueCountBeforeSpoof, detail: `status ${spoofedVerificationResponse.status}, verification rows ${attackerVerificationCountBeforeSpoof}->${attackerVerificationCountAfterSpoof}, cleanup queue unchanged ${cleanupQueueCountBeforeSpoof}->${cleanupQueueCountAfterSpoof}` });
   r = await http('GET', `/users/me/business?userId=${users.victim.id}`, { token: atk });
   check({ id: 'B50', name: 'Business profile lookup ignores a tampered foreign user ID', category: 'access-control', severity: 'high', pass: r.status === 200 && r.json?.data === null && !r.text.includes(fixtures.victimBusinessCanary), detail: `status ${r.status}, private business profile hidden from caller` });
   r = await http('PUT', '/users/me/business', { token: atk, body: { userId: users.victim.id, hostType: 'RENTAL_SHOP', businessName: 'Attacker synthetic shop', address: 'Synthetic caller address', contactNumber: '+911234567891', registrationReference: 'CALLER-SYNTHETIC' } });
