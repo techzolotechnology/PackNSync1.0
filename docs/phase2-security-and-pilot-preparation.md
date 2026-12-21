@@ -293,3 +293,8 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Fixed the hourly retention sweep summary so successful orphan-upload cleanup cannot subtract from and conceal a failed deletion for a reviewed verification document. The underlying document reference remains intact for retry, and the pending-deletion count remains accurate.
 - Added a mixed-outcome regression (verification deletion fails while an orphan cleanup succeeds). Focused retention suite passed **10/10**; full workspace passed **78 files / 488 tests**; the two touched files linted cleanly; `git diff --check` passed.
 - This improves retention operations reporting only. It does not substitute for a live Cloudinary deletion/retry check, current-source APK QA, or the disposable-database black-box security run; Phase 1 and Phase 2 remain open.
+
+## Read-only production security-header baseline — 21 December 2026
+
+- Public website home and `https://api.pickandsync.com/health` returned HTTP **200**. Both responses included HSTS, Content-Security-Policy, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, and `Referrer-Policy: no-referrer`.
+- This was an ordinary unauthenticated GET only. No injection, URL tampering, authenticated request, or write was sent to production. Header presence is a baseline check, not proof that the policies are complete or that the services are free of vulnerabilities.
