@@ -15,6 +15,7 @@
     "apps/host-mobile"
   ],
   "overrides": {
+    "plist": "5.0.1",
     "@expo/fingerprint": {
       "minimatch": "$minimatch"
     },

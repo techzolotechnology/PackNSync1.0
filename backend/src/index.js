@@ -7,7 +7,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import { cookieCsrfOrigin } from './middleware/cookieCsrfOrigin.middleware.js';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { Server } from 'socket.io';
 import dotenv from 'dotenv';
 import os from 'os';

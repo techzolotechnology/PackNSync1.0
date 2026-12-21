@@ -1,5 +1,5 @@
 import express, { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { authenticate } from '../middleware/auth.middleware.js';
 import { AppError } from '../utils/AppError.js';
 import { prisma } from '../utils/prisma.js';

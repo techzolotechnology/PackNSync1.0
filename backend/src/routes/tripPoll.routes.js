@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { createHash } from 'node:crypto';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';

@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 
 const limitMessage = (message) => ({ success: false, message });
 
@@ -20,7 +20,7 @@ export const paidApiLimiter = rateLimit({
     max: 40,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => (req.user?.id ? `user:${req.user.id}` : `ip:${req.ip}`),
+    keyGenerator: (req) => (req.user?.id ? `user:${req.user.id}` : `ip:${ipKeyGenerator(req.ip)}`),
     message: limitMessage('Explore limit reached. Please try again later.'),
 });
 
@@ -30,7 +30,7 @@ export const tripMediaImportLimiter = rateLimit({
     max: 8,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => (req.user?.id ? `trip-media:${req.user.id}` : `ip:${req.ip}`),
+    keyGenerator: (req) => (req.user?.id ? `trip-media:${req.user.id}` : `ip:${ipKeyGenerator(req.ip)}`),
     message: limitMessage('You have reached the hourly travel-inspiration import limit. Try again later.'),
 });
 

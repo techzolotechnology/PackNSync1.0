@@ -1,5 +1,5 @@
 import { json, Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { parseGrowthEvent } from '../../../shared/websiteGrowth.mjs';
 import { prisma } from '../utils/prisma.js';
 
