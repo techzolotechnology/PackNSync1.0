@@ -385,6 +385,19 @@ async function run(ctx) {
   const sqlShapedUserRows = sqlShapedUserSearch.json?.data || [];
   check({ id: 'B75', name: 'Admin user search treats SQL-shaped input as literal text', category: 'injection', severity: 'high', pass: sqlShapedUserSearch.status === 200 && sqlShapedUserRows.length === 0 && sqlShapedUserSearch.json?.pagination?.total === 0, detail: `status ${sqlShapedUserSearch.status}; returned rows ${sqlShapedUserRows.length}; total ${sqlShapedUserSearch.json?.pagination?.total}` });
 
+  const privateTripOwnerDetail = await http('GET', `/trips/${fixtures.victimTripId}`, { token: vic });
+  const privateTripPendingDetail = await http('GET', `/trips/${fixtures.victimTripId}`, { token: atk });
+  const outsiderToken = sign(users.expenseOwner.id);
+  const privateTripOutsiderDetail = await http('GET', `/trips/${fixtures.victimTripId}`, { token: outsiderToken });
+  const sqlShapedTripDetail = await http('GET', '/trips/%27%20OR%20%271%27%3D%271--', { token: outsiderToken });
+  check({ id: 'B76', name: 'Private trip detail enforces URL-ID access and hides trips from outsiders', category: 'access-control', severity: 'high', pass: privateTripOwnerDetail.status === 200 && privateTripOwnerDetail.json?.data?.id === fixtures.victimTripId && privateTripPendingDetail.status === 200 && privateTripPendingDetail.json?.data?.id === fixtures.victimTripId && privateTripOutsiderDetail.status === 404 && !privateTripOutsiderDetail.text?.includes('Victim private trip') && sqlShapedTripDetail.status === 404, detail: `owner/pending/outsider/SQL-ID statuses ${privateTripOwnerDetail.status}/${privateTripPendingDetail.status}/${privateTripOutsiderDetail.status}/${sqlShapedTripDetail.status}; outsider title hidden ${!privateTripOutsiderDetail.text?.includes('Victim private trip')}` });
+
+  const privateTripChatOwner = await http('GET', `/trips/${fixtures.victimTripId}/messages`, { token: vic });
+  const privateTripChatPending = await http('GET', `/trips/${fixtures.victimTripId}/messages`, { token: atk });
+  const privateTripChatOutsider = await http('GET', `/trips/${fixtures.victimTripId}/messages`, { token: outsiderToken });
+  const sqlShapedTripChat = await http('GET', '/trips/%27%20OR%20%271%27%3D%271--/messages', { token: outsiderToken });
+  check({ id: 'B77', name: 'Private trip chat blocks outsiders and SQL-shaped URL-ID tampering', category: 'access-control', severity: 'high', pass: privateTripChatOwner.status === 200 && privateTripChatOwner.text?.includes(fixtures.privateChatCanary) && privateTripChatPending.status === 403 && !privateTripChatPending.text?.includes(fixtures.privateChatCanary) && privateTripChatOutsider.status === 403 && !privateTripChatOutsider.text?.includes(fixtures.privateChatCanary) && sqlShapedTripChat.status === 404, detail: `owner/pending/outsider/SQL-ID statuses ${privateTripChatOwner.status}/${privateTripChatPending.status}/${privateTripChatOutsider.status}/${sqlShapedTripChat.status}; private canary absent from denied responses ${!privateTripChatPending.text?.includes(fixtures.privateChatCanary) && !privateTripChatOutsider.text?.includes(fixtures.privateChatCanary)}` });
+
   // A. Authentication & session
   check({ id: 'A1', name: 'Protected route rejects no token', category: 'auth', severity: 'high', pass: (await http('GET', '/wallet')).status === 401 });
   const protectedRouteProbes = [

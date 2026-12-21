@@ -366,3 +366,19 @@ the unique synthetic test tag through an authorized fresh-MFA admin request.
 Because the literal string does not exist in any seeded user's profile, the
 expected result is an empty list and zero total rows. A widened result indicates
 query construction or filtering behavior that needs investigation.
+
+### B76 — Private trip detail URL-ID access boundary
+
+The disposable-PostgreSQL HTTP runner checks a synthetic private trip as its
+organizer, a pending member, and an unrelated signed-in user. The organizer and
+pending member can view the trip under the current product policy; the outsider
+gets 404 without the private title. A SQL-shaped trip ID must also resolve to
+404. The requests are read-only and use only synthetic fixtures.
+
+### B77 — Private trip chat outsider and URL-ID boundary
+
+The disposable-PostgreSQL HTTP runner requests the synthetic private trip's chat
+as its organizer, pending member, and an unrelated signed-in user, then repeats
+the outsider request with a SQL-shaped trip ID. Only the organizer can read the
+seeded private message; pending members and outsiders get 403, and the SQL-shaped
+ID gets 404. Denied responses must not include the private-message canary.

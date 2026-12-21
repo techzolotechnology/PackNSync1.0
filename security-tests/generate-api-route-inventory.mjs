@@ -88,6 +88,8 @@ const exactCases = new Map([
     ['GET /api/wallet', 'B72'],
     ['GET /api/wallet/transactions', 'B72'],
     ['GET /api/trips/mine', 'B73'],
+    ['GET /api/trips/:id', 'B76'],
+    ['GET /api/trips/:id/messages', 'B18, B19, B77'],
     ['GET /api/admin/users', 'B74, B75'],
     ['GET /api/admin/trips', 'B74'],
     ['GET /api/admin/hosts', 'B74'],
