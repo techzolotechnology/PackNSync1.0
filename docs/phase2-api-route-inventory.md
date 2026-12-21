@@ -37,10 +37,10 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | GET | `/api/admin/inspections/:bookingId/images/:imageId` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/adminInspections.routes.js:12` |
 | POST | `/api/admin/inspections/:bookingId/review` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/adminInspections.routes.js:14` |
 | DELETE | `/api/admin/messages/:id` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:38` |
-| GET | `/api/admin/offers` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOffers.routes.js:34` |
-| POST | `/api/admin/offers` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOffers.routes.js:77` |
-| POST | `/api/admin/offers/:id/end` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOffers.routes.js:154` |
-| POST | `/api/admin/offers/preview` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOffers.routes.js:65` |
+| GET | `/api/admin/offers` | ADMIN + recent MFA (inherited from /api/admin) | B64 | `backend/src/routes/adminOffers.routes.js:34` |
+| POST | `/api/admin/offers` | ADMIN + recent MFA (inherited from /api/admin) | B64 | `backend/src/routes/adminOffers.routes.js:77` |
+| POST | `/api/admin/offers/:id/end` | ADMIN + recent MFA (inherited from /api/admin) | B64 | `backend/src/routes/adminOffers.routes.js:154` |
+| POST | `/api/admin/offers/preview` | ADMIN + recent MFA (inherited from /api/admin) | B64 | `backend/src/routes/adminOffers.routes.js:65` |
 | GET | `/api/admin/overview` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:36` |
 | GET | `/api/admin/payments` | ADMIN + recent MFA (inherited from /api/admin) | B63 | `backend/src/routes/admin.routes.js:650` |
 | POST | `/api/admin/payments/:id/refund` | ADMIN + recent MFA (inherited from /api/admin) | B63 | `backend/src/routes/admin.routes.js:666` |

@@ -274,6 +274,21 @@ async function run(ctx) {
   const paymentAfterUnauthorizedRefund = await prisma.payment.findUnique({ where: { id: fixtures.victimSucceededPaymentId }, select: { status: true } });
   check({ id: 'B63', name: 'Payment listing and refund require admin authorization with fresh MFA', category: 'auth', severity: 'critical', pass: paymentListAsUser.status === 403 && paymentRefundAsUser.status === 403 && paymentRefundWithStaleMfa.status === 403 && paymentBeforeUnauthorizedRefund?.status === 'succeeded' && paymentAfterUnauthorizedRefund?.status === 'succeeded', detail: `list/user-refund/stale-MFA-refund statuses ${paymentListAsUser.status}/${paymentRefundAsUser.status}/${paymentRefundWithStaleMfa.status}; succeeded payment unchanged ${paymentBeforeUnauthorizedRefund?.status === 'succeeded' && paymentAfterUnauthorizedRefund?.status === 'succeeded'}` });
 
+  const offerProbeTitle = `Unauthorized synthetic offer ${tag}`;
+  const offerProbeBody = { kind: 'CREDIT', title: offerProbeTitle, message: 'Synthetic authorization boundary probe', audience: 'SELECTED', userIds: [users.victim.id], creditAmount: 75 };
+  const victimOfferBeforeAdminProbe = await prisma.offer.findUnique({ where: { id: fixtures.victimOfferId }, select: { status: true } });
+  const victimWalletBeforeAdminOfferProbe = await prisma.wallet.findUnique({ where: { userId: users.victim.id }, select: { balance: true, promoBalance: true } });
+  const adminOfferListAsUser = await http('GET', '/admin/offers', { token: atk });
+  const adminOfferPreviewAsUser = await http('POST', '/admin/offers/preview', { token: atk, body: { audience: 'SELECTED', userIds: [users.victim.id] } });
+  const adminOfferCreateAsUser = await http('POST', '/admin/offers', { token: atk, body: offerProbeBody });
+  const adminOfferEndAsUser = await http('POST', `/admin/offers/${fixtures.victimOfferId}/end`, { token: atk, body: {} });
+  const adminOfferEndWithStaleMfa = await http('POST', `/admin/offers/${fixtures.victimOfferId}/end`, { token: tokens.adminStaleMfa, body: {} });
+  const unauthorizedOfferRows = await prisma.offer.findMany({ where: { title: offerProbeTitle }, select: { id: true } });
+  unauthorizedOfferRows.forEach(({ id }) => createdOfferIds.push(id));
+  const victimOfferAfterAdminProbe = await prisma.offer.findUnique({ where: { id: fixtures.victimOfferId }, select: { status: true } });
+  const victimWalletAfterAdminOfferProbe = await prisma.wallet.findUnique({ where: { userId: users.victim.id }, select: { balance: true, promoBalance: true } });
+  check({ id: 'B64', name: 'Offer listing, preview, create and end require admin authorization with fresh MFA', category: 'auth', severity: 'critical', pass: adminOfferListAsUser.status === 403 && adminOfferPreviewAsUser.status === 403 && adminOfferCreateAsUser.status === 403 && adminOfferEndAsUser.status === 403 && adminOfferEndWithStaleMfa.status === 403 && unauthorizedOfferRows.length === 0 && victimOfferBeforeAdminProbe?.status === 'ACTIVE' && victimOfferAfterAdminProbe?.status === 'ACTIVE' && victimWalletBeforeAdminOfferProbe?.balance === victimWalletAfterAdminOfferProbe?.balance && victimWalletBeforeAdminOfferProbe?.promoBalance === victimWalletAfterAdminOfferProbe?.promoBalance, detail: `list/preview/create/user-end/stale-MFA-end statuses ${adminOfferListAsUser.status}/${adminOfferPreviewAsUser.status}/${adminOfferCreateAsUser.status}/${adminOfferEndAsUser.status}/${adminOfferEndWithStaleMfa.status}; unauthorized offers ${unauthorizedOfferRows.length}; assigned offer remains ${victimOfferAfterAdminProbe?.status}; wallet unchanged ${victimWalletBeforeAdminOfferProbe?.balance === victimWalletAfterAdminOfferProbe?.balance && victimWalletBeforeAdminOfferProbe?.promoBalance === victimWalletAfterAdminOfferProbe?.promoBalance}` });
+
   // A. Authentication & session
   check({ id: 'A1', name: 'Protected route rejects no token', category: 'auth', severity: 'high', pass: (await http('GET', '/wallet')).status === 401 });
   const protectedRouteProbes = [
