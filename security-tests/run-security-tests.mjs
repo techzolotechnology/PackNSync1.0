@@ -315,6 +315,13 @@ async function run(ctx) {
   const victimPromoAfterAdminProbe = await prisma.wallet.findUnique({ where: { userId: users.victim.id }, select: { promoBalance: true } });
   check({ id: 'B68', name: 'Admin promo credits reject regular users, stale MFA, SQL-shaped IDs and malformed amounts without wallet mutation', category: 'payment', severity: 'critical', pass: promoGrantAsUser.status === 403 && promoGrantWithStaleMfa.status === 403 && sqlShapedPromoTarget.status === 404 && invalidPromoAmount.status === 400 && victimPromoBeforeAdminProbe?.promoBalance === victimPromoAfterAdminProbe?.promoBalance, detail: `user/stale-MFA/SQL-ID/invalid-amount statuses ${promoGrantAsUser.status}/${promoGrantWithStaleMfa.status}/${sqlShapedPromoTarget.status}/${invalidPromoAmount.status}; promo balance unchanged ${victimPromoBeforeAdminProbe?.promoBalance === victimPromoAfterAdminProbe?.promoBalance}` });
 
+  const waitlistAsAnonymous = await http('GET', '/admin/waitlist');
+  const waitlistAsUser = await http('GET', '/admin/waitlist', { token: atk });
+  const waitlistWithStaleMfa = await http('GET', '/admin/waitlist', { token: tokens.adminStaleMfa });
+  const waitlistSqlPage = await http('GET', '/admin/waitlist?page=%27%20OR%201%3D1--', { token: tokens.adminFreshMfa });
+  const waitlistExtremePage = await http('GET', '/admin/waitlist?page=999999999999999999999', { token: tokens.adminFreshMfa });
+  check({ id: 'B69', name: 'Private waitlist data requires fresh admin MFA and SQL-shaped/extreme pagination cannot alter query scope', category: 'privacy', severity: 'high', pass: waitlistAsAnonymous.status === 401 && waitlistAsUser.status === 403 && waitlistWithStaleMfa.status === 403 && waitlistSqlPage.status === 200 && waitlistSqlPage.json?.data?.page === 1 && waitlistSqlPage.headers?.get('cache-control')?.includes('no-store') && waitlistExtremePage.status === 200 && waitlistExtremePage.json?.data?.page === 10000, detail: `anonymous/user/stale-MFA/SQL-page/extreme-page statuses ${waitlistAsAnonymous.status}/${waitlistAsUser.status}/${waitlistWithStaleMfa.status}/${waitlistSqlPage.status}/${waitlistExtremePage.status}; SQL page resolved to ${waitlistSqlPage.json?.data?.page}, extreme page clamped to ${waitlistExtremePage.json?.data?.page}; no-store ${waitlistSqlPage.headers?.get('cache-control')?.includes('no-store')}` });
+
   // A. Authentication & session
   check({ id: 'A1', name: 'Protected route rejects no token', category: 'auth', severity: 'high', pass: (await http('GET', '/wallet')).status === 401 });
   const protectedRouteProbes = [
