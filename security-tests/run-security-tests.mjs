@@ -93,6 +93,9 @@ const makeBooking = (listing, renter, status) => prisma.rentalBooking.create({ d
 async function seed() {
   const attacker = await makeUser({ key: 'attacker', verified: true, balance: 5000 });
   const victim = await makeUser({ key: 'victim', verified: true, balance: 9000 });
+  const victimSucceededPayment = await prisma.payment.create({
+    data: { userId: victim.id, stripePaymentId: `sectest_${tag}_refund_probe`, amount: 1234, currency: 'INR', status: 'succeeded' },
+  });
   const victimPhoneCanary = `synthetic-phone-${tag}`;
   const victimEmergencyCanary = `synthetic-emergency-${tag}`;
   const victimBusinessCanary = `Private synthetic shop ${tag}`;
@@ -207,7 +210,7 @@ async function seed() {
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
     },
-    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, earningId: earning.id, earningAmount: earning.amount, holdEarningId: holdEarning.id, dueSweepEarningId: dueSweepEarning.id, dueSweepAmount: dueSweepEarning.amount, stuckTopupId: stuckTopup.id, pendingBlogId: pendingBlog.id, pendingBlogTitle: pendingBlog.title, privateBlogCanary, victimTripId: trip.id, victimSettlementId: victimSettlement.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, otherMemberExpenseId: otherMemberExpense.id, sharedTripId: sharedTrip.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, victimNotificationId: victimNotification.id, victimNotificationTitle: victimNotification.title, attackerNotificationId: attackerNotification.id, victimPushToken, victimOfferId: victimOffer.id, victimOfferTitle: victimOffer.title, victimPhoneCanary, victimEmergencyCanary, victimBusinessCanary, adminBusinessCanary, privateChatCanary, approvedChatCanary, mfaRaceAdmins, backupRaceAdmin: { id: backupRaceAdmin.id, code: totpAt(backupRaceSecret, currentStep()) }, disableRaceAdmin: { id: disableRaceAdmin.id, code: totpAt(disableRaceSecret, currentStep()) } },
+    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimSucceededPaymentId: victimSucceededPayment.id, earningId: earning.id, earningAmount: earning.amount, holdEarningId: holdEarning.id, dueSweepEarningId: dueSweepEarning.id, dueSweepAmount: dueSweepEarning.amount, stuckTopupId: stuckTopup.id, pendingBlogId: pendingBlog.id, pendingBlogTitle: pendingBlog.title, privateBlogCanary, victimTripId: trip.id, victimSettlementId: victimSettlement.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, otherMemberExpenseId: otherMemberExpense.id, sharedTripId: sharedTrip.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, victimNotificationId: victimNotification.id, victimNotificationTitle: victimNotification.title, attackerNotificationId: attackerNotification.id, victimPushToken, victimOfferId: victimOffer.id, victimOfferTitle: victimOffer.title, victimPhoneCanary, victimEmergencyCanary, victimBusinessCanary, adminBusinessCanary, privateChatCanary, approvedChatCanary, mfaRaceAdmins, backupRaceAdmin: { id: backupRaceAdmin.id, code: totpAt(backupRaceSecret, currentStep()) }, disableRaceAdmin: { id: disableRaceAdmin.id, code: totpAt(disableRaceSecret, currentStep()) } },
   };
 }
 
@@ -253,6 +256,7 @@ async function cleanup() {
   });
   await prisma.verification.deleteMany({ where: { userId: { in: ids } } });
   await prisma.policyAcceptance.deleteMany({ where: { userId: { in: ids } } });
+  await prisma.payment.deleteMany({ where: { userId: { in: ids } } });
   await prisma.wallet.deleteMany({ where: { userId: { in: ids } } });
   await prisma.user.deleteMany({ where: { id: { in: ids } } });
 }
@@ -262,6 +266,13 @@ async function run(ctx) {
   const { users, tokens, fixtures } = ctx;
   const atk = tokens.attacker; const vic = tokens.victim;
   let r;
+
+  const paymentBeforeUnauthorizedRefund = await prisma.payment.findUnique({ where: { id: fixtures.victimSucceededPaymentId }, select: { status: true } });
+  const paymentListAsUser = await http('GET', '/admin/payments', { token: atk });
+  const paymentRefundAsUser = await http('POST', `/admin/payments/${fixtures.victimSucceededPaymentId}/refund`, { token: atk, body: {} });
+  const paymentRefundWithStaleMfa = await http('POST', `/admin/payments/${fixtures.victimSucceededPaymentId}/refund`, { token: tokens.adminStaleMfa, body: {} });
+  const paymentAfterUnauthorizedRefund = await prisma.payment.findUnique({ where: { id: fixtures.victimSucceededPaymentId }, select: { status: true } });
+  check({ id: 'B63', name: 'Payment listing and refund require admin authorization with fresh MFA', category: 'auth', severity: 'critical', pass: paymentListAsUser.status === 403 && paymentRefundAsUser.status === 403 && paymentRefundWithStaleMfa.status === 403 && paymentBeforeUnauthorizedRefund?.status === 'succeeded' && paymentAfterUnauthorizedRefund?.status === 'succeeded', detail: `list/user-refund/stale-MFA-refund statuses ${paymentListAsUser.status}/${paymentRefundAsUser.status}/${paymentRefundWithStaleMfa.status}; succeeded payment unchanged ${paymentBeforeUnauthorizedRefund?.status === 'succeeded' && paymentAfterUnauthorizedRefund?.status === 'succeeded'}` });
 
   // A. Authentication & session
   check({ id: 'A1', name: 'Protected route rejects no token', category: 'auth', severity: 'high', pass: (await http('GET', '/wallet')).status === 401 });

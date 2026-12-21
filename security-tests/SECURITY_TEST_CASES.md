@@ -125,6 +125,7 @@ Latest local disposable-PostgreSQL run before the admin evidence additions: **14
 | B60 | Create/regenerate a private trip invite as a non-owner, reuse a revoked code, or apply one trip's code to another trip. | Non-owner gets 403; old and cross-trip codes get 400; only the regenerated code remains valid and trip membership is unchanged. | high |
 | B61 | As a pending member, post an announcement and change the nested trip/announcement URL to delete the organizer's update. | Create/delete return 403, no unauthorized row is inserted, and the organizer's announcement remains. | high |
 | B62 | Upload HTML bytes to identity verification while declaring `image/png` and a `.png` filename. | Request is rejected with 400; no verification row or storage-cleanup entry is created. | high |
+| B63 | As a normal user, list admin payments or refund a synthetic succeeded payment; repeat the refund with stale admin MFA. | All three requests are denied with 403; payment remains `succeeded`. | critical |
 
 
 | B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404; victim trip's stored title remains unchanged. | high |

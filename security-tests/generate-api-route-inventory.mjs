@@ -75,6 +75,8 @@ const exactCases = new Map([
     ['POST /api/admin/earnings/release-due', 'A31–A34'],
     ['POST /api/admin/earnings/:id/release', 'A26, A27'],
     ['POST /api/admin/earnings/:id/hold', 'A28–A30, A41'],
+    ['GET /api/admin/payments', 'B63'],
+    ['POST /api/admin/payments/:id/refund', 'B63'],
     ['GET /api/admin/wallet/stuck-topups', 'A35, A36'],
     ['POST /api/admin/wallet/topups/:id/recheck', 'A37, A38, A42'],
     ['POST /api/admin/wallet/topups/recheck-all', 'A39, A40'],
