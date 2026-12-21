@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run before A52: **140 / 140 passing** on PostgreSQL 17 UTF-8 with all project migrations applied; see the rental-search follow-up in the Phase 2 preparation ledger. GitHub Actions run [50875426042](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50875426042) passed all four jobs on `3fc003e`, including the A52 disposable-PostgreSQL HTTP check: **24 / 24** anonymous/non-admin requests to sensitive admin evidence routes returned their expected 401/403 gates. This supplements, and does not replace, the 140-case local run.
+Latest local disposable-PostgreSQL run before the admin evidence additions: **140 / 140 passing** on PostgreSQL 17 UTF-8 with all project migrations applied; see the rental-search follow-up in the Phase 2 preparation ledger. GitHub Actions run [50878367831](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50878367831) passed all four jobs on `991082f`, including A52 (28 / 28 expected anonymous/non-admin 401/403 responses across 14 private admin evidence routes) and B59 (pending member self-approval and organizer-removal attempts rejected without changing trip state). The workspace test suite separately passed 79 files / 504 tests.
 
 ---
 
