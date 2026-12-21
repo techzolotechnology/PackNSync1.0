@@ -413,3 +413,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Added A25–A27 to test a normal-user read of the admin earnings route, stale-MFA payout rejection, and two concurrent fresh-MFA attempts to release the same synthetic earning.
 - The black-box API suite passed **92/92** on a loopback-only API backed by disposable PostgreSQL 18.7 after all 39 migrations. The payout race yielded one success and one conflict; database read-back confirmed `RELEASED`, exactly one 1,234-unit host wallet credit, and exactly one matching ledger row. No real payment provider or production data was used.
 - Remaining gaps include the rest of the admin money route matrix, other high-risk routes, browser and native input/upload testing, authorized owned-staging ZAP/MobSF, Phase 1 release gates, and the consented group pilot. Phase 2 remains open.
+
+## Host earnings hold and sweep follow-up — 21 December 2026
+
+- Expanded the admin-money checks to A28–A34: normal-user and stale-MFA hold denial, valid fresh-MFA hold state, normal-user and stale-MFA release-due denial, release-due eligibility and one-time credit, and safe repeat invocation.
+- Updated the generated route inventory and security matrix. The disposable suite currently targets admin money endpoints with synthetic records only; the remaining top-up recheck/provider-stub routes still need coverage.
+- Phase 2 remains open pending the wider route matrix, browser/upload checks, owned staging scans, and a consented group pilot.

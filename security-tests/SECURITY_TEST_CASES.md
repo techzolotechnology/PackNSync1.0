@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **92 / 92 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A27 cover admin payout route authorization, stale-MFA rejection, and concurrent exactly-once host-wallet credit; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
+Latest local disposable-PostgreSQL run: **99 / 99 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A34 cover admin earnings access, stale-MFA rejection, exactly-once payout concurrency, hold authorization/state, and release-due authorization/idempotency; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
 
 ---
 
@@ -59,6 +59,13 @@ Latest local disposable-PostgreSQL run: **92 / 92 passing** on PostgreSQL 18.7 w
 | A25 | Call `GET /admin/earnings` with a valid normal-user token. | 403; no payout records or aggregates are returned. | critical |
 | A26 | Release a synthetic host earning with an admin token whose MFA session is stale. | 403; earning remains pending and host wallet stays unchanged. | critical |
 | A27 | Race two fresh-MFA admin release requests for the same synthetic earning. | Exactly one succeeds and one conflicts; one released status, one wallet credit and one ledger row persist. | critical |
+| A28 | Call `POST /admin/earnings/:id/hold` as a normal user. | 403; pending earning remains unchanged. | critical |
+| A29 | Call the hold route with an admin token whose MFA session is stale. | 403; pending earning remains unchanged. | critical |
+| A30 | Hold a synthetic pending earning with fresh admin MFA and a valid reason. | 200; earning moves to `ON_HOLD` with the expected reason. | high |
+| A31 | Run `POST /admin/earnings/release-due` as a normal user. | 403; eligible earning remains pending. | critical |
+| A32 | Run release-due with an admin token whose MFA session is stale. | 403; eligible earning remains pending. | critical |
+| A33 | Run release-due with fresh admin MFA against one due synthetic earning. | 200; only the eligible pending earning is released and credited once. | critical |
+| A34 | Repeat release-due after the earning was released. | 200; no second credit or ledger row is created. | critical |
 
 ## B. Broken access control (IDOR / BOLA)
 

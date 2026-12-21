@@ -36,6 +36,7 @@ if (!JWT_SECRET || !JWT_REFRESH_SECRET) { console.error('Set both JWT_SECRET and
 if (/pickandsync\.com|api\.pickandsync/.test(BASE)) { console.error('Refusing to run against production.'); process.exit(2); }
 
 const prisma = new PrismaClient();
+const runStartedAt = new Date();
 const tag = `sectest_${Date.now()}`;
 const testClientIp = `198.51.100.${Math.floor(Math.random() * 254) + 1}`;
 const sign = (userId, opts = {}) => jwt.sign({ sub: userId, ...opts.claims }, JWT_SECRET, { expiresIn: opts.expiresIn || '15m' });
@@ -122,6 +123,14 @@ async function seed() {
   const earning = await prisma.hostEarning.create({
     data: { bookingId: earningBooking.id, hostId: attacker.id, amount: 1234, platformFee: 100, status: 'PENDING', releaseAt: new Date(Date.now() - day) },
   });
+  const holdBooking = await makeBooking(atk.listing, victim, 'PAID');
+  const holdEarning = await prisma.hostEarning.create({
+    data: { bookingId: holdBooking.id, hostId: attacker.id, amount: 432, platformFee: 35, status: 'PENDING', releaseAt: new Date(Date.now() + day) },
+  });
+  const dueSweepBooking = await makeBooking(atk.listing, victim, 'PAID');
+  const dueSweepEarning = await prisma.hostEarning.create({
+    data: { bookingId: dueSweepBooking.id, hostId: attacker.id, amount: 876, platformFee: 70, status: 'PENDING', releaseAt: new Date(Date.now() - day) },
+  });
   const trip = await prisma.trip.create({ data: { title: 'Victim private trip', destination: 'Nowhere', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 5 * day), maxParticipants: 6, status: 'OPEN', isPublic: false, organizerId: victim.id } });
   await prisma.tripMember.create({ data: { tripId: trip.id, userId: victim.id, status: 'APPROVED' } });
   await prisma.tripMember.create({ data: { tripId: trip.id, userId: attacker.id, status: 'PENDING' } });
@@ -180,7 +189,7 @@ async function seed() {
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
     },
-    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, earningId: earning.id, earningAmount: earning.amount, victimTripId: trip.id, victimSettlementId: victimSettlement.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, otherMemberExpenseId: otherMemberExpense.id, sharedTripId: sharedTrip.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, victimNotificationId: victimNotification.id, victimPushToken, victimOfferId: victimOffer.id, privateChatCanary, approvedChatCanary, mfaRaceAdmins, backupRaceAdmin: { id: backupRaceAdmin.id, code: totpAt(backupRaceSecret, currentStep()) }, disableRaceAdmin: { id: disableRaceAdmin.id, code: totpAt(disableRaceSecret, currentStep()) } },
+    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, earningId: earning.id, earningAmount: earning.amount, holdEarningId: holdEarning.id, dueSweepEarningId: dueSweepEarning.id, dueSweepAmount: dueSweepEarning.amount, victimTripId: trip.id, victimSettlementId: victimSettlement.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, otherMemberExpenseId: otherMemberExpense.id, sharedTripId: sharedTrip.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, victimNotificationId: victimNotification.id, victimPushToken, victimOfferId: victimOffer.id, privateChatCanary, approvedChatCanary, mfaRaceAdmins, backupRaceAdmin: { id: backupRaceAdmin.id, code: totpAt(backupRaceSecret, currentStep()) }, disableRaceAdmin: { id: disableRaceAdmin.id, code: totpAt(disableRaceSecret, currentStep()) } },
   };
 }
 
@@ -213,6 +222,8 @@ async function cleanup() {
   await prisma.adminAuditLog.deleteMany({
     where: {
       OR: [
+        { adminId: { in: ids } },
+        { action: 'EARNING_RELEASE_DUE', targetType: 'EARNING', targetId: null, adminId: null, createdAt: { gte: runStartedAt } },
         { targetType: 'USER', targetId: { in: ids } },
         ...(verificationIds.length ? [{ targetType: 'VERIFICATION', targetId: { in: verificationIds } }] : []),
         ...(earningIds.length ? [{ targetType: 'EARNING', targetId: { in: earningIds } }] : []),
@@ -266,6 +277,30 @@ async function run(ctx) {
   const earningLedgerRows = await prisma.walletTransaction.count({ where: { referenceId: `earning_${fixtures.earningId}` } });
   const payoutRaceSafe = releaseSuccesses === 1 && releaseConflicts === 1 && releasedEarning?.status === 'RELEASED' && hostWalletAfterRelease?.balance === 5000 + fixtures.earningAmount && earningLedgerRows === 1;
   check({ id: 'A27', name: 'Concurrent payout requests credit host wallet exactly once', category: 'auth', severity: 'critical', pass: payoutRaceSafe, detail: `one success/one conflict, released status, one wallet credit and ledger row: ${payoutRaceSafe}` });
+  const userHold = await http('POST', `/admin/earnings/${fixtures.holdEarningId}/hold`, { token: atk, body: { note: 'synthetic hold test' } });
+  const holdAfterUser = await prisma.hostEarning.findUnique({ where: { id: fixtures.holdEarningId }, select: { status: true } });
+  check({ id: 'A28', name: 'Regular user cannot hold a host earning', category: 'auth', severity: 'critical', pass: userHold.status === 403 && holdAfterUser?.status === 'PENDING', detail: `status ${userHold.status}; status unchanged ${holdAfterUser?.status === 'PENDING'}` });
+  const staleMfaHold = await http('POST', `/admin/earnings/${fixtures.holdEarningId}/hold`, { token: tokens.adminStaleMfa, body: { note: 'synthetic hold test' } });
+  const holdAfterStaleMfa = await prisma.hostEarning.findUnique({ where: { id: fixtures.holdEarningId }, select: { status: true } });
+  check({ id: 'A29', name: 'Stale admin MFA cannot hold a host earning', category: 'auth', severity: 'critical', pass: staleMfaHold.status === 403 && holdAfterStaleMfa?.status === 'PENDING', detail: `status ${staleMfaHold.status}; status unchanged ${holdAfterStaleMfa?.status === 'PENDING'}` });
+  const freshMfaHold = await http('POST', `/admin/earnings/${fixtures.holdEarningId}/hold`, { token: tokens.adminFreshMfa, body: { note: 'synthetic dispute review' } });
+  const holdAfterAdmin = await prisma.hostEarning.findUnique({ where: { id: fixtures.holdEarningId }, select: { status: true, note: true } });
+  check({ id: 'A30', name: 'Fresh-MFA admin can hold a pending earning with a documented reason', category: 'auth', severity: 'high', pass: freshMfaHold.status === 200 && holdAfterAdmin?.status === 'ON_HOLD' && holdAfterAdmin.note === 'synthetic dispute review', detail: `status ${freshMfaHold.status}; exact expected state/reason ${holdAfterAdmin?.status === 'ON_HOLD' && holdAfterAdmin.note === 'synthetic dispute review'}` });
+  const userReleaseDue = await http('POST', '/admin/earnings/release-due', { token: atk });
+  const dueAfterUser = await prisma.hostEarning.findUnique({ where: { id: fixtures.dueSweepEarningId }, select: { status: true } });
+  check({ id: 'A31', name: 'Regular user cannot run the host earnings release sweep', category: 'auth', severity: 'critical', pass: userReleaseDue.status === 403 && dueAfterUser?.status === 'PENDING', detail: `status ${userReleaseDue.status}; due earning remains pending ${dueAfterUser?.status === 'PENDING'}` });
+  const staleMfaReleaseDue = await http('POST', '/admin/earnings/release-due', { token: tokens.adminStaleMfa });
+  const dueAfterStaleMfa = await prisma.hostEarning.findUnique({ where: { id: fixtures.dueSweepEarningId }, select: { status: true } });
+  check({ id: 'A32', name: 'Stale admin MFA cannot run the host earnings release sweep', category: 'auth', severity: 'critical', pass: staleMfaReleaseDue.status === 403 && dueAfterStaleMfa?.status === 'PENDING', detail: `status ${staleMfaReleaseDue.status}; due earning remains pending ${dueAfterStaleMfa?.status === 'PENDING'}` });
+  const freshMfaReleaseDue = await http('POST', '/admin/earnings/release-due', { token: tokens.adminFreshMfa });
+  const dueAfterAdmin = await prisma.hostEarning.findUnique({ where: { id: fixtures.dueSweepEarningId }, select: { status: true } });
+  const walletAfterDueSweep = await prisma.wallet.findUnique({ where: { userId: users.attacker.id }, select: { balance: true } });
+  const dueLedgerRows = await prisma.walletTransaction.count({ where: { referenceId: `earning_${fixtures.dueSweepEarningId}` } });
+  const sweepResult = freshMfaReleaseDue.json?.data;
+  const dueSweepSafe = freshMfaReleaseDue.status === 200 && dueAfterAdmin?.status === 'RELEASED' && walletAfterDueSweep?.balance === 5000 + fixtures.earningAmount + fixtures.dueSweepAmount && dueLedgerRows === 1 && sweepResult?.released === 1 && sweepResult?.checked === 1;
+  check({ id: 'A33', name: 'Fresh-MFA release-due sweep credits only eligible pending earnings once', category: 'auth', severity: 'critical', pass: dueSweepSafe, detail: `one checked/released earning and one wallet credit/ledger row: ${dueSweepSafe}` });
+  const repeatedReleaseDue = await http('POST', '/admin/earnings/release-due', { token: tokens.adminFreshMfa });
+  check({ id: 'A34', name: 'Repeated release-due sweep does not credit the same earning twice', category: 'auth', severity: 'critical', pass: repeatedReleaseDue.status === 200 && repeatedReleaseDue.json?.data?.released === 0 && (await prisma.walletTransaction.count({ where: { referenceId: `earning_${fixtures.dueSweepEarningId}` } })) === 1, detail: `second sweep released zero and ledger remains unique: ${repeatedReleaseDue.json?.data?.released === 0}` });
   const noneToken = `${Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url')}.${Buffer.from(JSON.stringify({ sub: users.victim.id })).toString('base64url')}.`;
   check({ id: 'A2', name: 'JWT alg=none forgery rejected', category: 'auth', severity: 'critical', pass: (await http('GET', '/wallet', { token: noneToken })).status === 401 });
   check({ id: 'A3', name: 'JWT signed with wrong secret rejected', category: 'auth', severity: 'critical', pass: (await http('GET', '/wallet', { token: tokens.wrongSecret })).status === 401 });
