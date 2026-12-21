@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **120 / 120 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A48 cover admin earnings/top-up/blog access and actions, stale-MFA rejection, payout idempotency, malformed input and SQL-shaped admin URL IDs; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race; D7–D13 cover pending-blog privacy, author-only history, script rejection, mass-assignment rejection, and fail-closed moderation. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
+Latest local disposable-PostgreSQL run: **122 / 122 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A48 cover admin earnings/top-up/blog access and actions, stale-MFA rejection, payout idempotency, malformed input and SQL-shaped admin URL IDs; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B42 cover settlement membership and transitions, duplicate UPI references, settlement race, and private offer-list/popup isolation; D7–D13 cover pending-blog privacy, author-only history, script rejection, mass-assignment rejection, and fail-closed moderation. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
 
 ---
 
@@ -103,6 +103,8 @@ Latest local disposable-PostgreSQL run: **120 / 120 passing** on PostgreSQL 18.7
 | B38 | As the recipient, confirm a submitted settlement. | 200; settlement becomes confirmed and retains its reference. | high |
 | B39 | Reuse a UPI reference already attached to another settlement. | 409; the second settlement stays open with no reference. | high |
 | B40 | Race sender settlement submission against cancellation. | Exactly one transition succeeds; the other receives 409 and persisted state matches the winner. | high |
+| B41 | Read the wallet offer list as a user who was not assigned the victim's offer. | 200; victim offer ID and title are absent. | high |
+| B42 | Read the offer popup as a user who was not assigned the victim's offer. | 200; victim offer ID and title are absent. | high |
 
 
 | B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404; victim trip's stored title remains unchanged. | high |

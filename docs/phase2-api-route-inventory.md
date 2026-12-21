@@ -132,8 +132,8 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | POST | `/api/notifications/push/unregister` | Signed-in user | B25 | `backend/src/routes/notification.routes.js:56` |
 | PUT | `/api/notifications/read-all` | Signed-in user | — | `backend/src/routes/notification.routes.js:20` |
 | POST | `/api/offers/:id/claim` | Signed-in user | B27 | `backend/src/routes/offer.routes.js:17` |
-| GET | `/api/offers/mine` | Signed-in user | A18 | `backend/src/routes/offer.routes.js:9` |
-| GET | `/api/offers/popup` | Signed-in user | — | `backend/src/routes/offer.routes.js:13` |
+| GET | `/api/offers/mine` | Signed-in user | A18, B41 | `backend/src/routes/offer.routes.js:9` |
+| GET | `/api/offers/popup` | Signed-in user | B42 | `backend/src/routes/offer.routes.js:13` |
 | POST | `/api/payments/create-intent` | Signed-in user | — | `backend/src/routes/payment.routes.js:17` |
 | POST | `/api/payments/webhook` | Public; verify route-specific policy in source | — | `backend/src/routes/payment.routes.js:35` |
 | POST | `/api/premium-subscriptions/cancel` | Signed-in user | — | `backend/src/routes/premiumSubscription.routes.js:233` |
