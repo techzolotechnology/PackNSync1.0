@@ -92,4 +92,12 @@ describe('trip budget readiness privacy and access', () => {
     }
     expect(prisma.tripBudgetReadiness.count).not.toHaveBeenCalled();
   });
+
+  it('does not save a readiness response when participant authorization denies the caller', async () => {
+    const pendingUser = { id: 'pending', role: 'USER' };
+    assertTripParticipant.mockRejectedValueOnce(Object.assign(new Error('Only approved trip participants can access this trip.'), { statusCode: 403 }));
+    await expect(saveTripBudgetReadiness({ params: { id: trip.id }, user: pendingUser, body: { budgetCeiling: 12000 } }, response())).rejects.toMatchObject({ statusCode: 403 });
+    expect(prisma.tripBudgetReadiness.upsert).not.toHaveBeenCalled();
+    expect(prisma.tripBudgetReadiness.count).not.toHaveBeenCalled();
+  });
 });
