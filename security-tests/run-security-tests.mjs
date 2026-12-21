@@ -58,7 +58,9 @@ async function http(method, path, { token, body, headers = {}, origin, clientIp 
   if (body !== undefined) h['Content-Type'] = h['Content-Type'] || 'application/json';
   if (token) h.Authorization = `Bearer ${token}`;
   if (origin) h.Origin = origin;
-  if (clientIp) h['X-Forwarded-For'] = clientIp;
+  // Give independent security assertions separate limiter buckets. Tests that
+  // exercise throttling or same-client behavior pass a stable clientIp.
+  h['X-Forwarded-For'] = clientIp || `2001:db8::${randomBytes(8).toString('hex')}`;
   const res = await fetch(`${API}${path}`, { method, headers: h, body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)) }).catch((e) => ({ status: 0, _err: e }));
   if (res.status === 0) return res;
   let json = null; const text = await res.text();
@@ -965,7 +967,7 @@ async function run(ctx) {
   const beforeResponse = await http('GET', '/wallet', { token: vic, clientIp: walletPaymentTestIp });
   const before = beforeResponse.json?.data?.balance;
   const victimTopupBeforeWebhook = await prisma.walletTransaction.findFirst({ where: { referenceId: fixtures.victimTopupOrderId, type: 'TOPUP' }, select: { status: true } });
-  const forgedWebhook = await fetch(`${API}/wallet/webhook/cashfree`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: fixtures.victimTopupOrderId, order_status: 'PAID' } } }) }).catch(() => ({ status: 0 }));
+  const forgedWebhook = await fetch(`${API}/wallet/webhook/cashfree`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `2001:db8::${randomBytes(8).toString('hex')}` }, body: JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: fixtures.victimTopupOrderId, order_status: 'PAID' } } }) }).catch(() => ({ status: 0 }));
   const afterResponse = await http('GET', '/wallet', { token: vic, clientIp: walletPaymentTestIp });
   const afterBal = afterResponse.json?.data?.balance;
   const victimTopupAfterWebhook = await prisma.walletTransaction.findFirst({ where: { referenceId: fixtures.victimTopupOrderId, type: 'TOPUP' }, select: { status: true } });
