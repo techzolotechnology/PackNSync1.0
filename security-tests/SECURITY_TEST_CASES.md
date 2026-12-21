@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **53 / 53 passing** on the current source against PostgreSQL 18.7 with all 39 migrations applied. The suite includes private trip chat IDOR checks and trip/announcement request-boundary cases; five concurrent KYC review-versus-withdrawal races each returned one success and one conflict. Cleanup verified zero synthetic users, polls, poll votes, expenses, chat canaries, fixture trips, or probe announcements. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
+Latest local disposable-PostgreSQL run: **63 / 63 passing** on the current source against PostgreSQL 18.7 with all 39 migrations applied. The suite includes ten unauthenticated-read probes across admin, verification, reports, rentals, trip expenses, saved places, notifications, offers, and saved AI plans, in addition to SQL injection, URL/ID tampering, selected IDOR, payment, privacy, and rate-limit checks. Cleanup verified zero synthetic users, polls, poll votes, and verification rows. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
 
 ---
 
@@ -41,6 +41,16 @@ Latest local disposable-PostgreSQL run: **53 / 53 passing** on the current sourc
 | A7 | Request an OTP, then submit wrong 6-digit codes repeatedly. | Never returns 200; locks after the attempt cap. | critical |
 | A8 | Race two refresh requests using the same stored refresh token. | Exactly one request rotates the token; the other gets 401, and the winning token is the only stored token. | critical |
 | A9 | Log out, then replay the last valid refresh token. | Logout clears the stored token and replay receives 401. | critical |
+| A10 | Without a token, request admin statistics. | 401; no admin data is returned. | high |
+| A11 | Without a token, request verification status. | 401; no identity-verification data is returned. | high |
+| A12 | Without a token, request the caller's report list. | 401; no report data is returned. | medium |
+| A13 | Without a token, request host rental listings. | 401; no host listing data is returned. | medium |
+| A14 | Without a token, request the caller's rental bookings. | 401; no booking data is returned. | medium |
+| A15 | Without a token, request expenses for a valid synthetic trip ID. | 401; no trip expense data is returned. | medium |
+| A16 | Without a token, request saved places. | 401; no saved location data is returned. | medium |
+| A17 | Without a token, request notifications. | 401; no notification data is returned. | medium |
+| A18 | Without a token, request private offers. | 401; no account-specific offers are returned. | medium |
+| A19 | Without a token, request saved AI plans. | 401; no saved itinerary data is returned. | medium |
 
 ## B. Broken access control (IDOR / BOLA)
 

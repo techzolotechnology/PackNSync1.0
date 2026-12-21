@@ -166,6 +166,22 @@ async function run(ctx) {
 
   // A. Authentication & session
   check({ id: 'A1', name: 'Protected route rejects no token', category: 'auth', severity: 'high', pass: (await http('GET', '/wallet')).status === 401 });
+  const protectedRouteProbes = [
+    ['/admin/stats', 'admin operations'],
+    ['/verifications/status', 'identity verification'],
+    ['/reports/mine', 'customer reports'],
+    ['/rentals/listings/host', 'host listings'],
+    ['/rentals/bookings/my', 'rental bookings'],
+    [`/trips/${fixtures.attackerTripId}/expenses`, 'trip expenses'],
+    ['/saved-places', 'saved places'],
+    ['/notifications', 'notifications'],
+    ['/offers/mine', 'private offers'],
+    ['/explore/plans', 'saved AI plans'],
+  ];
+  for (const [index, [path, area]] of protectedRouteProbes.entries()) {
+    const response = await http('GET', path);
+    check({ id: `A${index + 10}`, name: `Unauthenticated request cannot read ${area}`, category: 'auth', severity: area === 'admin operations' || area === 'identity verification' ? 'high' : 'medium', pass: response.status === 401, detail: `status ${response.status}` });
+  }
   const noneToken = `${Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url')}.${Buffer.from(JSON.stringify({ sub: users.victim.id })).toString('base64url')}.`;
   check({ id: 'A2', name: 'JWT alg=none forgery rejected', category: 'auth', severity: 'critical', pass: (await http('GET', '/wallet', { token: noneToken })).status === 401 });
   check({ id: 'A3', name: 'JWT signed with wrong secret rejected', category: 'auth', severity: 'critical', pass: (await http('GET', '/wallet', { token: tokens.wrongSecret })).status === 401 });
