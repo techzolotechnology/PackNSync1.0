@@ -65,7 +65,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | GET | `/api/admin/users` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:205` |
 | DELETE | `/api/admin/users/:id` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:325` |
 | POST | `/api/admin/users/:id/2fa/reset` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:278` |
-| PUT | `/api/admin/users/:id/ban` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:276` |
+| PUT | `/api/admin/users/:id/ban` | ADMIN + recent MFA (inherited from /api/admin) | B67 | `backend/src/routes/admin.routes.js:276` |
 | GET | `/api/admin/users/:id/detail` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:127` |
 | POST | `/api/admin/users/:id/promo` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:187` |
 | PUT | `/api/admin/users/:id/role` | ADMIN + recent MFA (inherited from /api/admin) | B66 | `backend/src/routes/admin.routes.js:246` |
