@@ -41,6 +41,10 @@ export default function PaymentSheet({ payment, onFinish }) {
       finish(true);
       return false;
     }
+    if (next.action === 'block') {
+      Alert.alert('Insecure payment link blocked', 'This payment page tried to leave the secure HTTPS connection. Please restart checkout.');
+      return false;
+    }
     if (next.action === 'external') {
       openOutside(url);
       return false;

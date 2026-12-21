@@ -1,4 +1,9 @@
 import { WEBSITE_URL } from '../backendConfig';
+import { classifyPaymentUrl as classifyPaymentNavigation } from './paymentUrlPolicy.mjs';
+
+export function classifyPaymentUrl(url, site = WEBSITE_URL) {
+  return classifyPaymentNavigation(url, site);
+}
 
 const CASHFREE_SDK = 'https://sdk.cashfree.com/js/v3/cashfree.js';
 
@@ -38,13 +43,6 @@ p{margin:0 24px;font-size:16px;line-height:1.5}
 </script></body></html>`;
 }
 
-const hostOf = (url) => (/^https?:\/\/([^/?#:]+)/i.exec(url)?.[1] || '').toLowerCase().replace(/^www\./, '');
-const pathOf = (url) => (/^https?:\/\/[^/?#]+([^?#]*)/i.exec(url)?.[1] || '/').replace(/\/+$/, '') || '/';
-const orderIdOf = (url) => {
-  const match = /[?&]order_id=([^&#]+)/.exec(url);
-  return match ? decodeURIComponent(match[1]) : null;
-};
-
 /**
  * What a page change inside the payment screen means:
  * - done: Cashfree sent the payer back to our site with the order id (the
@@ -53,19 +51,6 @@ const orderIdOf = (url) => {
  * - external: a UPI app or other non-web link, opened outside the app;
  * - allow: ordinary checkout pages.
  */
-export function classifyPaymentUrl(url, site = WEBSITE_URL) {
-  const value = String(url || '');
-  if (/^packandsync:/i.test(value)) return { action: 'close', orderId: orderIdOf(value) };
-  if (/^(about|data|blob|javascript):/i.test(value)) return { action: 'allow' };
-  if (!/^https?:/i.test(value)) return { action: 'external' };
-  if (hostOf(value) === hostOf(site)) {
-    const orderId = orderIdOf(value);
-    const path = pathOf(value);
-    if (orderId && (path === '/pay/done' || path === '/wallet')) return { action: 'done', orderId };
-  }
-  return { action: 'allow' };
-}
-
 /**
  * Android pages sometimes launch apps with intent://…#Intent;scheme=upi;…;end.
  * Turn that into the app's own link, plus the page to fall back to.
