@@ -207,6 +207,7 @@ Latest local disposable-PostgreSQL run before the admin evidence additions: **14
 | F3 | Request a private RC/KYC upload (`/uploads/rc/<file>`). | 404 — identity documents are never served publicly. | high |
 | F4 | POST an oversized (>10 MB) JSON body. | Rejected (413/400). | low |
 | F5 | Burst the auth endpoint. | Starts returning 429 (rate limited). | medium |
+| F6 | Send a browser preflight and cookie-backed refresh from the allowed site, hostile site, and opaque `null` origin. | PickAndSync origin gets credentialed CORS; hostile and opaque cookie writes receive 403, with credentials never enabled for the opaque origin. | high |
 | F6 | Send more than 60 poll requests from one client IP in the limiter window. | Further requests receive 429; the black-box test uses a reserved documentation IP and a disposable database. | medium |
 
 ## G. Trip input validation
