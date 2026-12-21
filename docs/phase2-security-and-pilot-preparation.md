@@ -139,3 +139,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Focused user-controller and user-route suites passed **7/7**; the complete backend suite passed **62 files / 410 tests**; the workspace suite passed **69 files / 450 tests**; `git diff --check` passed.
 - Static SQL review found no request-driven `$queryRawUnsafe` or `$executeRawUnsafe` invocation. The located unsafe calls run fixed SQL read from version-controlled migration files. This source review is not a full SQL-injection assessment.
 - Scope remains limited: no production attack traffic, complete API route/role matrix, approved staging ZAP run, Android MobSF scan, or consented Trip Pakki Hai pilot was performed. Phase 2 is still preparation-only until Phase 1 release/device/privacy gates are closed.
+
+## Expense route identifier validation — 21 December 2026
+
+- A separate-router audit found that the trip expense router also lacked the shared UUID parameter guard. Added validation for trip, expense, and settlement identifiers, so malformed and SQL-shaped identifiers are rejected before authorization/database handlers run.
+- Updated expense route fixtures to use UUID-shaped synthetic IDs. Added checks for malformed trip/expense/settlement IDs and a SQL-shaped trip ID, and retained cross-trip settlement/expense scoping assertions.
+- Focused expense route suite passed **11/11**; the complete backend suite passed **62 files / 411 tests**; the workspace suite passed **69 files / 451 tests**; `git diff --check` passed. This hardens identifier parsing; it does not replace the broader cross-route authorization matrix.

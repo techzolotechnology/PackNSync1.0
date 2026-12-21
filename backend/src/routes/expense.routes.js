@@ -3,6 +3,7 @@ import { ExpenseCategory } from '@prisma/client';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { authenticate } from '../middleware/auth.middleware.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 import { notifyUser } from '../utils/notify.js';
 import { assertTripParticipant } from '../utils/tripAccess.js';
 import {
@@ -11,6 +12,9 @@ import {
 } from '../utils/tripExpenses.js';
 
 export const expenseRouter = Router();
+expenseRouter.param('id', uuidRouteParam('Trip not found.'));
+expenseRouter.param('expenseId', uuidRouteParam('Expense not found.'));
+expenseRouter.param('settlementId', uuidRouteParam('Payment not found.'));
 const person = { id: true, name: true, avatarUrl: true };
 const memberIds = (trip) => new Set([trip.organizerId, ...trip.members.map((m) => m.userId)]);
 const paymentPeople = { sender: { select: person }, recipient: { select: person } };
