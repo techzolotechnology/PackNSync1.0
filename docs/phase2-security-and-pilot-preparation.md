@@ -187,3 +187,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 
 - Added UUID validation to customer report IDs and a valid-ID cross-account test. An outsider requesting another user's report receives the same generic 404, while malformed/SQL-shaped IDs are rejected before Prisma lookup.
 - Focused report route suite passed **2/2**; the full backend suite passed **68 files / 424 tests** and the workspace suite passed **75 files / 464 tests**. The backend suite initially collided with the workspace suite's shared image-upload temp directory when both were started concurrently; the backend suite passed on a serial rerun. No real support or customer report data was used.
+
+## Direct admin route ID validation — 21 December 2026
+
+- Added UUID guards for `id` and `userId` parameters on direct admin routes, which remain behind the existing authenticated admin and MFA middleware. A route test sends malformed and SQL-shaped AI-chat IDs and verifies the database lookup is not reached.
+- Updated private-document/MFA route fixtures to use production-shaped UUIDs and retained checks that missing/stale/future MFA timestamps block access. Focused admin/private-document suites passed **15/15**; full backend passed **69 files / 425 tests** and workspace passed **76 files / 465 tests** on serial runs.
+- Subrouters mounted under the admin router need their own parameter guards; this parent guard does not automatically apply to child-router parameters.

@@ -27,6 +27,7 @@ import { adminInspectionsRouter } from './adminInspections.routes.js';
 import { createHash } from 'node:crypto';
 import { requireAdminMfa, requireRecentAdminMfa } from '../middleware/adminMfa.middleware.js';
 import { readWebsiteGrowth } from './websiteGrowth.routes.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 import {
     listVerifications,
     approveVerification,
@@ -38,6 +39,8 @@ import {
 } from '../controllers/adminVerification.controller.js';
 
 export const adminRouter = Router();
+adminRouter.param('id', uuidRouteParam('Resource not found.'));
+adminRouter.param('userId', uuidRouteParam('User not found.'));
 
 const ROLES = ['USER', 'ADMIN'];
 const BOOKING_STATUSES = ['PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'PAID'];

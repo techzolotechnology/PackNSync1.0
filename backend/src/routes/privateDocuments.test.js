@@ -20,7 +20,8 @@ vi.mock('../utils/cloudinary.js', () => ({
 const app = express();
 app.use('/api/admin', adminRouter);
 app.use((err, req, res, next) => res.status(err.statusCode || 500).send(err.message));
-const path = '/api/admin/verification-documents/demo';
+const verificationId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const path = `/api/admin/verification-documents/${verificationId}`;
 function read(mfaAt = Date.now(), url = path) {
     const token = jwt.sign({ sub: 'reviewer', mfaAt }, process.env.JWT_SECRET);
     return request(app).get(url).auth(token, { type: 'bearer' });
@@ -31,7 +32,7 @@ beforeEach(() => {
     vi.stubEnv('ADMIN_MFA_REQUIRED', 'false');
     vi.stubEnv('ADMIN_MFA_SESSION_HOURS', '1');
     prisma.user.findUnique.mockResolvedValue({ id: 'reviewer', role: 'ADMIN', totpEnabled: true });
-    prisma.verification.findUnique.mockResolvedValue({ id: 'demo', createdAt: new Date(), status: 'PENDING', digiLockerId: 'cloudinary://fixture' });
+    prisma.verification.findUnique.mockResolvedValue({ id: verificationId, createdAt: new Date(), status: 'PENDING', digiLockerId: 'cloudinary://fixture' });
     cloudinary.utils.private_download_url.mockReturnValue('https://example.invalid/private-test');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('test-image')));
 });
@@ -89,7 +90,7 @@ it('records authorized reads without logging the private file reference', async 
     expect(response.body.toString()).toBe('test-image');
     expect(prisma.adminAuditLog.create).toHaveBeenCalledWith({ data: {
         adminId: 'reviewer', action: 'KYC_DOCUMENT_VIEW', targetType: 'VERIFICATION',
-        targetId: 'demo', summary: 'Accessed a private verification document.',
+        targetId: verificationId, summary: 'Accessed a private verification document.',
     } });
 });
 
@@ -99,11 +100,14 @@ it('enforces the retention cutoff before the next cleanup sweep', async () => {
     });
     await read().expect(404);
     const token = jwt.sign({ sub: 'reviewer', mfaAt: Date.now() }, process.env.JWT_SECRET);
-    await request(app).put('/api/admin/verifications/demo/approve').auth(token, { type: 'bearer' }).expect(409);
+    await request(app).put(`/api/admin/verifications/${verificationId}/approve`).auth(token, { type: 'bearer' }).expect(409);
     expect(fetch).not.toHaveBeenCalled();
 });
 
-it.each(['verifications/demo/approve', 'verifications/demo/reject', 'vehicles/demo/verify', 'vehicles/demo/reject'])(
+it.each([
+    `verifications/${verificationId}/approve`, `verifications/${verificationId}/reject`,
+    `vehicles/${verificationId}/verify`, `vehicles/${verificationId}/reject`,
+])(
     'requires MFA for %s', async (route) => {
         const token = jwt.sign({ sub: 'reviewer' }, process.env.JWT_SECRET);
         await request(app).put('/api/admin/' + route).auth(token, { type: 'bearer' }).expect(403);
