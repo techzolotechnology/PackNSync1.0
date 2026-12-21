@@ -419,3 +419,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Expanded the admin-money checks to A28–A34: normal-user and stale-MFA hold denial, valid fresh-MFA hold state, normal-user and stale-MFA release-due denial, release-due eligibility and one-time credit, and safe repeat invocation.
 - Updated the generated route inventory and security matrix. The disposable suite currently targets admin money endpoints with synthetic records only; the remaining top-up recheck/provider-stub routes still need coverage.
 - Phase 2 remains open pending the wider route matrix, browser/upload checks, owned staging scans, and a consented group pilot.
+
+## Admin top-up route authorization follow-up — 21 December 2026
+
+- Added A35–A40 against the stuck-top-up list, single transaction recheck, and bulk recheck endpoints. Normal-user and stale-MFA tokens must be rejected before transaction state changes or provider reconciliation.
+- A30 also sends an oversized synthetic hold reason and confirms storage is capped at 300 characters. These probes do not call Cashfree: they verify authorization denial only. Provider integration behavior needs isolated stubs in a separate test.
+- Final local disposable-PostgreSQL rerun passed **105/105**. The all-model cleanup audit found only baseline `AppSetting=1` after the run. Backend tests passed **70 files / 450 tests**, root tests passed **79 files / 496 tests**, route inventory regeneration matched the checked-in file, syntax checks and `git diff --check` passed, and `npm audit --omit=dev` reported zero vulnerabilities. Phase 2 remains open.

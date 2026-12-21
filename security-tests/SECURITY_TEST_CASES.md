@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **99 / 99 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A34 cover admin earnings access, stale-MFA rejection, exactly-once payout concurrency, hold authorization/state, and release-due authorization/idempotency; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
+Latest local disposable-PostgreSQL run: **105 / 105 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A40 cover admin earnings access, hold/release/sweep authorization and idempotency, top-up queue/recheck authorization, and bounded hold reasons; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
 
 ---
 
@@ -66,6 +66,12 @@ Latest local disposable-PostgreSQL run: **99 / 99 passing** on PostgreSQL 18.7 w
 | A32 | Run release-due with an admin token whose MFA session is stale. | 403; eligible earning remains pending. | critical |
 | A33 | Run release-due with fresh admin MFA against one due synthetic earning. | 200; only the eligible pending earning is released and credited once. | critical |
 | A34 | Repeat release-due after the earning was released. | 200; no second credit or ledger row is created. | critical |
+| A35 | Request the stuck top-up list as a normal user. | 403; no top-up or account data is returned. | critical |
+| A36 | Request the stuck top-up list with stale admin MFA. | 403; no top-up or account data is returned. | critical |
+| A37 | Trigger one top-up provider recheck as a normal user. | 403; no provider reconciliation occurs and transaction stays pending. | critical |
+| A38 | Trigger one top-up provider recheck with stale admin MFA. | 403; no provider reconciliation occurs and transaction stays pending. | critical |
+| A39 | Trigger bulk top-up reconciliation as a normal user. | 403; no provider reconciliation occurs and transaction stays pending. | critical |
+| A40 | Trigger bulk top-up reconciliation with stale admin MFA. | 403; no provider reconciliation occurs and transaction stays pending. | critical |
 
 ## B. Broken access control (IDOR / BOLA)
 

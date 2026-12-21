@@ -79,9 +79,9 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | PUT | `/api/admin/verifications/:id/approve` | ADMIN + recent MFA (inherited from /api/admin) | B12, B13, B17 | `backend/src/routes/admin.routes.js:799` |
 | PUT | `/api/admin/verifications/:id/reject` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:800` |
 | GET | `/api/admin/waitlist` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:58` |
-| GET | `/api/admin/wallet/stuck-topups` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminMoney.routes.js:95` |
-| POST | `/api/admin/wallet/topups/:id/recheck` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminMoney.routes.js:106` |
-| POST | `/api/admin/wallet/topups/recheck-all` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminMoney.routes.js:116` |
+| GET | `/api/admin/wallet/stuck-topups` | ADMIN + recent MFA (inherited from /api/admin) | A35, A36 | `backend/src/routes/adminMoney.routes.js:95` |
+| POST | `/api/admin/wallet/topups/:id/recheck` | ADMIN + recent MFA (inherited from /api/admin) | A37, A38 | `backend/src/routes/adminMoney.routes.js:106` |
+| POST | `/api/admin/wallet/topups/recheck-all` | ADMIN + recent MFA (inherited from /api/admin) | A39, A40 | `backend/src/routes/adminMoney.routes.js:116` |
 | GET | `/api/admin/wallet/transactions` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:314` |
 | GET | `/api/admin/wallet/withdrawals` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:235` |
 | POST | `/api/admin/wallet/withdrawals/:id/complete` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:254` |

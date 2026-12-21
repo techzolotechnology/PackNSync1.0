@@ -177,6 +177,10 @@ async function seed() {
   const victimWallet = await prisma.wallet.findUnique({ where: { userId: victim.id } });
   const topupOrderId = `topup_${tag}_victim`;
   await prisma.walletTransaction.create({ data: { walletId: victimWallet.id, type: 'TOPUP', amount: 2500, status: 'PENDING', provider: 'CASHFREE', referenceId: topupOrderId, description: 'Seeded pending top-up' } });
+  const attackerWallet = await prisma.wallet.findUnique({ where: { userId: attacker.id } });
+  const stuckTopup = await prisma.walletTransaction.create({
+    data: { walletId: attackerWallet.id, type: 'TOPUP', amount: 750, status: 'PENDING', provider: 'CASHFREE', referenceId: `topup_${tag}_stuck`, description: 'Synthetic old pending top-up', createdAt: new Date(Date.now() - 60 * 60 * 1000) },
+  });
 
   return {
     users: { attacker, victim, admin, banned, expenseOwner, settlementPeer },
@@ -189,7 +193,7 @@ async function seed() {
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
     },
-    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, earningId: earning.id, earningAmount: earning.amount, holdEarningId: holdEarning.id, dueSweepEarningId: dueSweepEarning.id, dueSweepAmount: dueSweepEarning.amount, victimTripId: trip.id, victimSettlementId: victimSettlement.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, otherMemberExpenseId: otherMemberExpense.id, sharedTripId: sharedTrip.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, victimNotificationId: victimNotification.id, victimPushToken, victimOfferId: victimOffer.id, privateChatCanary, approvedChatCanary, mfaRaceAdmins, backupRaceAdmin: { id: backupRaceAdmin.id, code: totpAt(backupRaceSecret, currentStep()) }, disableRaceAdmin: { id: disableRaceAdmin.id, code: totpAt(disableRaceSecret, currentStep()) } },
+    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, earningId: earning.id, earningAmount: earning.amount, holdEarningId: holdEarning.id, dueSweepEarningId: dueSweepEarning.id, dueSweepAmount: dueSweepEarning.amount, stuckTopupId: stuckTopup.id, victimTripId: trip.id, victimSettlementId: victimSettlement.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, otherMemberExpenseId: otherMemberExpense.id, sharedTripId: sharedTrip.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, victimNotificationId: victimNotification.id, victimPushToken, victimOfferId: victimOffer.id, privateChatCanary, approvedChatCanary, mfaRaceAdmins, backupRaceAdmin: { id: backupRaceAdmin.id, code: totpAt(backupRaceSecret, currentStep()) }, disableRaceAdmin: { id: disableRaceAdmin.id, code: totpAt(disableRaceSecret, currentStep()) } },
   };
 }
 
@@ -283,9 +287,10 @@ async function run(ctx) {
   const staleMfaHold = await http('POST', `/admin/earnings/${fixtures.holdEarningId}/hold`, { token: tokens.adminStaleMfa, body: { note: 'synthetic hold test' } });
   const holdAfterStaleMfa = await prisma.hostEarning.findUnique({ where: { id: fixtures.holdEarningId }, select: { status: true } });
   check({ id: 'A29', name: 'Stale admin MFA cannot hold a host earning', category: 'auth', severity: 'critical', pass: staleMfaHold.status === 403 && holdAfterStaleMfa?.status === 'PENDING', detail: `status ${staleMfaHold.status}; status unchanged ${holdAfterStaleMfa?.status === 'PENDING'}` });
-  const freshMfaHold = await http('POST', `/admin/earnings/${fixtures.holdEarningId}/hold`, { token: tokens.adminFreshMfa, body: { note: 'synthetic dispute review' } });
+  const oversizedHoldNote = 'x'.repeat(1000);
+  const freshMfaHold = await http('POST', `/admin/earnings/${fixtures.holdEarningId}/hold`, { token: tokens.adminFreshMfa, body: { note: oversizedHoldNote } });
   const holdAfterAdmin = await prisma.hostEarning.findUnique({ where: { id: fixtures.holdEarningId }, select: { status: true, note: true } });
-  check({ id: 'A30', name: 'Fresh-MFA admin can hold a pending earning with a documented reason', category: 'auth', severity: 'high', pass: freshMfaHold.status === 200 && holdAfterAdmin?.status === 'ON_HOLD' && holdAfterAdmin.note === 'synthetic dispute review', detail: `status ${freshMfaHold.status}; exact expected state/reason ${holdAfterAdmin?.status === 'ON_HOLD' && holdAfterAdmin.note === 'synthetic dispute review'}` });
+  check({ id: 'A30', name: 'Fresh-MFA admin hold stores a bounded reason', category: 'input', severity: 'medium', pass: freshMfaHold.status === 200 && holdAfterAdmin?.status === 'ON_HOLD' && holdAfterAdmin.note === 'x'.repeat(300), detail: `status ${freshMfaHold.status}; stored note capped at 300 characters ${holdAfterAdmin?.note?.length === 300}` });
   const userReleaseDue = await http('POST', '/admin/earnings/release-due', { token: atk });
   const dueAfterUser = await prisma.hostEarning.findUnique({ where: { id: fixtures.dueSweepEarningId }, select: { status: true } });
   check({ id: 'A31', name: 'Regular user cannot run the host earnings release sweep', category: 'auth', severity: 'critical', pass: userReleaseDue.status === 403 && dueAfterUser?.status === 'PENDING', detail: `status ${userReleaseDue.status}; due earning remains pending ${dueAfterUser?.status === 'PENDING'}` });
@@ -301,6 +306,22 @@ async function run(ctx) {
   check({ id: 'A33', name: 'Fresh-MFA release-due sweep credits only eligible pending earnings once', category: 'auth', severity: 'critical', pass: dueSweepSafe, detail: `one checked/released earning and one wallet credit/ledger row: ${dueSweepSafe}` });
   const repeatedReleaseDue = await http('POST', '/admin/earnings/release-due', { token: tokens.adminFreshMfa });
   check({ id: 'A34', name: 'Repeated release-due sweep does not credit the same earning twice', category: 'auth', severity: 'critical', pass: repeatedReleaseDue.status === 200 && repeatedReleaseDue.json?.data?.released === 0 && (await prisma.walletTransaction.count({ where: { referenceId: `earning_${fixtures.dueSweepEarningId}` } })) === 1, detail: `second sweep released zero and ledger remains unique: ${repeatedReleaseDue.json?.data?.released === 0}` });
+  const normalStuckTopups = await http('GET', '/admin/wallet/stuck-topups', { token: atk });
+  check({ id: 'A35', name: 'Regular user cannot enumerate stuck top-ups', category: 'auth', severity: 'critical', pass: normalStuckTopups.status === 403, detail: `status ${normalStuckTopups.status}` });
+  const staleStuckTopups = await http('GET', '/admin/wallet/stuck-topups', { token: tokens.adminStaleMfa });
+  check({ id: 'A36', name: 'Stale admin MFA cannot enumerate stuck top-ups', category: 'auth', severity: 'critical', pass: staleStuckTopups.status === 403, detail: `status ${staleStuckTopups.status}` });
+  const normalTopupRecheck = await http('POST', `/admin/wallet/topups/${fixtures.stuckTopupId}/recheck`, { token: atk });
+  const topupAfterNormalRecheck = await prisma.walletTransaction.findUnique({ where: { id: fixtures.stuckTopupId }, select: { status: true } });
+  check({ id: 'A37', name: 'Regular user cannot trigger provider recheck for a top-up', category: 'auth', severity: 'critical', pass: normalTopupRecheck.status === 403 && topupAfterNormalRecheck?.status === 'PENDING', detail: `status ${normalTopupRecheck.status}; top-up stays pending ${topupAfterNormalRecheck?.status === 'PENDING'}` });
+  const staleTopupRecheck = await http('POST', `/admin/wallet/topups/${fixtures.stuckTopupId}/recheck`, { token: tokens.adminStaleMfa });
+  const topupAfterStaleRecheck = await prisma.walletTransaction.findUnique({ where: { id: fixtures.stuckTopupId }, select: { status: true } });
+  check({ id: 'A38', name: 'Stale admin MFA cannot trigger provider recheck for a top-up', category: 'auth', severity: 'critical', pass: staleTopupRecheck.status === 403 && topupAfterStaleRecheck?.status === 'PENDING', detail: `status ${staleTopupRecheck.status}; top-up stays pending ${topupAfterStaleRecheck?.status === 'PENDING'}` });
+  const normalRecheckAll = await http('POST', '/admin/wallet/topups/recheck-all', { token: atk });
+  const topupAfterNormalRecheckAll = await prisma.walletTransaction.findUnique({ where: { id: fixtures.stuckTopupId }, select: { status: true } });
+  check({ id: 'A39', name: 'Regular user cannot trigger bulk provider top-up reconciliation', category: 'auth', severity: 'critical', pass: normalRecheckAll.status === 403 && topupAfterNormalRecheckAll?.status === 'PENDING', detail: `status ${normalRecheckAll.status}; top-up stays pending ${topupAfterNormalRecheckAll?.status === 'PENDING'}` });
+  const staleRecheckAll = await http('POST', '/admin/wallet/topups/recheck-all', { token: tokens.adminStaleMfa });
+  const topupAfterStaleRecheckAll = await prisma.walletTransaction.findUnique({ where: { id: fixtures.stuckTopupId }, select: { status: true } });
+  check({ id: 'A40', name: 'Stale admin MFA cannot trigger bulk provider top-up reconciliation', category: 'auth', severity: 'critical', pass: staleRecheckAll.status === 403 && topupAfterStaleRecheckAll?.status === 'PENDING', detail: `status ${staleRecheckAll.status}; top-up stays pending ${topupAfterStaleRecheckAll?.status === 'PENDING'}` });
   const noneToken = `${Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url')}.${Buffer.from(JSON.stringify({ sub: users.victim.id })).toString('base64url')}.`;
   check({ id: 'A2', name: 'JWT alg=none forgery rejected', category: 'auth', severity: 'critical', pass: (await http('GET', '/wallet', { token: noneToken })).status === 401 });
   check({ id: 'A3', name: 'JWT signed with wrong secret rejected', category: 'auth', severity: 'critical', pass: (await http('GET', '/wallet', { token: tokens.wrongSecret })).status === 401 });
