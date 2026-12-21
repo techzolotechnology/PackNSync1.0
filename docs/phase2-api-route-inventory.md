@@ -200,8 +200,8 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | GET | `/api/trips/:id/expenses` | Signed-in user | A15, B7, B9 | `backend/src/routes/expense.routes.js:54` |
 | POST | `/api/trips/:id/expenses` | Signed-in user | B32 | `backend/src/routes/expense.routes.js:106` |
 | DELETE | `/api/trips/:id/expenses/:expenseId` | Signed-in user | B8, B30 | `backend/src/routes/expense.routes.js:149` |
-| GET | `/api/trips/:id/expenses/balances` | Signed-in user | — | `backend/src/routes/expense.routes.js:98` |
-| GET | `/api/trips/:id/expenses/ledger` | Signed-in user | — | `backend/src/routes/expense.routes.js:93` |
+| GET | `/api/trips/:id/expenses/balances` | Signed-in user | B65 | `backend/src/routes/expense.routes.js:98` |
+| GET | `/api/trips/:id/expenses/ledger` | Signed-in user | B65 | `backend/src/routes/expense.routes.js:93` |
 | POST | `/api/trips/:id/expenses/settlements` | Signed-in user | — | `backend/src/routes/expense.routes.js:183` |
 | PATCH | `/api/trips/:id/expenses/settlements/:settlementId` | Signed-in user | B31, B35–B40 | `backend/src/routes/expense.routes.js:230` |
 | PUT | `/api/trips/:id/expenses/upi` | Signed-in user | — | `backend/src/routes/expense.routes.js:162` |
