@@ -67,7 +67,8 @@ For every issue, capture a sanitized request summary, response status, before/af
 ## Trip announcement request-boundary hardening — 21 December 2026
 
 - Trip announcements now require string title/content, cap title at 120 characters and content at 5,000 characters, and reject non-boolean `isPinned` values before database lookup. This prevents oversized stored/notification content and avoids JavaScript coercion such as the string `"false"` becoming `true`.
-- Focused trip controller tests passed **12/12**. The complete workspace passed **76 files / 468 tests**; `npm audit --omit=dev` found **0 known production dependency vulnerabilities**; `git diff --check` and `node --check backend/src/controllers/trip.controller.js` passed.
+- Trip create/update now validate title, destination, description, dates, participant bounds (2–50), finite budget bounds, boolean visibility, and cover URL type/length before writes. This closes truthy-string visibility coercion and malformed-input paths; ownership checks remain separately enforced.
+- Focused trip controller tests passed **14/14**. The complete workspace passed **76 files / 470 tests**; `npm audit --omit=dev` found **0 known production dependency vulnerabilities**; `git diff --check` and `node --check` passed for the changed controller and tests.
 - This hardens one trip input boundary; it does not close the full route-by-role or abuse matrix, and it does not substitute for an authorized staging ZAP/MobSF scan.
 
 ## CI coverage audit — 21 December 2026

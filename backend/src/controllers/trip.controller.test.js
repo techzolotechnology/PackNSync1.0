@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../utils/prisma.js', () => ({
   prisma: {
-    trip: { findMany: vi.fn(), findUnique: vi.fn(), count: vi.fn() },
+    trip: { findMany: vi.fn(), findUnique: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn() },
     tripMember: { findMany: vi.fn() },
   },
 }));
@@ -17,7 +17,7 @@ vi.mock('../utils/tripInvites.js', () => ({
 }));
 
 import { prisma } from '../utils/prisma.js';
-import { createAnnouncement, getMyOrganizedTrips, getTripById, getTrips } from './trip.controller.js';
+import { createAnnouncement, createTrip, getMyOrganizedTrips, getTripById, getTrips, updateTrip } from './trip.controller.js';
 
 describe('public trip list budget access flags', () => {
   const trips = [
@@ -174,5 +174,41 @@ describe('trip announcement input limits', () => {
     await expect(invoke({ title: 'Update', content: 'Meet at the station.', isPinned: 'false' }))
       .rejects.toMatchObject({ statusCode: 400 });
     expect(prisma.trip.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe('trip write input validation', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('rejects malformed create fields before writing a trip', async () => {
+    const valid = {
+      title: 'Group trip', destination: 'Dehradun', startDate: '2027-01-10', endDate: '2027-01-12',
+      maxParticipants: 6, budgetEstimate: 12000, isPublic: false,
+    };
+    for (const body of [
+      { ...valid, isPublic: 'false' },
+      { ...valid, maxParticipants: 51 },
+      { ...valid, budgetEstimate: 'Infinity' },
+      { ...valid, description: { html: '<script>' } },
+      { ...valid, endDate: 'not-a-date' },
+    ]) {
+      await expect(createTrip({ body, user: { id: 'organizer' } }, { status: vi.fn().mockReturnThis(), json: vi.fn() }))
+        .rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(prisma.trip.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects string visibility and non-finite budgets on updates before writing', async () => {
+    prisma.trip.findUnique.mockResolvedValue({
+      id: 'trip-id', organizerId: 'organizer', title: 'Group trip', description: null, destination: 'Dehradun',
+      startDate: new Date('2027-01-10'), endDate: new Date('2027-01-12'), maxParticipants: 6,
+      budgetEstimate: 12000, status: 'OPEN', isPublic: false, coverImageUrl: null, members: [{ userId: 'organizer' }],
+    });
+    const res = { json: vi.fn() };
+    for (const body of [{ isPublic: 'false' }, { budgetEstimate: 'Infinity' }, { maxParticipants: 51 }]) {
+      await expect(updateTrip({ params: { id: 'trip-id' }, body, user: { id: 'organizer', role: 'USER' }, app: { get: vi.fn() } }, res))
+        .rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(prisma.trip.update).not.toHaveBeenCalled();
   });
 });

@@ -257,6 +257,35 @@ export const createTrip = async (req, res) => {
         maxParticipants, budgetEstimate, isPublic, coverImageUrl, pickup, stopovers,
     } = req.body;
 
+    if (typeof title !== 'string' || !title.trim() || title.length > 120) {
+        throw new AppError('Trip title is required and must be at most 120 characters.', 400);
+    }
+    if (typeof destination !== 'string' || !destination.trim() || destination.length > 120) {
+        throw new AppError('Destination is required and must be at most 120 characters.', 400);
+    }
+    if (description != null && (typeof description !== 'string' || description.length > 5000)) {
+        throw new AppError('Trip description must be text up to 5,000 characters.', 400);
+    }
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) {
+        throw new AppError('Valid trip start and end dates are required.', 400);
+    }
+    const participants = maxParticipants == null || maxParticipants === '' ? 10 : Number(maxParticipants);
+    if (!Number.isInteger(participants) || participants < 2 || participants > 50) {
+        throw new AppError('Member limit must be an integer from 2 to 50.', 400);
+    }
+    const budget = budgetEstimate == null || budgetEstimate === '' ? null : Number(budgetEstimate);
+    if (budget !== null && (!Number.isFinite(budget) || budget <= 0 || budget > 10_000_000)) {
+        throw new AppError('Budget estimate must be between ₹1 and ₹1,00,00,000.', 400);
+    }
+    if (isPublic !== undefined && typeof isPublic !== 'boolean') {
+        throw new AppError('Trip visibility must be true or false.', 400);
+    }
+    if (coverImageUrl != null && (typeof coverImageUrl !== 'string' || coverImageUrl.length > 2048)) {
+        throw new AppError('Cover image URL is invalid.', 400);
+    }
+
     const route = stopoversFromText(stopovers).map((location) => ({ title: location, location }));
     if (typeof pickup === 'string' && pickup.trim()) {
         route.unshift({ title: 'Pickup', location: pickup.trim().slice(0, 120) });
@@ -264,11 +293,11 @@ export const createTrip = async (req, res) => {
 
     const trip = await prisma.trip.create({
         data: {
-            title, description, destination, isPublic: isPublic ?? true,
-            startDate: new Date(startDate),
-            endDate: new Date(endDate),
-            maxParticipants: Number(maxParticipants) || 10,
-            budgetEstimate: budgetEstimate ? Number(budgetEstimate) : null,
+            title: title.trim(), description: description?.trim() || null, destination: destination.trim(), isPublic: isPublic ?? true,
+            startDate: start,
+            endDate: end,
+            maxParticipants: participants,
+            budgetEstimate: budget,
             coverImageUrl: coverImageUrl || null,
             status: 'OPEN',
             organizerId: req.user.id,
@@ -330,8 +359,10 @@ export const updateTrip = async (req, res) => {
     const changes = [];
 
     if (title !== undefined) {
-        const next = String(title).trim();
-        if (!next) throw new AppError('Title is required.', 400);
+        if (typeof title !== 'string' || !title.trim() || title.length > 120) {
+            throw new AppError('Title is required and must be at most 120 characters.', 400);
+        }
+        const next = title.trim();
         if (next !== trip.title) {
             data.title = next;
             changes.push(`title → “${next}”`);
@@ -339,7 +370,10 @@ export const updateTrip = async (req, res) => {
     }
 
     if (description !== undefined) {
-        const next = description == null ? null : String(description).trim() || null;
+        if (description != null && (typeof description !== 'string' || description.length > 5000)) {
+            throw new AppError('Trip description must be text up to 5,000 characters.', 400);
+        }
+        const next = description == null ? null : description.trim() || null;
         if (next !== trip.description) {
             data.description = next;
             changes.push('description updated');
@@ -347,8 +381,10 @@ export const updateTrip = async (req, res) => {
     }
 
     if (destination !== undefined) {
-        const next = String(destination).trim();
-        if (!next) throw new AppError('Destination is required.', 400);
+        if (typeof destination !== 'string' || !destination.trim() || destination.length > 120) {
+            throw new AppError('Destination is required and must be at most 120 characters.', 400);
+        }
+        const next = destination.trim();
         if (next !== trip.destination) {
             data.destination = next;
             changes.push(`destination → ${next}`);
@@ -375,8 +411,8 @@ export const updateTrip = async (req, res) => {
 
     if (maxParticipants !== undefined) {
         const next = Number(maxParticipants);
-        if (!Number.isInteger(next) || next < 2) {
-            throw new AppError('Member limit must be an integer of at least 2.', 400);
+        if (!Number.isInteger(next) || next < 2 || next > 50) {
+            throw new AppError('Member limit must be an integer from 2 to 50.', 400);
         }
         const approvedCount = trip.members.length;
         if (next < approvedCount) {
@@ -392,8 +428,8 @@ export const updateTrip = async (req, res) => {
         const next = budgetEstimate === null || budgetEstimate === ''
             ? null
             : Number(budgetEstimate);
-        if (next !== null && (!(next > 0) || Number.isNaN(next))) {
-            throw new AppError('Budget estimate must be a positive number.', 400);
+        if (next !== null && (!Number.isFinite(next) || next <= 0 || next > 10_000_000)) {
+            throw new AppError('Budget estimate must be between ₹1 and ₹1,00,00,000.', 400);
         }
         if (next !== trip.budgetEstimate) {
             data.budgetEstimate = next;
@@ -415,7 +451,8 @@ export const updateTrip = async (req, res) => {
     }
 
     if (isPublic !== undefined) {
-        const next = Boolean(isPublic);
+        if (typeof isPublic !== 'boolean') throw new AppError('Trip visibility must be true or false.', 400);
+        const next = isPublic;
         if (next !== trip.isPublic) {
             data.isPublic = next;
             changes.push(next ? 'trip set to public' : 'trip set to private');
@@ -423,6 +460,9 @@ export const updateTrip = async (req, res) => {
     }
 
     if (coverImageUrl !== undefined && coverImageUrl !== trip.coverImageUrl) {
+        if (coverImageUrl != null && (typeof coverImageUrl !== 'string' || coverImageUrl.length > 2048)) {
+            throw new AppError('Cover image URL is invalid.', 400);
+        }
         data.coverImageUrl = coverImageUrl || null;
         changes.push('cover image updated');
     }
