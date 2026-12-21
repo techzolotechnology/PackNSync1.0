@@ -107,11 +107,19 @@ async function seed() {
   const privateChatCanary = 'Private synthetic chat canary';
   await prisma.message.create({ data: { tripId: trip.id, userId: victim.id, content: privateChatCanary } });
   const victimPrivateExpense = await prisma.expense.create({ data: { tripId: trip.id, payerId: victim.id, title: 'Private hotel amount', amount: 780, category: 'ACCOMMODATION', date: new Date() } });
+  const victimSettlement = await prisma.tripSettlement.create({ data: { tripId: trip.id, senderId: victim.id, recipientId: admin.id, amountMinor: 7800, upiId: 'synthetic@bank', status: 'OPEN' } });
   const attackerTrip = await prisma.trip.create({ data: { title: 'Attacker private trip', destination: 'Elsewhere', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 5 * day), maxParticipants: 6, status: 'OPEN', isPublic: false, organizerId: attacker.id } });
   await prisma.tripMember.create({ data: { tripId: attackerTrip.id, userId: attacker.id, status: 'APPROVED' } });
   const approvedChatCanary = 'Approved synthetic chat canary';
   await prisma.message.create({ data: { tripId: attackerTrip.id, userId: attacker.id, content: approvedChatCanary } });
   const attackerExpense = await prisma.expense.create({ data: { tripId: attackerTrip.id, payerId: attacker.id, title: 'Attacker fuel', amount: 250, category: 'TRANSPORT', date: new Date() } });
+  const expenseOwner = await makeUser({ key: 'expense-owner', verified: true });
+  const sharedTrip = await prisma.trip.create({ data: { title: 'Synthetic shared expense trip', destination: 'Test City', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 5 * day), maxParticipants: 6, status: 'OPEN', isPublic: false, organizerId: expenseOwner.id } });
+  await prisma.tripMember.createMany({ data: [
+    { tripId: sharedTrip.id, userId: expenseOwner.id, status: 'APPROVED' },
+    { tripId: sharedTrip.id, userId: attacker.id, status: 'APPROVED' },
+  ] });
+  const otherMemberExpense = await prisma.expense.create({ data: { tripId: sharedTrip.id, payerId: expenseOwner.id, title: 'Other member paid fuel', amount: 340, category: 'TRANSPORT', date: new Date() } });
   const victimPendingVerification = await prisma.verification.create({ data: { userId: victim.id, documentType: 'AADHAAR_FRONT', status: 'PENDING', digiLockerId: 'cloudinary://sectest/private-document-placeholder' } });
   const victimReportCanary = 'Private synthetic report canary';
   const victimReport = await prisma.report.create({
@@ -141,7 +149,7 @@ async function seed() {
   await prisma.walletTransaction.create({ data: { walletId: victimWallet.id, type: 'TOPUP', amount: 2500, status: 'PENDING', provider: 'CASHFREE', referenceId: topupOrderId, description: 'Seeded pending top-up' } });
 
   return {
-    users: { attacker, victim, admin, banned },
+    users: { attacker, victim, admin, banned, expenseOwner },
     tokens: {
       attacker: sign(attacker.id), victim: sign(victim.id), banned: sign(banned.id),
       adminFreshMfa: sign(admin.id, { claims: { mfaAt: Date.now() } }),
@@ -151,7 +159,7 @@ async function seed() {
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
     },
-    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, victimNotificationId: victimNotification.id, victimPushToken, victimOfferId: victimOffer.id, privateChatCanary, approvedChatCanary },
+    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, victimSettlementId: victimSettlement.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, otherMemberExpenseId: otherMemberExpense.id, sharedTripId: sharedTrip.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, victimNotificationId: victimNotification.id, victimPushToken, victimOfferId: victimOffer.id, privateChatCanary, approvedChatCanary },
   };
 }
 
@@ -272,6 +280,24 @@ async function run(ctx) {
   r = await http('DELETE', `/vehicles/${fixtures.victimVehicleId}`, { token: atk });
   const victimVehicleAfterForeignDelete = await prisma.vehicle.findUnique({ where: { id: fixtures.victimVehicleId }, select: { ownerId: true } });
   check({ id: 'B29', name: 'Changing a vehicle URL ID cannot delete another owner vehicle', category: 'access-control', severity: 'high', pass: r.status === 403 && victimVehicleAfterForeignDelete?.ownerId === users.victim.id, detail: `status ${r.status}, victim vehicle preserved ${victimVehicleAfterForeignDelete?.ownerId === users.victim.id}` });
+  const otherMemberExpenseBeforeDelete = await prisma.expense.findUnique({ where: { id: fixtures.otherMemberExpenseId }, select: { tripId: true, payerId: true, title: true } });
+  r = await http('DELETE', `/trips/${fixtures.sharedTripId}/expenses/${fixtures.otherMemberExpenseId}`, { token: atk });
+  const otherMemberExpenseAfterDelete = await prisma.expense.findUnique({ where: { id: fixtures.otherMemberExpenseId }, select: { tripId: true, payerId: true, title: true } });
+  check({ id: 'B30', name: 'Approved non-payer trip member cannot delete another member expense', category: 'access-control', severity: 'high', pass: r.status === 403 && JSON.stringify(otherMemberExpenseAfterDelete) === JSON.stringify(otherMemberExpenseBeforeDelete), detail: `status ${r.status}, expense remains unchanged ${JSON.stringify(otherMemberExpenseAfterDelete) === JSON.stringify(otherMemberExpenseBeforeDelete)}` });
+  const victimSettlementBeforeTamper = await prisma.tripSettlement.findUnique({ where: { id: fixtures.victimSettlementId }, select: { status: true, tripId: true } });
+  r = await http('PATCH', `/trips/${fixtures.attackerTripId}/expenses/settlements/${fixtures.victimSettlementId}`, { token: atk, body: { action: 'submit', reference: '123456789012' } });
+  const victimSettlementAfterTamper = await prisma.tripSettlement.findUnique({ where: { id: fixtures.victimSettlementId }, select: { status: true, tripId: true } });
+  check({ id: 'B31', name: 'Changing nested trip URL cannot submit another trip settlement', category: 'access-control', severity: 'high', pass: r.status === 404 && JSON.stringify(victimSettlementAfterTamper) === JSON.stringify(victimSettlementBeforeTamper), detail: `status ${r.status}, foreign settlement unchanged ${JSON.stringify(victimSettlementAfterTamper) === JSON.stringify(victimSettlementBeforeTamper)}` });
+  const attackerExpenseBaseline = await prisma.expense.count({ where: { tripId: fixtures.attackerTripId, payerId: users.attacker.id } });
+  r = await http('POST', `/trips/${fixtures.attackerTripId}/expenses`, { token: atk, body: {
+    title: 'Mass assignment probe', amount: 125, category: 'FUEL', participantIds: [users.attacker.id], payerId: users.victim.id,
+    ownerId: users.victim.id, userId: users.victim.id, isAdmin: true,
+  } });
+  const createdExpenseId = r.json?.data?.id;
+  const assignedExpense = createdExpenseId ? await prisma.expense.findUnique({ where: { id: createdExpenseId }, select: { tripId: true, payerId: true } }) : null;
+  const victimPayerCount = await prisma.expense.count({ where: { tripId: fixtures.attackerTripId, payerId: users.victim.id } });
+  const attackerExpenseAfterCreate = await prisma.expense.count({ where: { tripId: fixtures.attackerTripId, payerId: users.attacker.id } });
+  check({ id: 'B32', name: 'Expense body cannot reassign payer or owner', category: 'mass-assignment', severity: 'high', pass: r.status === 201 && assignedExpense?.payerId === users.attacker.id && assignedExpense?.tripId === fixtures.attackerTripId && victimPayerCount === 0 && attackerExpenseAfterCreate === attackerExpenseBaseline + 1, detail: `status ${r.status}, caller owns created expense ${assignedExpense?.payerId === users.attacker.id}, no victim-owned expense ${victimPayerCount === 0}` });
   const victimTripTitleBefore = (await prisma.trip.findUnique({ where: { id: fixtures.victimTripId }, select: { title: true } }))?.title;
   r = await http('PUT', `/trips/${fixtures.victimTripId}`, { token: atk, body: { title: 'Hijacked' } });
   const victimTripTitleAfter = (await prisma.trip.findUnique({ where: { id: fixtures.victimTripId }, select: { title: true } }))?.title;

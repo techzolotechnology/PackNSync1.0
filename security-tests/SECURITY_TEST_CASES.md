@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **73 / 73 passing** on the current source against PostgreSQL 18.7 with all 39 migrations applied. The suite includes ten unauthenticated-read probes across admin, verification, reports, rentals, trip expenses, saved places, notifications, offers, and saved AI plans, plus cross-user vehicle read/delete, saved-place URL deletion, owner-ID mass assignment, notification-read URL tampering, push-token register/unregister ownership, and assigned-offer claim isolation probes. It also covers SQL injection, other URL/ID tampering, selected IDOR, payment, privacy, and rate limits. Post-run counts were zero for synthetic users, vehicles, notifications, push tokens, saved places, polls, offers, and offer recipients. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
+Latest local disposable-PostgreSQL run: **76 / 76 passing** on PostgreSQL 18.7 with all 39 migrations applied. New B30–B32 probes cover non-payer expense deletion, cross-trip settlement ID substitution, and expense-owner mass assignment. After the run, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
 
 ---
 
@@ -63,6 +63,11 @@ Latest local disposable-PostgreSQL run: **73 / 73 passing** on the current sourc
 | B5 | Edit another user's vehicle (`PUT /vehicles/:id`). | 403/404; victim vehicle's stored make remains unchanged. | high |
 | B28 | As another user, change the vehicle URL ID and request `GET /vehicles/:id`. | 404; private vehicle data is absent. | high |
 | B29 | As another user, change the vehicle URL ID and request `DELETE /vehicles/:id`. | 403; victim vehicle remains owned by the victim. | high |
+| B30 | As an approved trip member who is neither payer nor organizer, delete another member's expense. | 403; the expense and payer remain unchanged. | high |
+| B31 | Pair a trip ID you can access with a settlement ID from another trip and submit it. | 404; the foreign settlement keeps its original trip and status. | high |
+| B32 | Include another user's `payerId`, `ownerId`, and `userId` while creating a trip expense. | The saved expense belongs to the authenticated payer; no victim-owned expense is created. | high |
+
+
 | B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404; victim trip's stored title remains unchanged. | high |
 | B7 | Read a private trip's seeded synthetic expense as a non-member (`GET /trips/:id/expenses`). | 403/404; the private expense title and amount are absent from the response. | high |
 | B8 | Combine a member-accessible trip ID with an expense ID from another trip in a nested delete URL. | 404; the foreign expense remains unchanged. | high |

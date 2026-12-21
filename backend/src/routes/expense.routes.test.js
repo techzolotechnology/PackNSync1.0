@@ -79,13 +79,14 @@ describe('trip expense API', () => {
 
         const response = await request(app).post('/api/trips/11111111-1111-4111-8111-111111111111/expenses').send({
             title: 'Fuel', amount: '101.01', category: 'FUEL', participantIds: ['payer', 'friend'], requestId: 'retry-123456',
-            payerId: 'friend', ownerId: 'friend', isAdmin: true,
+            payerId: 'friend', ownerId: 'friend', userId: 'friend', isAdmin: true,
         });
 
         expect(response.status).toBe(201);
         expect(db.expense.create.mock.calls[0][0].data).toMatchObject({ amount: 101.01, currency: 'INR' });
         expect(db.expense.create.mock.calls[0][0].data.payerId).toBe('payer');
         expect(db.expense.create.mock.calls[0][0].data).not.toHaveProperty('ownerId');
+        expect(db.expense.create.mock.calls[0][0].data).not.toHaveProperty('userId');
         expect(db.expense.create.mock.calls[0][0].data).not.toHaveProperty('isAdmin');
         expect(db.expense.create.mock.calls[0][0].data.shares.create).toEqual([
             { userId: 'friend', amount: 50.51 }, { userId: 'payer', amount: 50.5 },
@@ -174,6 +175,18 @@ describe('trip expense API', () => {
 
         expect(response.status).toBe(404);
         expect(db.expense.findFirst).toHaveBeenCalledWith({ where: { id: '55555555-5555-4555-8555-555555555555', tripId: '11111111-1111-4111-8111-111111111111' } });
+        expect(db.expense.delete).not.toHaveBeenCalled();
+    });
+
+    it('does not let an approved non-payer member delete another member expense', async () => {
+        const expense = { id: '55555555-5555-4555-8555-555555555555', tripId: trip.id, payerId: 'payer' };
+        db.expense.findFirst.mockResolvedValue(expense);
+        const response = await request(app)
+            .delete(`/api/trips/${trip.id}/expenses/${expense.id}`)
+            .set('x-user-id', 'friend');
+
+        expect(response.status).toBe(403);
+        expect(db.expense.findFirst).toHaveBeenCalledWith({ where: { id: expense.id, tripId: trip.id } });
         expect(db.expense.delete).not.toHaveBeenCalled();
     });
 

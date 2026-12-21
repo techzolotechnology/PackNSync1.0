@@ -198,12 +198,12 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | PUT | `/api/trips/:id/budget-readiness` | Signed-in user | — | `backend/src/routes/trip.routes.js:31` |
 | GET | `/api/trips/:id/car-suggestions` | Guest or signed-in user | — | `backend/src/routes/trip.routes.js:22` |
 | GET | `/api/trips/:id/expenses` | Signed-in user | A15, B7, B9 | `backend/src/routes/expense.routes.js:54` |
-| POST | `/api/trips/:id/expenses` | Signed-in user | — | `backend/src/routes/expense.routes.js:106` |
-| DELETE | `/api/trips/:id/expenses/:expenseId` | Signed-in user | B8 | `backend/src/routes/expense.routes.js:149` |
+| POST | `/api/trips/:id/expenses` | Signed-in user | B32 | `backend/src/routes/expense.routes.js:106` |
+| DELETE | `/api/trips/:id/expenses/:expenseId` | Signed-in user | B8, B30 | `backend/src/routes/expense.routes.js:149` |
 | GET | `/api/trips/:id/expenses/balances` | Signed-in user | — | `backend/src/routes/expense.routes.js:98` |
 | GET | `/api/trips/:id/expenses/ledger` | Signed-in user | — | `backend/src/routes/expense.routes.js:93` |
 | POST | `/api/trips/:id/expenses/settlements` | Signed-in user | — | `backend/src/routes/expense.routes.js:183` |
-| PATCH | `/api/trips/:id/expenses/settlements/:settlementId` | Signed-in user | — | `backend/src/routes/expense.routes.js:230` |
+| PATCH | `/api/trips/:id/expenses/settlements/:settlementId` | Signed-in user | B31 | `backend/src/routes/expense.routes.js:230` |
 | PUT | `/api/trips/:id/expenses/upi` | Signed-in user | — | `backend/src/routes/expense.routes.js:162` |
 | POST | `/api/trips/:id/invite` | Signed-in user | — | `backend/src/routes/trip.routes.js:32` |
 | GET | `/api/trips/:id/itinerary` | Guest or signed-in user | — | `backend/src/routes/itinerary.routes.js:67` |
