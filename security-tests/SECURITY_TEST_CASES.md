@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **78 / 78 passing** on PostgreSQL 18.7 with all 39 migrations applied. B30–B32 cover non-payer expense deletion, cross-trip settlement ID substitution, and expense-owner mass assignment; B33–B34 cover normal-user admin report mutation and stale-MFA private report access. After the run, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
+Latest local disposable-PostgreSQL run: **84 / 84 passing** on PostgreSQL 18.7 with all 39 migrations applied. B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
 
 ---
 
@@ -68,6 +68,12 @@ Latest local disposable-PostgreSQL run: **78 / 78 passing** on PostgreSQL 18.7 w
 | B32 | Include another user's `payerId`, `ownerId`, and `userId` while creating a trip expense. | The saved expense belongs to the authenticated payer; no victim-owned expense is created. | high |
 | B33 | As a normal user, attempt to close a victim's report through the admin route. | 403; report status and resolution remain unchanged. | high |
 | B34 | As an admin with stale MFA, read a victim report's private details. | 403; report description and messages are absent. | high |
+| B35 | As a non-member, submit a settlement on another trip. | 403; settlement remains open with no reference. | high |
+| B36 | Submit a settlement as its sender with a valid synthetic 12-digit UPI reference. | 200; only that settlement moves to submitted with the reference. | high |
+| B37 | As the sender, attempt to confirm the payment you submitted. | 404; settlement remains submitted. | high |
+| B38 | As the recipient, confirm a submitted settlement. | 200; settlement becomes confirmed and retains its reference. | high |
+| B39 | Reuse a UPI reference already attached to another settlement. | 409; the second settlement stays open with no reference. | high |
+| B40 | Race sender settlement submission against cancellation. | Exactly one transition succeeds; the other receives 409 and persisted state matches the winner. | high |
 
 
 | B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404; victim trip's stored title remains unchanged. | high |

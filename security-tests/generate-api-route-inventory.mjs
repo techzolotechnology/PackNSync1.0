@@ -74,7 +74,7 @@ const exactCases = new Map([
     ['GET /api/trips/:id/expenses', 'A15, B7, B9'],
     ['DELETE /api/trips/:id/expenses/:expenseId', 'B8, B30'],
     ['POST /api/trips/:id/expenses', 'B32'],
-    ['PATCH /api/trips/:id/expenses/settlements/:settlementId', 'B31'],
+    ['PATCH /api/trips/:id/expenses/settlements/:settlementId', 'B31, B35–B40'],
     ['GET /api/saved-places', 'A16'],
     ['POST /api/saved-places', 'B23'],
     ['DELETE /api/saved-places/:id', 'B22'],

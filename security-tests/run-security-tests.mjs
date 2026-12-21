@@ -92,6 +92,7 @@ async function seed() {
   const victim = await makeUser({ key: 'victim', verified: true, balance: 9000 });
   const admin = await makeUser({ key: 'admin', role: 'ADMIN', verified: true });
   await prisma.user.update({ where: { id: admin.id }, data: { totpEnabled: true, totpSecret: 'sectest-placeholder-not-a-real-secret' } });
+  const settlementPeer = await makeUser({ key: 'settlement-peer' });
   const banned = await makeUser({ key: 'banned', verified: true, banned: true });
   const attackerRefreshToken = jwt.sign({ sub: attacker.id }, JWT_REFRESH_SECRET, { expiresIn: '15m' });
   await prisma.user.update({ where: { id: attacker.id }, data: { refreshToken: attackerRefreshToken } });
@@ -149,7 +150,7 @@ async function seed() {
   await prisma.walletTransaction.create({ data: { walletId: victimWallet.id, type: 'TOPUP', amount: 2500, status: 'PENDING', provider: 'CASHFREE', referenceId: topupOrderId, description: 'Seeded pending top-up' } });
 
   return {
-    users: { attacker, victim, admin, banned, expenseOwner },
+    users: { attacker, victim, admin, banned, expenseOwner, settlementPeer },
     tokens: {
       attacker: sign(attacker.id), victim: sign(victim.id), banned: sign(banned.id),
       adminFreshMfa: sign(admin.id, { claims: { mfaAt: Date.now() } }),
@@ -288,6 +289,34 @@ async function run(ctx) {
   r = await http('PATCH', `/trips/${fixtures.attackerTripId}/expenses/settlements/${fixtures.victimSettlementId}`, { token: atk, body: { action: 'submit', reference: '123456789012' } });
   const victimSettlementAfterTamper = await prisma.tripSettlement.findUnique({ where: { id: fixtures.victimSettlementId }, select: { status: true, tripId: true } });
   check({ id: 'B31', name: 'Changing nested trip URL cannot submit another trip settlement', category: 'access-control', severity: 'high', pass: r.status === 404 && JSON.stringify(victimSettlementAfterTamper) === JSON.stringify(victimSettlementBeforeTamper), detail: `status ${r.status}, foreign settlement unchanged ${JSON.stringify(victimSettlementAfterTamper) === JSON.stringify(victimSettlementBeforeTamper)}` });
+  r = await http('PATCH', `/trips/${fixtures.victimTripId}/expenses/settlements/${fixtures.victimSettlementId}`, { token: atk, body: { action: 'submit', reference: '314159265358' } });
+  const settlementAfterNonMemberAttempt = await prisma.tripSettlement.findUnique({ where: { id: fixtures.victimSettlementId }, select: { status: true, reference: true } });
+  check({ id: 'B35', name: 'Non-member cannot submit another trip settlement', category: 'access-control', severity: 'high', pass: r.status === 403 && settlementAfterNonMemberAttempt?.status === 'OPEN' && settlementAfterNonMemberAttempt.reference === null, detail: `status ${r.status}, settlement unchanged ${settlementAfterNonMemberAttempt?.status === 'OPEN' && settlementAfterNonMemberAttempt.reference === null}` });
+  const settlementReference = '271828182845';
+  r = await http('PATCH', `/trips/${fixtures.victimTripId}/expenses/settlements/${fixtures.victimSettlementId}`, { token: vic, body: { action: 'submit', reference: settlementReference } });
+  const submittedSettlement = await prisma.tripSettlement.findUnique({ where: { id: fixtures.victimSettlementId }, select: { status: true, reference: true } });
+  check({ id: 'B36', name: 'Only the sender can submit a settlement with a valid reference', category: 'access-control', severity: 'high', pass: r.status === 200 && submittedSettlement?.status === 'SUBMITTED' && submittedSettlement.reference === settlementReference, detail: `status ${r.status}, submitted state and reference persisted ${submittedSettlement?.status === 'SUBMITTED' && submittedSettlement.reference === settlementReference}` });
+  r = await http('PATCH', `/trips/${fixtures.victimTripId}/expenses/settlements/${fixtures.victimSettlementId}`, { token: vic, body: { action: 'confirm' } });
+  const settlementAfterSenderConfirm = await prisma.tripSettlement.findUnique({ where: { id: fixtures.victimSettlementId }, select: { status: true } });
+  check({ id: 'B37', name: 'Settlement sender cannot confirm their own payment', category: 'access-control', severity: 'high', pass: r.status === 404 && settlementAfterSenderConfirm?.status === 'SUBMITTED', detail: `status ${r.status}, settlement remains submitted ${settlementAfterSenderConfirm?.status === 'SUBMITTED'}` });
+  r = await http('PATCH', `/trips/${fixtures.victimTripId}/expenses/settlements/${fixtures.victimSettlementId}`, { token: tokens.adminFreshMfa, body: { action: 'confirm' } });
+  const confirmedSettlement = await prisma.tripSettlement.findUnique({ where: { id: fixtures.victimSettlementId }, select: { status: true, reference: true } });
+  check({ id: 'B38', name: 'Settlement recipient can confirm only a submitted payment', category: 'access-control', severity: 'high', pass: r.status === 200 && confirmedSettlement?.status === 'CONFIRMED' && confirmedSettlement.reference === settlementReference, detail: `status ${r.status}, confirmed state and reference persisted ${confirmedSettlement?.status === 'CONFIRMED' && confirmedSettlement.reference === settlementReference}` });
+  const duplicateReferenceSettlement = await prisma.tripSettlement.create({ data: { tripId: fixtures.victimTripId, senderId: users.victim.id, recipientId: users.settlementPeer.id, amountMinor: 100, upiId: 'synthetic@bank' } });
+  r = await http('PATCH', `/trips/${fixtures.victimTripId}/expenses/settlements/${duplicateReferenceSettlement.id}`, { token: vic, body: { action: 'submit', reference: settlementReference } });
+  const duplicateReferenceAfter = await prisma.tripSettlement.findUnique({ where: { id: duplicateReferenceSettlement.id }, select: { status: true, reference: true } });
+  check({ id: 'B39', name: 'UPI payment reference cannot be reused across settlements', category: 'business-logic', severity: 'high', pass: r.status === 409 && duplicateReferenceAfter?.status === 'OPEN' && duplicateReferenceAfter.reference === null, detail: `status ${r.status}, duplicate reference did not change settlement ${duplicateReferenceAfter?.status === 'OPEN' && duplicateReferenceAfter.reference === null}` });
+  await prisma.tripSettlement.delete({ where: { id: duplicateReferenceSettlement.id } });
+  const racedSettlement = await prisma.tripSettlement.create({ data: { tripId: fixtures.victimTripId, senderId: users.victim.id, recipientId: users.settlementPeer.id, amountMinor: 100, upiId: 'synthetic@bank' } });
+  const transitionRace = await Promise.all([
+    http('PATCH', `/trips/${fixtures.victimTripId}/expenses/settlements/${racedSettlement.id}`, { token: vic, body: { action: 'submit', reference: '161803398874' } }),
+    http('PATCH', `/trips/${fixtures.victimTripId}/expenses/settlements/${racedSettlement.id}`, { token: vic, body: { action: 'cancel' } }),
+  ]);
+  const raceSuccesses = transitionRace.filter((response) => response.status === 200).length;
+  const raceConflicts = transitionRace.filter((response) => response.status === 409).length;
+  const racedSettlementAfter = await prisma.tripSettlement.findUnique({ where: { id: racedSettlement.id }, select: { status: true, reference: true } });
+  const validRaceState = (racedSettlementAfter?.status === 'SUBMITTED' && racedSettlementAfter.reference === '161803398874') || (racedSettlementAfter?.status === 'CANCELLED' && racedSettlementAfter.reference === null);
+  check({ id: 'B40', name: 'Concurrent settlement submit and cancel allow exactly one state transition', category: 'business-logic', severity: 'high', pass: raceSuccesses === 1 && raceConflicts === 1 && validRaceState, detail: `successes ${raceSuccesses}, conflicts ${raceConflicts}, resulting state valid ${validRaceState}` });
   const attackerExpenseBaseline = await prisma.expense.count({ where: { tripId: fixtures.attackerTripId, payerId: users.attacker.id } });
   r = await http('POST', `/trips/${fixtures.attackerTripId}/expenses`, { token: atk, body: {
     title: 'Mass assignment probe', amount: 125, category: 'FUEL', participantIds: [users.attacker.id], payerId: users.victim.id,
