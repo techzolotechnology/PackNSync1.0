@@ -143,4 +143,22 @@ describe('pending KYC document retention', () => {
         expect(result).toEqual({ markedExpired: 0, deleted: 55, pendingDeletion: 0 });
         expect(prisma.verification.findMany.mock.calls[1][0]).not.toHaveProperty('take');
     });
+
+    it('keeps failed verification deletions visible when a separate orphan deletion succeeds', async () => {
+        prisma.verification.findMany
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([{ id: 'expired-doc', status: 'EXPIRED', digiLockerId: 'cloudinary://private/expired' }]);
+        prisma.privateDocumentCleanup.findMany.mockResolvedValueOnce([{
+            id: 'orphan-1', storageProvider: 'CLOUDINARY_CLEANUP', storageReference: 'cloudinary://private/orphan',
+        }]);
+        cloudinary.uploader.destroy
+            .mockResolvedValueOnce({ result: 'error' })
+            .mockResolvedValueOnce({ result: 'ok' });
+
+        const result = await expirePendingVerificationDocuments(new Date());
+
+        expect(result).toEqual({ markedExpired: 0, deleted: 1, pendingDeletion: 1 });
+        expect(prisma.verification.updateMany).not.toHaveBeenCalled();
+        expect(prisma.privateDocumentCleanup.deleteMany).toHaveBeenCalledWith({ where: { id: 'orphan-1' } });
+    });
 });

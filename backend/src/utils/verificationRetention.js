@@ -53,14 +53,14 @@ export async function expirePendingVerificationDocuments(now = new Date(), batch
         orderBy: { createdAt: 'asc' },
         select: { id: true, status: true, documentUrl: true, digiLockerId: true },
     });
-    let deleted = 0;
+    let verificationDeleted = 0;
     for (const record of cleanup) {
         if (!(await deletePrivateVerificationDocument(record))) continue;
         const result = await prisma.verification.updateMany({
             where: { id: record.id, status: record.status },
             data: { documentUrl: null, digiLockerId: null },
         });
-        if (result.count) deleted += 1;
+        if (result.count) verificationDeleted += 1;
     }
 
     const staleUploadCutoff = new Date(now.getTime() - 60 * 60 * 1000);
@@ -79,7 +79,7 @@ export async function expirePendingVerificationDocuments(now = new Date(), batch
         if (result.count) orphanedDeleted += 1;
     }
     return {
-        markedExpired, deleted: deleted + orphanedDeleted,
-        pendingDeletion: cleanup.length - deleted + orphanedUploads.length - orphanedDeleted,
+        markedExpired, deleted: verificationDeleted + orphanedDeleted,
+        pendingDeletion: cleanup.length - verificationDeleted + orphanedUploads.length - orphanedDeleted,
     };
 }
