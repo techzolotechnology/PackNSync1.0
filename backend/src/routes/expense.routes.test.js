@@ -61,10 +61,14 @@ describe('trip expense API', () => {
 
         const response = await request(app).post('/api/trips/trip-1/expenses').send({
             title: 'Fuel', amount: '101.01', category: 'FUEL', participantIds: ['payer', 'friend'], requestId: 'retry-123456',
+            payerId: 'friend', ownerId: 'friend', isAdmin: true,
         });
 
         expect(response.status).toBe(201);
         expect(db.expense.create.mock.calls[0][0].data).toMatchObject({ amount: 101.01, currency: 'INR' });
+        expect(db.expense.create.mock.calls[0][0].data.payerId).toBe('payer');
+        expect(db.expense.create.mock.calls[0][0].data).not.toHaveProperty('ownerId');
+        expect(db.expense.create.mock.calls[0][0].data).not.toHaveProperty('isAdmin');
         expect(db.expense.create.mock.calls[0][0].data.shares.create).toEqual([
             { userId: 'friend', amount: 50.51 }, { userId: 'payer', amount: 50.5 },
         ]);
@@ -75,6 +79,23 @@ describe('trip expense API', () => {
 
         expect(response.status).toBe(403);
         expect(db.expense.findMany).not.toHaveBeenCalled();
+    });
+
+    it('denies expense creation to a user outside the trip before writing', async () => {
+        const response = await request(app).post('/api/trips/trip-1/expenses')
+            .set('x-user-id', 'outsider')
+            .send({ title: 'Fuel', amount: 10, participantIds: ['payer'] });
+
+        expect(response.status).toBe(403);
+        expect(db.expense.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a split containing a non-member before writing', async () => {
+        const response = await request(app).post('/api/trips/trip-1/expenses')
+            .send({ title: 'Fuel', amount: 10, participantIds: ['payer', 'outsider'] });
+
+        expect(response.status).toBe(400);
+        expect(db.expense.create).not.toHaveBeenCalled();
     });
 
     it('does not let a modified trip URL reach another member\'s expense', async () => {

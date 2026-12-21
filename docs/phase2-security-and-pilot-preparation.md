@@ -78,6 +78,11 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Added a request-body ID override case: when the JSON body contains a different `pollId`, the route still queries only the canonical ID from the invitation URL.
 - Focused backend route suite passed **10/10** tests. This improves poll-route coverage only; the complete route-by-role and encoded-path matrix remains pending.
 
+## Trip expense authorization regressions — 21 December 2026
+
+- Added tests that deny an outsider's expense creation before any write, reject a split containing a non-member, and ignore forged payer/owner/admin fields while preserving the authenticated payer.
+- Focused expense route suite passed **7/7** tests. This covers selected trip expense authorization and mass-assignment cases; it does not prove every settlement action or all trip roles.
+
 ## Follow-up work — 21 December 2026
 
 - Hardened `GET /api/trips` and `GET /api/trips/mine`: page must be 1–10,000, page size 1–50, search/destination at most 120 characters, and status/schedule must be known values. Invalid or repeated query parameters now return 400 before Prisma is called. This limits oversized reads and malformed query inputs without changing ordinary list behavior.
