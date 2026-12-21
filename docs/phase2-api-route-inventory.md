@@ -231,7 +231,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | GET | `/api/users/:id` | Guest or signed-in user | B46, B47 | `backend/src/routes/user.routes.js:16` |
 | PUT | `/api/users/:id` | Signed-in user; admin accounts require recent MFA | B4, C1 | `backend/src/routes/user.routes.js:18` |
 | GET | `/api/users/:id/trips` | Guest or signed-in user | B45 | `backend/src/routes/user.routes.js:17` |
-| POST | `/api/users/avatar` | Signed-in user | B49 | `backend/src/routes/user.routes.js:14` |
+| POST | `/api/users/avatar` | Signed-in user | B49, B58 | `backend/src/routes/user.routes.js:14` |
 | GET | `/api/users/me/business` | Signed-in user (mounted with authenticate) | B50 | `backend/src/routes/rentalBusiness.routes.js:10` |
 | PUT | `/api/users/me/business` | Signed-in user (mounted with authenticate) | B52 | `backend/src/routes/rentalBusiness.routes.js:14` |
 | GET | `/api/users/me/referral` | Signed-in user | B48 | `backend/src/routes/user.routes.js:15` |

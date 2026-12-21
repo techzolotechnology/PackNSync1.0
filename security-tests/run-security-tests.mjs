@@ -560,6 +560,12 @@ async function run(ctx) {
   await oversizedAvatarResponse.text();
   const avatarAfterOversizeUpload = (await prisma.user.findUnique({ where: { id: users.attacker.id }, select: { avatarUrl: true } }))?.avatarUrl;
   check({ id: 'B49', name: 'Oversized avatar upload is rejected without changing profile', category: 'upload', severity: 'medium', pass: oversizedAvatarResponse.status === 400 && avatarAfterOversizeUpload === avatarBeforeOversizeUpload, detail: `status ${oversizedAvatarResponse.status}, avatar unchanged ${avatarAfterOversizeUpload === avatarBeforeOversizeUpload}` });
+  const spoofedAvatar = new FormData();
+  spoofedAvatar.append('image', new Blob([Buffer.from('<html><script>synthetic</script></html>')], { type: 'image/png' }), 'synthetic.png');
+  const spoofedAvatarResponse = await fetch(`${API}/users/avatar`, { method: 'POST', headers: { Authorization: `Bearer ${atk}` }, body: spoofedAvatar });
+  await spoofedAvatarResponse.text();
+  const avatarAfterSpoofedUpload = (await prisma.user.findUnique({ where: { id: users.attacker.id }, select: { avatarUrl: true } }))?.avatarUrl;
+  check({ id: 'B58', name: 'Avatar route rejects spoofed image content before profile update', category: 'upload', severity: 'medium', pass: spoofedAvatarResponse.status === 400 && avatarAfterSpoofedUpload === avatarBeforeOversizeUpload, detail: `status ${spoofedAvatarResponse.status}, avatar unchanged ${avatarAfterSpoofedUpload === avatarBeforeOversizeUpload}` });
   r = await http('GET', `/users/me/business?userId=${users.victim.id}`, { token: atk });
   check({ id: 'B50', name: 'Business profile lookup ignores a tampered foreign user ID', category: 'access-control', severity: 'high', pass: r.status === 200 && r.json?.data === null && !r.text.includes(fixtures.victimBusinessCanary), detail: `status ${r.status}, private business profile hidden from caller` });
   r = await http('PUT', '/users/me/business', { token: atk, body: { userId: users.victim.id, hostType: 'RENTAL_SHOP', businessName: 'Attacker synthetic shop', address: 'Synthetic caller address', contactNumber: '+911234567891', registrationReference: 'CALLER-SYNTHETIC' } });
