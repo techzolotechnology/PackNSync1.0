@@ -234,7 +234,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | POST | `/api/users/avatar` | Signed-in user | — | `backend/src/routes/user.routes.js:14` |
 | GET | `/api/users/me/business` | Signed-in user (mounted with authenticate) | — | `backend/src/routes/rentalBusiness.routes.js:10` |
 | PUT | `/api/users/me/business` | Signed-in user (mounted with authenticate) | — | `backend/src/routes/rentalBusiness.routes.js:14` |
-| GET | `/api/users/me/referral` | Signed-in user | — | `backend/src/routes/user.routes.js:15` |
+| GET | `/api/users/me/referral` | Signed-in user | B48 | `backend/src/routes/user.routes.js:15` |
 | POST | `/api/vehicles` | Signed-in user | — | `backend/src/routes/vehicle.routes.js:18` |
 | DELETE | `/api/vehicles/:id` | Signed-in user | B29 | `backend/src/routes/vehicle.routes.js:22` |
 | GET | `/api/vehicles/:id` | Signed-in user | B28 | `backend/src/routes/vehicle.routes.js:20` |
