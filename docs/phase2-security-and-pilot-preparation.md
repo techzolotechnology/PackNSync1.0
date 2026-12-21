@@ -169,3 +169,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 
 - Added UUID guards to Explore chat-session, plan, and plan-stop path parameters. Malformed and SQL-shaped values are rejected before chat or saved-plan handlers, while a well-formed plan ID reaches the authenticated owner-check handler.
 - Focused Explore route suite passed **2/2**; complete backend passed **66 files / 420 tests**; workspace passed **73 files / 460 tests**; `git diff --check` passed. This confirms parsing/dispatch only; cross-user plan authorization remains a separate controller/black-box test requirement.
+
+## Admin inspection route identifier validation — 21 December 2026
+
+- Added UUID guards for admin inspection booking and image IDs. Admin inspection APIs remain mounted behind their existing parent authentication/MFA middleware; this change only rejects malformed path values before the review handlers.
+- Route tests verify malformed IDs do not reach the image/document handlers and valid UUIDs are forwarded. They do not exercise admin authentication/MFA themselves.
+- Focused inspection-route suite passed **2/2**; complete backend passed **67 files / 422 tests**; workspace passed **74 files / 462 tests**; `git diff --check` passed.
