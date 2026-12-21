@@ -122,6 +122,7 @@ Latest local disposable-PostgreSQL run before the admin evidence additions: **14
 | B57 | Submit two admin review decisions for the same business-profile version concurrently. | Exactly one succeeds, one receives 409, and one valid terminal review state is stored. | high |
 | B58 | Send HTML bytes to the avatar route while claiming the payload is PNG. | Request is rejected before the user's avatar changes. | medium |
 | B59 | As a pending member, try approving your own trip request and removing the organizer by changing the member URL ID. | Both requests return 403; membership stays pending and the organizer remains unchanged. | high |
+| B60 | Create/regenerate a private trip invite as a non-owner, reuse a revoked code, or apply one trip's code to another trip. | Non-owner gets 403; old and cross-trip codes get 400; only the regenerated code remains valid and trip membership is unchanged. | high |
 
 
 | B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404; victim trip's stored title remains unchanged. | high |
@@ -283,5 +284,12 @@ The disposable-PostgreSQL HTTP runner uses a synthetic pending member to attempt
 self-approval and organizer removal through `PUT /trips/:id/members/:userId`.
 Both must return 403, while database read-back confirms the pending state and
 organizer ID did not change.
+
+### B60 — Trip invite ownership, rotation and trip binding (22 December 2026)
+
+The disposable-PostgreSQL HTTP runner verifies invite creation is organizer-only,
+regeneration rotates the code, a prior code no longer grants a join, and a code
+for one private trip cannot authorize a join to another trip. Database read-back
+checks the active code and unchanged pending membership.
 
 - Concurrent KYC decision race — 21 December 2026: added B17 after five approval-versus-withdrawal races exposed a P2025/500 response from the losing admin approval. Approval and rejection now use conditional updateMany claims inside the existing transaction and return 409 if another action has already changed the pending row. Controller tests verify that a losing review does not write an audit, alter a vehicle, or delete evidence. Focused controller tests passed 19/19; workspace Vitest passed 414/414. On the disposable PostgreSQL 18.7 database with all 39 migrations, the expanded suite passed 48/48 twice; all ten races returned exactly one success and one conflict. Cleanup verified zero synthetic users, verification rows, and polls. No production service or data was used. This closes only this race condition; the broader Phase 2 matrix and virtual-device QA remain open.

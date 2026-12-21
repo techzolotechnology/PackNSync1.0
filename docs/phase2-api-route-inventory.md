@@ -205,7 +205,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | POST | `/api/trips/:id/expenses/settlements` | Signed-in user | — | `backend/src/routes/expense.routes.js:183` |
 | PATCH | `/api/trips/:id/expenses/settlements/:settlementId` | Signed-in user | B31, B35–B40 | `backend/src/routes/expense.routes.js:230` |
 | PUT | `/api/trips/:id/expenses/upi` | Signed-in user | — | `backend/src/routes/expense.routes.js:162` |
-| POST | `/api/trips/:id/invite` | Signed-in user | — | `backend/src/routes/trip.routes.js:32` |
+| POST | `/api/trips/:id/invite` | Signed-in user | B60 | `backend/src/routes/trip.routes.js:32` |
 | GET | `/api/trips/:id/itinerary` | Guest or signed-in user | — | `backend/src/routes/itinerary.routes.js:67` |
 | POST | `/api/trips/:id/itinerary` | Signed-in user | — | `backend/src/routes/itinerary.routes.js:90` |
 | DELETE | `/api/trips/:id/itinerary/:itemId` | Signed-in user | — | `backend/src/routes/itinerary.routes.js:112` |
