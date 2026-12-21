@@ -122,6 +122,20 @@ describe('trip expense API', () => {
         expect(db.tripSettlement.update).not.toHaveBeenCalled();
     });
 
+    it('scopes a modified settlement URL ID to the current trip before updating', async () => {
+        db.tripSettlement.findFirst.mockResolvedValue(null);
+
+        const response = await request(app).patch('/api/trips/trip-1/expenses/settlements/other-trip-payment')
+            .set('x-user-id', 'payer')
+            .send({ action: 'confirm' });
+
+        expect(response.status).toBe(404);
+        expect(db.tripSettlement.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+            where: { id: 'other-trip-payment', tripId: 'trip-1' },
+        }));
+        expect(db.tripSettlement.update).not.toHaveBeenCalled();
+    });
+
     it('does not let a modified trip URL reach another member\'s expense', async () => {
         const modifiedId = "trip-1' OR '1'='1";
         const response = await request(app)

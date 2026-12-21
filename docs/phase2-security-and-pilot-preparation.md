@@ -82,7 +82,8 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 
 - Added tests that deny an outsider's expense creation before any write, reject a split containing a non-member, and ignore forged payer/owner/admin fields while preserving the authenticated payer.
 - Added tests that reject inherited/malformed settlement actions before database lookup and prevent a trip member from confirming a payment assigned to someone else.
-- Focused expense route suite passed **9/9** tests. This covers selected trip expense authorization and mass-assignment cases; it does not prove every settlement action or all trip roles.
+- A modified settlement ID is also verified to stay scoped to its trip and never reach an update when the record belongs elsewhere.
+- Focused expense route suite passed **10/10** tests. This covers selected trip expense authorization and mass-assignment cases; it does not prove every settlement action or all trip roles.
 
 ## Follow-up work — 21 December 2026
 
