@@ -17,7 +17,7 @@ vi.mock('../utils/tripInvites.js', () => ({
 }));
 
 import { prisma } from '../utils/prisma.js';
-import { getMyOrganizedTrips, getTripById, getTrips } from './trip.controller.js';
+import { createAnnouncement, getMyOrganizedTrips, getTripById, getTrips } from './trip.controller.js';
 
 describe('public trip list budget access flags', () => {
   const trips = [
@@ -147,5 +147,32 @@ describe('trip detail membership privacy', () => {
     isValidTripInvite.mockResolvedValueOnce(true);
     const result = await read({ id: 'invitee', role: 'USER' }, privateTrip, { invite: 'valid-code' });
     expect(result.members.map(({ userId }) => userId)).toEqual(['organizer', 'member']);
+  });
+});
+
+describe('trip announcement input limits', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const invoke = (body) => createAnnouncement(
+    { params: { id: 'trip-id' }, body, user: { id: 'organizer', role: 'USER' } },
+    { status: vi.fn().mockReturnThis(), json: vi.fn() },
+  );
+
+  it('rejects non-text or oversized announcement fields before loading a trip', async () => {
+    for (const body of [
+      { title: ['hello'], content: 'valid' },
+      { title: 'valid', content: { text: 'hello' } },
+      { title: 'x'.repeat(121), content: 'valid' },
+      { title: 'valid', content: 'x'.repeat(5001) },
+    ]) {
+      await expect(invoke(body)).rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(prisma.trip.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('requires pinned state to be a boolean instead of coercing client strings', async () => {
+    await expect(invoke({ title: 'Update', content: 'Meet at the station.', isPinned: 'false' }))
+      .rejects.toMatchObject({ statusCode: 400 });
+    expect(prisma.trip.findUnique).not.toHaveBeenCalled();
   });
 });

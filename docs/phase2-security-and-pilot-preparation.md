@@ -64,6 +64,12 @@ For every issue, capture a sanitized request summary, response status, before/af
 - Read-only release check: production API `/health` and `/health/ready`, the Trip Pakki Hai tool page, and `go.pickandsync.com/.well-known/assetlinks.json` each returned HTTP 200. A synthetic Android user-agent request to the live share Worker returned HTTP 302 to the expected package-targeted intent URI and website fallback. AVD package inspection still shows the QA APK signing certificate differs from the Play fingerprint and domain verification state is `1024`; no Play-signed OS handoff is claimed and no live poll or production record was created.
 - This is stronger current-source smoke and database-backed evidence than earlier build-failure entries, which are superseded for basic app startup and this specific security suite. It does **not** complete the Phase 1 release, legal/privacy, production storage/deletion, authenticated OTP, or Play-signed app-link gates. It also does not complete the Phase 2 route-by-role security matrix, ZAP/MobSF staging scans, participant sessions, or activation/retention measurements. No production target or customer data was tested.
 
+## Trip announcement request-boundary hardening — 21 December 2026
+
+- Trip announcements now require string title/content, cap title at 120 characters and content at 5,000 characters, and reject non-boolean `isPinned` values before database lookup. This prevents oversized stored/notification content and avoids JavaScript coercion such as the string `"false"` becoming `true`.
+- Focused trip controller tests passed **12/12**. The complete workspace passed **76 files / 468 tests**; `npm audit --omit=dev` found **0 known production dependency vulnerabilities**; `git diff --check` and `node --check backend/src/controllers/trip.controller.js` passed.
+- This hardens one trip input boundary; it does not close the full route-by-role or abuse matrix, and it does not substitute for an authorized staging ZAP/MobSF scan.
+
 ## CI coverage audit — 21 December 2026
 
 The successful isolated CI run proves the checks listed here passed on the recorded commit. It does not prove the full Phase 2 matrix.

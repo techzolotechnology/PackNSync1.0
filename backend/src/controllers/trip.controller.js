@@ -710,8 +710,14 @@ export const updateMemberStatus = async (req, res) => {
 // POST /api/trips/:id/announcements — organizer posts an announcement
 export const createAnnouncement = async (req, res) => {
     const { title, content, isPinned } = req.body;
-    if (!title?.trim() || !content?.trim()) {
+    if (typeof title !== 'string' || typeof content !== 'string' || !title.trim() || !content.trim()) {
         throw new AppError('Title and content are required.', 400);
+    }
+    if (title.length > 120 || content.length > 5000) {
+        throw new AppError('Announcement title must be at most 120 characters and content at most 5,000 characters.', 400);
+    }
+    if (isPinned !== undefined && typeof isPinned !== 'boolean') {
+        throw new AppError('Pinned status must be true or false.', 400);
     }
 
     const trip = await prisma.trip.findUnique({
