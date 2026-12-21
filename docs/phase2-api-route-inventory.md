@@ -224,7 +224,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | POST | `/api/trips/:id/saved-media/import` | Signed-in user | — | `backend/src/routes/itinerary.routes.js:87` |
 | GET | `/api/trips/chat-unread` | Signed-in user | — | `backend/src/routes/trip.routes.js:21` |
 | GET | `/api/trips/cover-suggestions` | Signed-in user | — | `backend/src/routes/trip.routes.js:20` |
-| GET | `/api/trips/mine` | Signed-in user | — | `backend/src/routes/trip.routes.js:19` |
+| GET | `/api/trips/mine` | Signed-in user | B73 | `backend/src/routes/trip.routes.js:19` |
 | POST | `/api/trips/polls` | Public; verify route-specific policy in source | P1, P2 | `backend/src/routes/tripPoll.routes.js:93` |
 | POST | `/api/trips/polls/:id` | Guest or signed-in user | D4, D5, D6, P1 | `backend/src/routes/tripPoll.routes.js:98` |
 | DELETE | `/api/users/:id` | Signed-in user; admin accounts require recent MFA | B51 | `backend/src/routes/user.routes.js:19` |

@@ -342,3 +342,11 @@ check anonymous, ordinary-user, and stale-MFA access to the admin list, payout
 completion, and rejection routes. Fresh-MFA SQL-shaped IDs must resolve to 404.
 Database read-back checks that denied attempts leave the withdrawal pending,
 the wallet unchanged, and no payout notification created.
+
+### B73 — Private trip list ignores caller-supplied owner filters
+
+The disposable-PostgreSQL HTTP runner requests `/trips/mine` anonymously, then
+as a signed-in synthetic user while supplying a victim's `userId` and
+`organizerId`. The result must remain limited to the authenticated caller's
+trips. A SQL-shaped search value is also sent and must not widen the result to
+include the victim's private trip. The probes are read-only.
