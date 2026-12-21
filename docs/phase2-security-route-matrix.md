@@ -1,0 +1,79 @@
+# Phase 2 security route matrix
+
+**Snapshot:** 21 December 2026, branch `codex/phase2-current-source-qa-20261221`  
+**Scope:** PickAndSync backend API and link-preview surface. This is a controlled
+test plan and evidence ledger, not a penetration-test certification. Tests use
+synthetic records on a loopback API with a disposable PostgreSQL database.
+Production and third-party services are out of scope.
+
+## Route families and current evidence
+
+The route families below are mounted in `backend/src/index.js`. “Selective” means
+that one or more important routes in that family have a black-box security probe;
+it does not mean every route or role combination has been tested.
+
+| API family | Main trust boundary | Evidence on current branch | Phase 2 status / next coverage |
+|---|---|---|---|
+| `/api/auth` | Public OTP entry; user session for profile/logout | A1–A9: no-token, JWT forgery/expiry, banned user, wrong OTP, refresh race and replay | Selective. Add OTP request abuse and malformed contact/content boundary cases to the route inventory; review account enumeration and refresh-cookie/CSRF behavior. |
+| `/api/users` | User-owned profile, avatar, referral, business data | B4 covers cross-user profile edit; auth middleware used by protected routes | Selective. Probe profile read/update/delete by changed IDs, avatar upload type/size, referral ownership and business subroutes. |
+| `/api/trips`, `/api/trips/polls` | Public discovery vs organizer/approved-member/private-trip actions | B6–B9, B18–B19, C5, D4–D6 and poll rate/capacity tests | Good focal coverage for core Trip Pakki Hai. Still enumerate organizer/member states for read, join, invite, edit, leave, announcements and WebSocket authorization. |
+| `/api/trips` expenses | Trip membership and payer/expense ownership | B7–B8 cover private trip read and cross-trip nested delete | Selective. Add cross-member create/update/delete, settlement ownership, duplicate/replay, and amount/currency validation probes. |
+| `/api/vehicles` | Vehicle owner vs other users/admin reviewer | B5 and C2–C3 cover cross-user edit and mass assignment/verification flags | Selective. Probe changed IDs on read/delete, host vs renter visibility, image provenance and listing/verification state transitions. |
+| `/api/rentals` | Renter vs host vs admin; booking and payment state | B1–B3 and E1 cover booking pay/cancel/respond ownership and amount tampering | Selective. Add list/detail IDOR, date/availability race, host/renter role matrix, refund/cancel and replay/idempotency probes. |
+| `/api/rides` | Customer, driver/operator and linked accounts | Global unauthenticated boundary not individually probed | Gap. Enumerate all routes; test account-link ownership, OTP flows, ride state transitions, fare tampering and user-role separation. |
+| `/api/verifications` | Applicant-private KYC, admin review, private evidence | A11, B10–B17 and F3 cover anonymous access, owner checks, stale MFA, withdrawal/approval race, and private RC route | Selective. Add wrong-owner document submission/read/delete, all document types and upload abuse cases; no real documents. |
+| `/api/admin` and mounted admin routers | ADMIN role plus fresh MFA for sensitive actions | C4, B10–B14, B17; controlled admin MFA and KYC authorization checks | High-risk gap. Partition every child router by read/write/financial/destructive action; test normal user, admin without/stale MFA, and fresh-MFA admin. Include audit-log integrity and account deletion. |
+| `/api/reports` | Reporter vs other user/admin; private evidence | B20–B21 cover changed report IDs for read/reply; report evidence has owner/MFA checks in source | Selective. Add wrong-owner evidence upload/read and admin response/close/reopen state probes. |
+| `/api/wallet`, `/api/payments`, subscription | Account owner, server-priced order, provider-signed webhook | E1–E5 cover amount/owner, unsigned webhook, negative top-up and overdraft | Selective. Add webhook replay, duplicate idempotency, wrong order/account, subscription cancel/renew and provider outage. No real payments. |
+| `/api/notifications`, `/api/offers`, `/api/saved-places` | User-private data and actions | A16–A18 cover unauthenticated access | Gap for authenticated IDOR: probe swapped IDs, query/body userId override, mark-read/delete/claim, and stale account tokens. |
+| `/api/explore` | Public search vs caller-owned saved plans / itinerary generation | A19 covers unauthenticated saved-plan read; SQL-shaped trip search checked by D1 | Selective. Probe saved-plan ID substitution, prompt/body abuse, quota bypass, and public/private plan visibility. Protect provider calls and avoid real API charges in tests. |
+| `/api/aviation`, `/api/pricing`, `/api/premium-subscriptions`, `/api/users/me/business`, `/api/admin/businesses` | Public catalog vs host/admin/private inquiry or payment actions | No broad black-box role matrix recorded | Gap. Enumerate operator/host/admin ownership, document downloads, pricing mutation, subscription callbacks and inquiry privacy. Use mocked provider callbacks. |
+| `/api/waitlist`, `/api/website-growth`, `/api/blog`, `/share`, `/health` | Public input/output; admin editing where mounted | D3 covers escaped share preview; F1–F2 and F4 cover headers/CORS/body limits; website/health availability is tracked separately | Selective. Probe stored HTML/script in blog and share fields, URL schemes, reflected content, public data leakage, waitlist abuse and admin blog-write authorization. |
+| Static `/uploads/*` | Public media vs private RC/KYC/report documents | F3 verifies legacy RC route returns 404; server explicitly blocks `/uploads/rc`, `/verification`, `/reports` | Partial. Enumerate all upload mount paths and verify private objects cannot be fetched through encoded paths, alternate case, traversal, CDN or stale cache. |
+
+## Attack coverage ledger
+
+| Attack family | Current evidence | Remaining Phase 2 work |
+|---|---|---|
+| SQL injection / ORM operator injection | D1, D2, D4, D5; parameterized queries and safe response assertions | Add SQL-shaped and type-confusion payloads to high-risk search, admin filters, report IDs and saved-plan inputs; never use destructive payloads. |
+| URL/path/query modification | B8–B9, B15–B16, B20–B21; UUID validation and selected ownership checks | Enumerate every `:id`, nested parent/child ID, `userId`/owner query and sort/filter parameter; verify both response secrecy and DB state. |
+| Role escalation / BOLA | B1–B8, B10–B19, C2–C5, E2 | Complete role matrix for customer, host, trip organizer/member, admin without MFA, stale-MFA admin and fresh-MFA admin. |
+| Stored/reflected XSS and unsafe URL schemes | D3; source-level input sanitization | Exercise blog/editor, trip descriptions, vehicle descriptions, reports, profile fields and links in the browser against localhost. |
+| Upload abuse / private file access | F3 and verification/report route checks | MIME-signature mismatch, extension mismatch, oversized files, traversal, ownership change, cache-control and deletion lifecycle. Synthetic non-sensitive files only. |
+| CSRF/CORS, headers and body/rate limits | F1–F5 and app-level CSRF origin middleware | Test credentialed browser requests and allowed-origin matrix in local browser; verify distributed rate-limit assumptions separately. |
+| Business logic / replay / race | OTP/refresh race, KYC review race, payment amount and webhook probes, poll capacity | Add expense settlement races, booking availability, offer claim, subscription callbacks and retries with provider stubs. |
+| Dependency/configuration | `npm audit --omit=dev` reported zero known production advisories at the recorded run | Re-run advisory audit at release time; secret scanning and container/deployment configuration review remain separate. |
+
+## Phase 2 completion gates
+
+1. Every route declaration is inventoried with method, auth requirement, role,
+   object owner, sensitive fields and side effects. Child admin routers count as
+   separate route families.
+2. All high-risk rows above have a passing local black-box test that checks both
+   HTTP behavior and database state where a write is attempted.
+3. ZAP passive/baseline and MobSF scans run only against an owned staging URL and
+   the current QA APKs. Target ownership and staging credentials must be
+   confirmed before scans; do not scan production or third-party providers.
+4. High/critical findings are fixed and retested; medium/low findings are either
+   fixed or documented with a specific owner and rationale.
+5. Phase 1 gates remain separately required: clean synthetic KYC lifecycle,
+   current-source AVD smoke, app-link fallback, and verified deployment/release
+   evidence. Security test passes do not close those gates.
+6. No real-group pilot or real KYC/payment data is introduced by this test plan.
+
+## Reproduction evidence already recorded
+
+- The current branch previously passed 65/65 assertions in
+  `security-tests/run-security-tests.mjs` against a loopback API and a fresh
+  PostgreSQL 18.7 database with 39 migrations. That run included SQL injection,
+  URL/ID tampering, selected IDOR, role/MFA checks, payment integrity, private
+  upload, CORS, headers, oversized-body and rate-limit cases.
+- The disposable database was checked after cleanup: zero synthetic users,
+  polls, poll votes and verification rows. The API and PostgreSQL process were
+  stopped. No production or staging attack traffic was sent.
+- GitHub Actions run
+  [50802515076](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50802515076)
+  passed on commit `9af8077` and produced customer/host QA APK artifacts.
+- This evidence is selective: it does not satisfy the complete route matrix or
+  an external penetration-test certification. No owned staging origin is
+  currently recorded for ZAP/MobSF.

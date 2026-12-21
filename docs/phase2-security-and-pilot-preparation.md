@@ -352,3 +352,11 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Added two authenticated IDOR probes using a synthetic victim report: changing the report ID cannot read its description/messages, and cannot create a reply on it.
 - Re-ran the complete black-box suite against the isolated loopback API and a fresh PostgreSQL 18.7 database with all 39 migrations applied: **65/65 passed**, including the new report checks. The runner's cleanup deletes its synthetic users; database deletion cascades the report and its message.
 - No production or staging service/data was touched. This remains a focused slice of the route matrix; complete role-by-route coverage, authorized staging ZAP/MobSF scans, and Phase 1 gates remain outstanding.
+
+## Phase 2 route-by-role security preparation — 21 December 2026
+
+- Added [`phase2-security-route-matrix.md`](./phase2-security-route-matrix.md), mapping each mounted API family to its trust boundary, current attack-test evidence, and explicit untested areas. It covers authentication, user profiles, Trip Pakki Hai, trip expenses, rentals, vehicles, rides, KYC, admin child routers, reports, payments, saved places, offers, AI plans, aviation, pricing, subscriptions, waitlist, blog/share, and upload paths.
+- The matrix distinguishes selective black-box coverage from complete route coverage. It records SQL injection, URL/ID modification, IDOR, role/MFA, XSS, upload, CSRF/CORS, payment replay, and rate-limit work still needed; it does not claim Phase 2 is complete.
+- Current verification: `npm test` passed **79 files / 492 tests**; `npm audit --omit=dev` found **0 known production dependency vulnerabilities**; `git diff --check` passed. These checks validate repository tests/dependency advisories and the documentation diff; they do not replace the previously recorded **65/65** loopback API suite or staging scans.
+- The local PostgreSQL server was stopped at this check. No new attack probes were sent. The known disposable-database **65/65** run remains the most recent black-box evidence; no production or staging data was touched.
+- Phase 2 remains open pending high-risk route-role coverage, authorized owned-staging ZAP/MobSF runs, and a consented real-group pilot with activation/retention measurement. Phase 1 remains open for its separately listed KYC, link and release evidence.
