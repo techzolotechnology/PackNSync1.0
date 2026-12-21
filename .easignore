@@ -14,6 +14,7 @@ external-agent-skills/
 external-frontend-agent-skills/
 frontend/public/downloads/*.apk
 frontend/public/downloads/*.exe
+downloads/*.apk
 desktop/release/
 backend/uploads/
 
