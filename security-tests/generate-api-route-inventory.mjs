@@ -1,0 +1,170 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const routesDir = path.join(root, 'backend', 'src', 'routes');
+const mountByRouter = new Map([
+    ['healthRouter', '/health'],
+    ['authRouter', '/api/auth'],
+    ['userRouter', '/api/users'],
+    ['tripRouter', '/api/trips'],
+    ['itineraryRouter', '/api/trips'],
+    ['expenseRouter', '/api/trips'],
+    ['tripPollRouter', '/api/trips/polls'],
+    ['notificationRouter', '/api/notifications'],
+    ['paymentRouter', '/api/payments'],
+    ['adminRouter', '/api/admin'],
+    ['adminContentRouter', '/api/admin'],
+    ['adminInspectionsRouter', '/api/admin'],
+    ['adminMoneyRouter', '/api/admin'],
+    ['adminOffersRouter', '/api/admin'],
+    ['adminOpsRouter', '/api/admin'],
+    ['adminReportsRouter', '/api/admin'],
+    ['adminSecurityRouter', '/api/admin/2fa'],
+    ['vehicleRouter', '/api/vehicles'],
+    ['rentalRouter', '/api/rentals'],
+    ['rideRouter', '/api/rides'],
+    ['verificationRouter', '/api/verifications'],
+    ['exploreRouter', '/api/explore'],
+    ['walletRouter', '/api/wallet'],
+    ['reportRouter', '/api/reports'],
+    ['offerRouter', '/api/offers'],
+    ['aviationRouter', '/api/aviation'],
+    ['aviationAdminRouter', '/api/admin'],
+    ['pricingRouter', '/api/pricing'],
+    ['premiumSubscriptionRouter', '/api/premium-subscriptions'],
+    ['savedPlaceRouter', '/api/saved-places'],
+    ['waitlistRouter', '/api/waitlist'],
+    ['shareRouter', '/share'],
+    ['businessRouter', '/api/users/me/business'],
+    ['adminBusinessRouter', '/api/admin'],
+    ['blogRouter', '/api/blog'],
+    ['adminBlogRouter', '/api/admin'],
+    ['websiteGrowthRouter', '/api/website-growth'],
+]);
+
+const adminRouters = new Set([
+    'adminRouter', 'adminContentRouter', 'adminInspectionsRouter', 'adminMoneyRouter',
+    'adminOffersRouter', 'adminOpsRouter', 'adminReportsRouter', 'aviationAdminRouter',
+    'adminBusinessRouter', 'adminBlogRouter',
+]);
+const exactCases = new Map([
+    ['POST /api/auth/request-otp', 'A7, D2, F5'],
+    ['POST /api/auth/verify-otp', 'A7, F5'],
+    ['POST /api/auth/refresh', 'A8, A9'],
+    ['POST /api/auth/logout', 'A9'],
+    ['GET /api/auth/me', 'A4, A6'],
+    ['GET /api/admin/stats', 'A10, C4'],
+    ['GET /api/verifications/status', 'A11, B15'],
+    ['POST /api/verifications/:id/withdraw', 'B16, B17'],
+    ['GET /api/admin/verifications', 'B14'],
+    ['GET /api/admin/verification-documents/:id', 'B10, B11'],
+    ['PUT /api/admin/verifications/:id/approve', 'B12, B13, B17'],
+    ['GET /api/reports/mine', 'A12'],
+    ['GET /api/reports/:id', 'B20'],
+    ['POST /api/reports/:id/messages', 'B21'],
+    ['GET /api/rentals/listings/host', 'A13'],
+    ['GET /api/rentals/bookings/my', 'A14'],
+    ['POST /api/rentals/bookings/:id/pay', 'B1, E1'],
+    ['PATCH /api/rentals/bookings/:id/cancel', 'B2'],
+    ['PATCH /api/rentals/bookings/:id/respond', 'B3'],
+    ['GET /api/trips/:id/expenses', 'A15, B7, B9'],
+    ['DELETE /api/trips/:id/expenses/:expenseId', 'B8'],
+    ['GET /api/saved-places', 'A16'],
+    ['POST /api/saved-places', 'B23'],
+    ['DELETE /api/saved-places/:id', 'B22'],
+    ['GET /api/notifications', 'A17'],
+    ['PUT /api/notifications/:id/read', 'B24'],
+    ['POST /api/notifications/push/register', 'B26'],
+    ['POST /api/notifications/push/unregister', 'B25'],
+    ['GET /api/offers/mine', 'A18'],
+    ['POST /api/offers/:id/claim', 'B27'],
+    ['GET /api/explore/plans', 'A19'],
+    ['PUT /api/users/:id', 'B4, C1'],
+    ['PUT /api/vehicles/:id', 'B5, C2, C3'],
+    ['GET /api/vehicles/:id', 'B28'],
+    ['DELETE /api/vehicles/:id', 'B29'],
+    ['PUT /api/trips/:id', 'B6'],
+    ['POST /api/trips/polls', 'P1, P2'],
+    ['POST /api/trips/polls/:id', 'D4, D5, D6, P1'],
+    ['GET /share/trips/:id', 'D3'],
+    ['POST /api/wallet/topup/verify', 'E2'],
+    ['POST /api/wallet/webhook/cashfree', 'E3'],
+    ['POST /api/wallet/topup', 'E4'],
+    ['POST /api/wallet/withdraw', 'E5'],
+]);
+
+function routeAccess(router, routeHeader, moduleSource) {
+    if (router === 'adminSecurityRouter') return 'ADMIN; mounted before recent-MFA middleware; route-specific checks apply';
+    if (adminRouters.has(router)) return 'ADMIN + recent MFA (inherited from /api/admin)';
+    if (router === 'reportRouter' || router === 'savedPlaceRouter') return 'Signed-in user (router-level authenticate)';
+    if (router === 'businessRouter') return 'Signed-in user (mounted with authenticate)';
+    if (/\.use\(\s*authenticate\s*\)/.test(moduleSource)) return 'Signed-in user (router-level authenticate)';
+    if (/optionalAuth/.test(routeHeader)) return 'Guest or signed-in user';
+    if (/authenticate/.test(routeHeader)) return /requireAdminMfaForAdmin/.test(routeHeader)
+        ? 'Signed-in user; admin accounts require recent MFA'
+        : 'Signed-in user';
+    if (/inspectionAccess/.test(routeHeader)) return 'Booking inspection access middleware (renter/host/admin; inspect source)';
+    return 'Public; verify route-specific policy in source';
+}
+
+const entries = [];
+const unmatched = new Set();
+const files = fs.readdirSync(routesDir).filter((name) => name.endsWith('.routes.js')).sort();
+const routePattern = /\b([A-Za-z_$][\w$]*)\.(get|post|put|patch|delete)\(\s*(['"])([^'"]+)\3/g;
+
+for (const file of files) {
+    const fullPath = path.join(routesDir, file);
+    const source = fs.readFileSync(fullPath, 'utf8');
+    let match;
+    while ((match = routePattern.exec(source))) {
+        const [, router, method, , localPath] = match;
+        const mount = mountByRouter.get(router);
+        if (!mount) {
+            // The pattern also sees Express request/application helpers such as
+            // req.get('header') and req.app.get('io'); neither declares routes.
+            if (router === 'req' || router === 'app') continue;
+            unmatched.add(`${file}: ${router}`);
+            continue;
+        }
+        const route = `${mount.replace(/\/$/, '')}/${localPath.replace(/^\/+/, '')}`.replace(/\/$/, '') || '/';
+        const sourceLine = source.slice(0, match.index).split('\n').length;
+        const lineEnd = source.indexOf('\n', match.index);
+        const routeHeader = source.slice(match.index, lineEnd < 0 ? source.length : lineEnd);
+        const verb = method.toUpperCase();
+        entries.push({
+            method: verb,
+            route,
+            access: routeAccess(router, routeHeader, source),
+            cases: exactCases.get(`${verb} ${route}`) || '—',
+            source: `backend/src/routes/${file}:${sourceLine}`,
+        });
+    }
+}
+
+if (unmatched.size) throw new Error(`Add mount mappings for: ${[...unmatched].join(', ')}`);
+
+entries.sort((a, b) => a.route.localeCompare(b.route) || a.method.localeCompare(b.method) || a.source.localeCompare(b.source));
+const lines = [
+    '# API route inventory',
+    '',
+    `Generated from current route declarations in \`backend/src/routes\`: **${entries.length} method/path declarations**.`,
+    '',
+    'This inventory is source-derived, not a claim that every endpoint is security-tested. Case IDs identify direct matching probes in [`SECURITY_TEST_CASES.md`](./SECURITY_TEST_CASES.md); `—` means no endpoint-specific black-box probe is currently mapped. Route-level access labels include inherited admin/router middleware where known. The admin 2FA router mounts before the recent-MFA gate, so each route’s own checks must be reviewed. “Public” still requires review of business-level policy.',
+    '',
+    '| Method | Mounted path | Access boundary | Black-box cases | Source |',
+    '|---|---|---|---|---|',
+    ...entries.map(({ method, route, access, cases, source }) => `| ${method} | \`${route}\` | ${access} | ${cases} | \`${source}\` |`),
+    '',
+    'Regenerate after route changes with `node security-tests/generate-api-route-inventory.mjs --write=docs/phase2-api-route-inventory.md`.',
+    '',
+];
+const output = lines.join('\n');
+const writeArg = process.argv.find((arg) => arg.startsWith('--write='));
+if (writeArg) {
+    const outputPath = path.resolve(root, writeArg.slice('--write='.length));
+    fs.writeFileSync(outputPath, output, 'utf8');
+} else {
+    process.stdout.write(output);
+}

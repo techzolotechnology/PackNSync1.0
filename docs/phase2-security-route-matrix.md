@@ -12,9 +12,16 @@ The route families below are mounted in `backend/src/index.js`. “Selective” 
 that one or more important routes in that family have a black-box security probe;
 it does not mean every route or role combination has been tested.
 
+The source-derived method/path inventory is in
+[`phase2-api-route-inventory.md`](./phase2-api-route-inventory.md). It lists all
+251 current route declarations, their mounted paths, known inherited access
+boundaries, direct black-box case mappings, and source locations. A blank case
+mapping means the route still needs an endpoint-specific security probe; the
+inventory is not a coverage claim.
+
 | API family | Main trust boundary | Evidence on current branch | Phase 2 status / next coverage |
 |---|---|---|---|
-| `/api/auth` | Public OTP entry; user session for profile/logout | A1–A9: no-token, JWT forgery/expiry, banned user, wrong OTP, refresh race and replay | Selective. Add OTP request abuse and malformed contact/content boundary cases to the route inventory; review account enumeration and refresh-cookie/CSRF behavior. |
+| `/api/auth` | Public OTP entry; user session for profile/logout | A1–A9: no-token, JWT forgery/expiry, banned user, wrong OTP, refresh race and replay | Selective. Add OTP request abuse and malformed contact/content boundary cases; review account enumeration and refresh-cookie/CSRF behavior. |
 | `/api/users` | User-owned profile, avatar, referral, business data | B4 covers cross-user profile edit; auth middleware used by protected routes | Selective. Probe profile read/update/delete by changed IDs, avatar upload type/size, referral ownership and business subroutes. |
 | `/api/trips`, `/api/trips/polls` | Public discovery vs organizer/approved-member/private-trip actions | B6–B9, B18–B19, C5, D4–D6 and poll rate/capacity tests | Good focal coverage for core Trip Pakki Hai. Still enumerate organizer/member states for read, join, invite, edit, leave, announcements and WebSocket authorization. |
 | `/api/trips` expenses | Trip membership and payer/expense ownership | B7–B8 cover private trip read and cross-trip nested delete | Selective. Add cross-member create/update/delete, settlement ownership, duplicate/replay, and amount/currency validation probes. |
