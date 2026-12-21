@@ -6,6 +6,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
+import { cookieCsrfOrigin } from './middleware/cookieCsrfOrigin.middleware.js';
 import rateLimit from 'express-rate-limit';
 import { Server } from 'socket.io';
 import dotenv from 'dotenv';
@@ -46,6 +47,7 @@ import { prepareOfferClaims } from './utils/prepareOfferClaims.js';
 import { reconcileHostRefreshMigration } from './utils/reconcileHostRefreshMigration.js';
 import { releaseDueEarnings } from './utils/hostEarnings.js';
 import { expireDuePromoGrants, remindExpiringPromoGrants } from './utils/promoGrants.js';
+import { expirePendingVerificationDocuments } from './utils/verificationRetention.js';
 import { reconcileStuckTopups } from './controllers/wallet.controller.js';
 import { remindPremiumSubscriptions } from './utils/premiumSubscriptions.js';
 import { reconcileReferralRewards } from './utils/referrals.js';
@@ -148,12 +150,14 @@ const limiter = rateLimit({
 });
 app.use('/api', limiter);
 app.use(cookieParser());
+app.use('/api', cookieCsrfOrigin(allowedOrigins));
 app.use('/api/blog', blogRouter);
 
 // Body parsing
 // Stripe signs the exact raw bytes, so its webhook must skip JSON parsing.
 app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
 app.use('/api/premium-subscriptions/webhook/cashfree', express.raw({ type: 'application/json' }));
+app.use('/api/wallet/webhook/cashfree', express.raw({ type: 'application/json' }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -275,6 +279,12 @@ async function runSweeps() {
         if (premium.reminded) console.log('[sweep] premium reminders', premium);
     } catch (err) {
         console.error('[sweep] premium reminders failed:', err.message || err);
+    }
+    try {
+        const verification = await expirePendingVerificationDocuments();
+        if (verification.markedExpired || verification.deleted || verification.pendingDeletion) console.log('[sweep] verification documents', verification);
+    } catch (err) {
+        console.error('[sweep] verification document retention failed:', err.message || err);
     }
 }
 if (process.env.NODE_ENV !== 'test' && process.env.DISABLE_SWEEPS !== 'true') {

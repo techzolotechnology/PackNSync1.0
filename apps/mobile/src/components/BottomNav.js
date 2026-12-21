@@ -1,17 +1,19 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '../theme';
 import { tapFeedback } from '../utils/haptics';
+import { IconArt } from './iconArt';
 
 // Account opens from the header.
 const tabs = [
-  { key: 'Home', label: 'Home', icon: 'home' },
-  { key: 'Trips', label: 'Trips', icon: 'people' },
-  { key: 'Rentals', label: 'Rent', icon: 'car-sport' },
-  { key: 'Bookings', label: 'Bookings', icon: 'calendar' },
-  { key: 'Wallet', label: 'Wallet', icon: 'wallet' },
+  { key: 'Home', label: 'Home', icon: '3d-home' },
+  { key: 'Trips', label: 'Trips', icon: '3d-trips' },
+  { key: 'Rentals', label: 'Rent', icon: '3d-car' },
+  { key: 'Map', label: 'Map', icon: '3d-map' },
+  { key: 'Bookings', label: 'Bookings', icon: '3d-bookings' },
+  { key: 'Wallet', label: 'Wallet', icon: '3d-wallet' },
 ];
 
 function TabButton({ tab, active, onPress, compact }) {
@@ -34,19 +36,20 @@ function TabButton({ tab, active, onPress, compact }) {
       <View style={styles.iconSlot}>
         <Animated.View style={[styles.pill, { opacity: progress, transform: [{ scaleX: pillScale }] }]} />
         <Animated.View style={{ transform: [{ translateY: iconLift }] }}>
-          <Ionicons name={active ? tab.icon : `${tab.icon}-outline`} size={22} color={active ? colors.blue : colors.subtle} />
+          <IconArt name={tab.icon} size={compact ? 25 : 28} />
         </Animated.View>
       </View>
-      <Text numberOfLines={1} style={[styles.label, compact && styles.labelCompact, active && styles.labelActive]}>{tab.label}</Text>
+      <Text style={[styles.label, compact && styles.labelCompact, active && styles.labelActive]}>{tab.label}</Text>
     </Pressable>
   );
 }
 
 export default function BottomNav({ activeTab, setTab, layout }) {
+  const insets = useSafeAreaInsets();
   if (layout.tablet) return null;
 
   return (
-    <View style={styles.nav} accessibilityRole="tablist">
+    <View style={[styles.nav, { paddingBottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
       {tabs.map((tab) => (
         <TabButton key={tab.key} tab={tab} active={tab.key === activeTab} compact={layout.compact} onPress={() => setTab(tab.key)} />
       ))}
@@ -68,10 +71,10 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -5 },
     elevation: 12,
   },
-  item: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
-  iconSlot: { width: 58, height: 32, alignItems: 'center', justifyContent: 'center' },
+  item: { flex: 1, minWidth: 0, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
+  iconSlot: { width: 58, maxWidth: '100%', height: 34, alignItems: 'center', justifyContent: 'center' },
   pill: { ...StyleSheet.absoluteFillObject, borderRadius: 16, backgroundColor: '#e3f1ff' },
-  label: { color: colors.subtle, fontSize: 11, fontWeight: '700', marginTop: 3 },
+  label: { color: colors.subtle, fontSize: 11, fontWeight: '700', marginTop: 3, textAlign: 'center' },
   labelCompact: { fontSize: 10 },
   labelActive: { color: colors.blue, fontWeight: '900' },
 });

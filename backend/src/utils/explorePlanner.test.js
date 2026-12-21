@@ -26,6 +26,7 @@ afterEach(() => {
 });
 
 beforeEach(() => {
+    vi.clearAllMocks();
     getReusableExplorePlan.mockResolvedValue(null);
     storeReusableExplorePlan.mockResolvedValue(undefined);
 });

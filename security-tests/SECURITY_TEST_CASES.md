@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Last full run: **31 / 31 passing** after the fixes below.
+Latest local disposable-PostgreSQL run: **48 / 48 passing, repeated twice against one API process**. The dedicated PostgreSQL 18.7 database had all 39 migrations applied. Concurrent KYC review-versus-withdrawal was exercised in five races per run; each returned one success and one conflict, with no double transition. Cleanup verified zero synthetic users, verifications, or polls. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
 
 ---
 
@@ -39,6 +39,8 @@ Last full run: **31 / 31 passing** after the fixes below.
 | A5 | Present an expired (but correctly signed) access token. | Rejected (401). | high |
 | A6 | Use a valid token belonging to a **banned** account. | 403 Forbidden. | high |
 | A7 | Request an OTP, then submit wrong 6-digit codes repeatedly. | Never returns 200; locks after the attempt cap. | critical |
+| A8 | Race two refresh requests using the same stored refresh token. | Exactly one request rotates the token; the other gets 401, and the winning token is the only stored token. | critical |
+| A9 | Log out, then replay the last valid refresh token. | Logout clears the stored token and replay receives 401. | critical |
 
 ## B. Broken access control (IDOR / BOLA)
 
@@ -51,6 +53,16 @@ Last full run: **31 / 31 passing** after the fixes below.
 | B5 | Edit another user's vehicle (`PUT /vehicles/:id`). | 403/404. | high |
 | B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404. | high |
 | B7 | Read a private trip's expenses as a non-member (`GET /trips/:id/expenses`). | 403/404. | high |
+| B8 | Combine a member-accessible trip ID with an expense ID from another trip in a nested delete URL. | 404; the foreign expense remains unchanged. | high |
+| B9 | Put SQL-shaped input in a trip ID path segment and request its expenses. | 400/404; no trip data is returned. | high |
+| B10 | As a normal user, request a pending synthetic KYC document by its URL ID. | 403; no private storage reference or document is returned. | high |
+| B11 | As an admin whose MFA timestamp is older than the configured session window, request a pending synthetic KYC document by URL ID. | 403; no private storage reference or document is returned. | high |
+| B12 | As a normal user, try to approve another user's pending KYC record. | 403; record remains pending. | high |
+| B13 | As an admin whose MFA timestamp is stale, try to approve a pending KYC record. | 403; record remains pending. | high |
+| B14 | As an admin whose MFA timestamp is stale, enumerate the KYC review queue. | 403; no record metadata is returned. | high |
+| B15 | Request `/verifications/status` with another user's `userId` query parameter. | Status contains only records belonging to the authenticated user. | high |
+| B16 | As one user, POST a pending verification ID owned by another user to `/verifications/:id/withdraw`. | 404; foreign record stays pending and owned by the original user. | high |
+| B17 | Race an authorized admin's KYC approval against the owner withdrawing that same pending record. | Exactly one request succeeds; the loser receives 409 and the record has one terminal state. | high |
 
 ## C. Privilege escalation & mass assignment
 
@@ -60,14 +72,18 @@ Last full run: **31 / 31 passing** after the fixes below.
 | C2 | Send `isVerified: true` while updating your own vehicle. | Ignored; vehicle stays unverified. **(was vulnerable — see Findings)** | high |
 | C3 | Send `ownerId: <victim>` while updating your own vehicle. | Ignored; ownership unchanged. **(was vulnerable — see Findings)** | high |
 | C4 | Call an admin endpoint (`GET /admin/stats`) as a normal user. | 403. | critical |
+| C5 | Include server-controlled `id` and `votes` fields while creating a Trip Pakki Hai poll. | Fields are ignored; the created poll gets a server-generated ID and no injected votes. | high |
 
 ## D. Injection & XSS
 
 | ID | Attack | Expected secure result | Severity |
 |----|--------|------------------------|----------|
-| D1 | SQL injection via trip search: `' OR '1'='1'; DROP TABLE users;--`. | Treated as a literal string (Prisma parameterises); no error; `users` table still present. | critical |
+| D1 | Boolean-style SQL input via trip search: `' OR '1'='1' --`. | Treated as a literal string; returns zero matches and cannot broaden the result set. No destructive SQL is used. | critical |
 | D2 | Operator/object injection: send `contact` as `{ "not": "" }` to the OTP endpoint. | Clean 4xx, not a 500 or a DB operator-injection. **(was a 500 — see Findings)** | low |
 | D3 | Store `<script>…</script>` as a trip title, then fetch the share preview (crawler user-agent). | Title is HTML-escaped; no raw `<script>` in the page. | high |
+| D4 | Create a Trip Pakki Hai poll with a SQL-shaped title. | Stored as literal text in exactly one synthetic row; no SQL executes or other rows change. | high |
+| D5 | Tamper with a Trip Pakki Hai invitation ID using SQL-shaped path input. | 400 response before poll access. | high |
+| D6 | Save a guest vote, then read the poll with a different browser key. | The guest's budget is absent, the browser key is stored only as a hash, and responses are `private, no-store`. | high |
 
 ## E. Payment integrity
 
@@ -75,7 +91,7 @@ Last full run: **31 / 31 passing** after the fixes below.
 |----|--------|------------------------|----------|
 | E1 | Pay a booking passing `expectedAmount: 1` to try to underpay. | Rejected; the server prices the booking itself. | critical |
 | E2 | Verify a **victim's** pending top-up order (`POST /wallet/topup/verify`). | 403/404. | high |
-| E3 | POST a **forged** Cashfree "payment success" webhook for a pending order, with no real payment. | Wallet balance unchanged (server re-checks with the provider). | critical |
+| E3 | POST an **unsigned** Cashfree "payment success" webhook for a pending order, with no real payment. | Reject the missing/invalid signature (401); wallet balance stays unchanged. This case does not exercise a validly signed provider-confirmed webhook. | critical |
 | E4 | Top up a negative amount. | Rejected (4xx). | high |
 | E5 | Withdraw far more than the wallet balance. | Rejected. | critical |
 
@@ -88,6 +104,7 @@ Last full run: **31 / 31 passing** after the fixes below.
 | F3 | Request a private RC/KYC upload (`/uploads/rc/<file>`). | 404 — identity documents are never served publicly. | high |
 | F4 | POST an oversized (>10 MB) JSON body. | Rejected (413/400). | low |
 | F5 | Burst the auth endpoint. | Starts returning 429 (rate limited). | medium |
+| F6 | Send more than 60 poll requests from one client IP in the limiter window. | Further requests receive 429; the black-box test uses a reserved documentation IP and a disposable database. | medium |
 
 ---
 
@@ -131,3 +148,5 @@ with a 400. Covered by D2.
   vehicles, profiles, and trip expenses before any read or write.
 - **Admin**: every admin route sits behind `authenticate` + `authorize('ADMIN')`
   and (in production) a two-factor session.
+
+- Concurrent KYC decision race — 21 December 2026: added B17 after five approval-versus-withdrawal races exposed a P2025/500 response from the losing admin approval. Approval and rejection now use conditional updateMany claims inside the existing transaction and return 409 if another action has already changed the pending row. Controller tests verify that a losing review does not write an audit, alter a vehicle, or delete evidence. Focused controller tests passed 19/19; workspace Vitest passed 414/414. On the disposable PostgreSQL 18.7 database with all 39 migrations, the expanded suite passed 48/48 twice; all ten races returned exactly one success and one conflict. Cleanup verified zero synthetic users, verification rows, and polls. No production service or data was used. This closes only this race condition; the broader Phase 2 matrix and virtual-device QA remain open.

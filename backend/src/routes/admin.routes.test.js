@@ -1,0 +1,52 @@
+import 'express-async-errors';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import express from 'express';
+import request from 'supertest';
+
+const { chatFindUnique } = vi.hoisted(() => ({ chatFindUnique: vi.fn() }));
+vi.mock('../utils/prisma.js', () => ({ prisma: { exploreAiChat: { findUnique: chatFindUnique } } }));
+vi.mock('../middleware/auth.middleware.js', () => ({
+    authenticate: (req, _res, next) => { req.user = { id: 'admin-a', role: 'ADMIN', totpEnabled: true }; next(); },
+    authorize: () => (_req, _res, next) => next(),
+}));
+vi.mock('../middleware/adminMfa.middleware.js', () => ({
+    requireAdminMfa: (_req, _res, next) => next(),
+    requireRecentAdminMfa: (_req, _res, next) => next(),
+    adminMfaRequired: () => true,
+    adminMfaSessionMs: () => 300000,
+    requireAdminMfaForAdmin: (_req, _res, next) => next(),
+}));
+
+const { adminRouter } = await import('./admin.routes.js');
+const app = express();
+app.use('/api/admin', adminRouter);
+app.use((error, _req, res, _next) => res.status(error.statusCode || 500).json({ message: error.message }));
+
+describe('direct admin route identifier validation', () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    it('rejects malformed and SQL-shaped admin record IDs before lookup', async () => {
+        for (const id of ['not-a-uuid', "' OR 1=1 --"]) {
+            await request(app).get(`/api/admin/ai-chats/${encodeURIComponent(id)}`)
+                .expect(404, { message: 'Resource not found.' });
+        }
+
+        expect(chatFindUnique).not.toHaveBeenCalled();
+    });
+
+    it('applies child-router ID guards to admin operations, money, reports, content, offers, business, and aviation', async () => {
+        const cases = [
+            ['get', '/api/admin/users/not-a-uuid/detail', 'Resource not found.'],
+            ['post', '/api/admin/earnings/not-a-uuid/release', 'Resource not found.'],
+            ['get', '/api/admin/reports/not-a-uuid', 'Report not found.'],
+            ['get', '/api/admin/trips/not-a-uuid/chat', 'Resource not found.'],
+            ['post', '/api/admin/offers/not-a-uuid/end', 'Offer not found.'],
+            ['patch', '/api/admin/businesses/not-a-uuid/review', 'Business profile not found.'],
+            ['patch', '/api/admin/aviation/not-a-uuid/review', 'Aircraft not found.'],
+        ];
+
+        for (const [method, path, message] of cases) {
+            await request(app)[method](path).expect(404, { message });
+        }
+    });
+});

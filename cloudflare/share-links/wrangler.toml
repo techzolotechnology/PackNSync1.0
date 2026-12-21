@@ -17,3 +17,4 @@ crons = ["*/5 * * * *"]
 [vars]
 SITE_URL = "https://pickandsync.com"
 API_URL = "https://api.pickandsync.com"
+ANDROID_APP_SHA256_CERT_FINGERPRINTS = "DF:49:0A:F6:99:EB:5C:8C:64:0A:B0:FF:1F:AB:80:C8:9D:AF:EF:15:E1:63:91:B3:9C:CD:12:7B:D8:36:77:B2"

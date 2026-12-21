@@ -1,12 +1,14 @@
 import { Router } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 import { notifyUser } from '../utils/notify.js';
 import { logAdminAction } from '../utils/audit.js';
 import { REPORT_CATEGORIES } from './report.routes.js';
 
 /** Admin queue for customer reports & disputes. */
 export const adminReportsRouter = Router();
+adminReportsRouter.param('id', uuidRouteParam('Report not found.'));
 
 const STATUSES = ['OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED'];
 

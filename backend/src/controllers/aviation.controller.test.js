@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { prisma } from '../utils/prisma.js';
-import { publishAircraft, updateAircraft, reviewAircraft, createCharterInquiry, respondToCharterInquiry, cancelCharterInquiry, listPublicAircraft, requireAircraftOwner } from './aviation.controller.js';
+import { publishAircraft, updateAircraft, reviewAircraft, createCharterInquiry, respondToCharterInquiry, cancelCharterInquiry, listPublicAircraft, requireAircraftOwner, uploadAircraftDocument } from './aviation.controller.js';
 import { AIRCRAFT_DOCUMENTS } from '../utils/aviation.js';
 
+const { uploadCloudDocument, cloudinaryConfigured } = vi.hoisted(() => ({ uploadCloudDocument: vi.fn(), cloudinaryConfigured: vi.fn() }));
 vi.mock('../utils/prisma.js', () => ({ prisma: {
     $transaction: vi.fn(), $executeRaw: vi.fn(),
     aircraftHosting: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
@@ -12,16 +16,44 @@ vi.mock('../utils/prisma.js', () => ({ prisma: {
 vi.mock('../utils/verificationHelpers.js', () => ({ assertFullyVerified: vi.fn() }));
 vi.mock('../utils/notify.js', () => ({ notifyUser: vi.fn() }));
 vi.mock('../utils/audit.js', () => ({ logAdminAction: vi.fn() }));
+vi.mock('../utils/cloudinary.js', () => ({
+    cloudinary: { uploader: { upload: uploadCloudDocument } },
+    isCloudinaryConfigured: cloudinaryConfigured,
+}));
 const docs = Object.fromEntries(Object.keys(AIRCRAFT_DOCUMENTS).map((key) => [key, { url: '/private.jpg', expiresAt: '2099-12-31' }]));
 const aircraft = { id: 'aircraft', vehicleId: 'heli', status: 'APPROVED', isPublished: true, documents: docs, vehicle: { id: 'heli', type: 'HELICOPTER', seats: 4, ownerId: 'host', owner: { id: 'host', isBanned: false }, images: [] } };
 const req = (body = {}, user = 'host') => ({ user: { id: user, name: 'Test host' }, params: { vehicleId: 'heli', id: 'aircraft' }, body });
 const res = () => ({ json: vi.fn(), status: vi.fn().mockReturnThis() });
 beforeEach(() => {
     vi.clearAllMocks();
+    cloudinaryConfigured.mockReturnValue(false);
     prisma.$transaction.mockImplementation((action) => action(prisma));
     prisma.aircraftHosting.findUnique.mockResolvedValue(aircraft);
     prisma.aircraftHosting.update.mockResolvedValue(aircraft);
     prisma.charterInquiry.updateMany.mockResolvedValue({ count: 1 });
+});
+describe('aircraft private document storage', () => {
+    it('removes the local temporary document after Cloudinary stores it', async () => {
+        const tempDir = await mkdtemp(path.join(os.tmpdir(), 'pns-aircraft-document-test-'));
+        const filePath = path.join(tempDir, 'aircraft_synthetic.jpg');
+        await writeFile(filePath, Buffer.from([0xff, 0xd8, 0xff, 0x00, 0x01, 0x02]));
+        cloudinaryConfigured.mockReturnValue(true);
+        uploadCloudDocument.mockResolvedValue({ secure_url: 'https://images.example.test/private.jpg', public_id: 'synthetic/private', format: 'jpg' });
+        const response = res();
+        try {
+            await uploadAircraftDocument({
+                ...req({}, 'host'),
+                params: { vehicleId: 'heli', kind: 'registration' },
+                file: { path: filePath, filename: path.basename(filePath), mimetype: 'image/jpeg' },
+            }, response);
+
+            expect(uploadCloudDocument).toHaveBeenCalledWith(filePath, expect.objectContaining({ type: 'authenticated', resource_type: 'image' }));
+            await expect(access(filePath)).rejects.toThrow();
+            expect(response.status).toHaveBeenCalledWith(201);
+        } finally {
+            await rm(tempDir, { recursive: true, force: true });
+        }
+    });
 });
 describe('aircraft ownership and publication', () => {
     it('does not let another host publish this aircraft', async () => {

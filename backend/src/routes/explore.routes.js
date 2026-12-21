@@ -25,8 +25,12 @@ import {
 } from '../controllers/explorePlan.controller.js';
 import { authenticate, optionalAuth } from '../middleware/auth.middleware.js';
 import { guestPlannerLimiter, paidApiLimiter } from '../middleware/rateLimit.middleware.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 
 export const exploreRouter = Router();
+exploreRouter.param('sessionId', uuidRouteParam('Chat not found.'));
+exploreRouter.param('id', uuidRouteParam('Plan not found.'));
+exploreRouter.param('stopId', uuidRouteParam('Plan stop not found.'));
 
 exploreRouter.get('/examples', getExploreExamples);
 exploreRouter.get('/status', getExploreStatus);

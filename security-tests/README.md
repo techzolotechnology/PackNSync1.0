@@ -2,7 +2,8 @@
 
 Automated security test suite for the PickAndSync API. It fires real attacks
 (auth bypass, IDOR, privilege escalation, mass assignment, injection, stored
-XSS, payment tampering, forged webhooks, rate limiting, CORS, headers) at a
+XSS, guest Trip Pakki Hai vote privacy, payment tampering, forged webhooks,
+rate limiting, CORS, headers) at a
 **running** server and reports, per case, whether the server behaved securely.
 
 - **Catalogue of cases:** [`SECURITY_TEST_CASES.md`](./SECURITY_TEST_CASES.md)
@@ -18,8 +19,10 @@ responsible for not aiming it at real data.
 
 ## Prerequisites
 
-- The API running locally against a disposable Postgres (e.g. an embedded or
-  Docker Postgres), with migrations applied.
+- The API running locally against a disposable **standard PostgreSQL** database
+  with migrations applied. The server and runner must use the same database.
+  The current integration run used PostgreSQL 18.7; lightweight embedded
+  substitutes are not treated as equivalent for database-backed assertions.
 - `@prisma/client` generated and `jsonwebtoken` installed — both are already
   backend dependencies, so run the suite from `backend/` (or anywhere its
   `node_modules` resolves).
@@ -31,18 +34,32 @@ responsible for not aiming it at real data.
 SEC_BASE="http://localhost:5077" \
 DATABASE_URL="postgres://user:pass@localhost:5432/pickandsync_test" \
 JWT_SECRET="<the same JWT_SECRET the server uses>" \
+JWT_REFRESH_SECRET="<the same JWT_REFRESH_SECRET the server uses>" \
 node ../security-tests/run-security-tests.mjs
 ```
 
-`JWT_SECRET` must match the server's so the suite can mint valid test tokens.
+Both JWT secrets must match the server so the suite can mint valid access and
+refresh tokens for its synthetic accounts. The refresh-token race case tests
+that two concurrent uses of one token produce only one successful rotation.
 `DATABASE_URL` must point at the **same** database the server uses, so seeded
 fixtures are visible to it.
 
-> **Run the server with Cashfree *configured* (non-mock).** Case **E3** (forged
-> webhook) is only meaningful when the server has Cashfree keys set and
-> `CASHFREE_MOCK=false`. In mock mode a top-up credits by design, so E3 will
-> report a false failure. Dummy keys are fine — the point is that the webhook
-> path re-checks the order with the provider instead of trusting the payload.
+Case E3 sends a Cashfree-shaped webhook with no signature and asserts HTTP 401
+plus an unchanged wallet. It verifies the signature gate only; it does not
+exercise a validly signed webhook or prove provider-side order rechecking.
+
+The runner contains 48 black-box API assertions. A local throwaway PostgreSQL 18.7 database with all 39 project migrations applied passed 48/48 assertions twice against one API process, including refresh-token replay, private KYC queue/read/approval/withdrawal access control, and verification-status URL tampering. It also races five admin approvals against owner withdrawals in each run; every race settles as one success and one conflict.
+It does not cover every role/route, browser or native-app behavior,
+infrastructure configuration, or replace an independent penetration test.
+Never point it at production.
+
+The 21 Dec 2026 dependency review found 15 moderate advisories in development
+dependencies, all in the Electron packaging toolchain; `npm audit --omit=dev`
+reported zero production-dependency advisories. No high or critical advisories
+were reported. The broad tracked-file credential-pattern check did not find a
+tracked live `.env` or service-account file; one generic-pattern match in an
+external agent index was not evidence of a credential. These are point-in-time
+checks, not continuous monitoring.
 
 ### Options
 
@@ -57,7 +74,7 @@ fixtures are visible to it.
 
 Each case prints `[PASS]` (secure) or `[FAIL]` (vulnerable) with a short
 detail, then a summary and a count of failures by severity. The process exits
-**1** if any **critical or high** case fails, else **0** — so it can gate CI.
+**1** if any case fails, else **0** — every security assertion gates CI.
 
 ## Adding a case
 

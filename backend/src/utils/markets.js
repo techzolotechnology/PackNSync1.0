@@ -15,8 +15,8 @@ export const MARKET_CURRENCY = {
 
 /**
  * Countries where hosts may list vehicles. India only by default because
- * payments (Cashfree), the wallet and KYC (Aadhaar/DL) are India-only.
- * Opening a market: add a payment provider + KYC for it, then set e.g.
+ * payments (Cashfree), the wallet and identity/document review are India-only.
+ * Opening a market: add a payment provider + a country-appropriate verification flow, then set e.g.
  * RENTAL_COUNTRIES=IN,AE.
  */
 export function rentalCountries() {

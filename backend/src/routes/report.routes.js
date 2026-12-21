@@ -4,13 +4,15 @@ import fs from 'fs';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { authenticate } from '../middleware/auth.middleware.js';
-import { REPORT_UPLOAD_DIR, reportEvidenceUpload } from '../middleware/reportUpload.middleware.js';
+import { REPORT_UPLOAD_DIR, reportEvidenceUpload, sanitizeReportEvidence } from '../middleware/reportUpload.middleware.js';
 import { adminMfaRequired, adminMfaSessionMs } from '../middleware/adminMfa.middleware.js';
 import { holdEarningForBooking } from '../utils/hostEarnings.js';
 import { sendAdminAlert } from '../utils/adminAlerts.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 
 /** Customer reports & disputes. */
 export const reportRouter = Router();
+reportRouter.param('id', uuidRouteParam('Report not found.'));
 
 export const REPORT_CATEGORIES = {
     SAFETY: { label: 'Safety concern', priority: 'HIGH' },
@@ -35,7 +37,7 @@ const isAdminWithMfa = (req) => {
 };
 
 // POST /api/reports/evidence — upload one photo; returns its private URL
-reportRouter.post('/evidence', reportEvidenceUpload.single('image'), (req, res) => {
+reportRouter.post('/evidence', reportEvidenceUpload.single('image'), sanitizeReportEvidence, (req, res) => {
     if (!req.file) throw new AppError('Choose a photo to upload.', 400);
     res.status(201).json({ success: true, data: { url: `/api/reports/evidence/${req.file.filename}` } });
 });

@@ -11,6 +11,33 @@ import { appShareTripUrl, isValidTripInvite, shareTripUrl } from '../utils/tripI
 import { tripDiscoveryDates } from '../utils/tripDiscovery.js';
 import { assertNoPendingTripSettlements, lockTripExpenseLedger } from '../utils/tripExpenses.js';
 
+const TRIP_STATUSES = new Set(['DRAFT', 'OPEN', 'FULL', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']);
+
+function parseTripListQuery(query = {}) {
+    const integer = (value, fallback, max, name) => {
+        if (value === undefined) return fallback;
+        if (typeof value !== 'string' || !/^\d+$/.test(value)) throw new AppError(`Invalid ${name}.`, 400);
+        const parsed = Number(value);
+        if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > max) throw new AppError(`Invalid ${name}.`, 400);
+        return parsed;
+    };
+    const text = (value, name) => {
+        if (value === undefined) return '';
+        if (typeof value !== 'string' || value.length > 120) throw new AppError(`Invalid ${name}.`, 400);
+        return value.trim();
+    };
+
+    const status = text(query.status, 'trip status').toUpperCase();
+    if (status && !TRIP_STATUSES.has(status)) throw new AppError('Invalid trip status.', 400);
+    return {
+        page: integer(query.page, 1, 10000, 'page'),
+        limit: integer(query.limit, 12, 50, 'limit'),
+        search: text(query.search, 'search'),
+        destination: text(query.destination, 'destination'),
+        status,
+    };
+}
+
 async function withVerificationFlags(trip) {
     const userIds = [
         trip.organizerId,
@@ -49,8 +76,10 @@ const tripListInclude = {
 
 // GET /api/trips
 export const getTrips = async (req, res) => {
-    const { destination, status, search, schedule, page = 1, limit = 12 } = req.query;
-    const skip = (Number(page) - 1) * Number(limit);
+    const { destination, status, search, page, limit } = parseTripListQuery(req.query);
+    const { schedule } = req.query;
+    if (schedule !== undefined && !['upcoming', 'past'].includes(schedule)) throw new AppError('Invalid trip schedule.', 400);
+    const skip = (page - 1) * limit;
 
     const startDate = tripDiscoveryDates(schedule);
     const where = { isPublic: true, ...(startDate && { startDate }) };
@@ -71,7 +100,7 @@ export const getTrips = async (req, res) => {
                 ? [{ startDate: schedule === 'upcoming' ? 'asc' : 'desc' }, { id: 'asc' }]
                 : { createdAt: 'desc' },
             skip,
-            take: Number(limit),
+            take: limit,
         }),
         prisma.trip.count({ where }),
     ]);
@@ -90,14 +119,14 @@ export const getTrips = async (req, res) => {
     res.json({
         success: true,
         data,
-        pagination: { page: Number(page), limit: Number(limit), total, pages: Math.ceil(total / limit) },
+        pagination: { page, limit, total, pages: Math.ceil(total / limit) },
     });
 };
 
 // GET /api/trips/mine — trips the current user organizes or has joined (approved)
 export const getMyOrganizedTrips = async (req, res) => {
-    const { status, search, page = 1, limit = 12 } = req.query;
-    const skip = (Number(page) - 1) * Number(limit);
+    const { status, search, page, limit } = parseTripListQuery(req.query);
+    const skip = (page - 1) * limit;
     const userId = req.user.id;
 
     const where = {
@@ -122,7 +151,7 @@ export const getMyOrganizedTrips = async (req, res) => {
             include: tripListInclude,
             orderBy: { createdAt: 'desc' },
             skip,
-            take: Number(limit),
+            take: limit,
         }),
         prisma.trip.count({ where }),
     ]);
@@ -135,7 +164,7 @@ export const getMyOrganizedTrips = async (req, res) => {
     res.json({
         success: true,
         data,
-        pagination: { page: Number(page), limit: Number(limit), total, pages: Math.ceil(total / limit) },
+        pagination: { page, limit, total, pages: Math.ceil(total / limit) },
     });
 };
 
@@ -174,10 +203,17 @@ export const getTripById = async (req, res) => {
         : false;
     // 404 rather than 403 so private trip ids are not confirmed to outsiders.
     if (!trip || (!canViewTrip(trip, req.user) && !viaInvite)) throw new AppError('Trip not found.', 404);
+    const canReviewRequests = req.user?.role === 'ADMIN' || trip.organizerId === req.user?.id;
+    const visibleTrip = {
+        ...trip,
+        members: (trip.members || []).filter((member) => (
+            canReviewRequests || member.status === 'APPROVED' || member.userId === req.user?.id
+        )),
+    };
     res.json({
         success: true,
         data: {
-            ...(await withVerificationFlags(trip)), viaInvite,
+            ...(await withVerificationFlags(visibleTrip)), viaInvite,
             shareUrl: shareTripUrl(req, trip.id), appShareUrl: appShareTripUrl(req, trip.id),
         },
     });

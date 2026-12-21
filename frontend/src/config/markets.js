@@ -1,10 +1,10 @@
 /**
  * Countries PickAndSync can operate rentals in, and money formatting.
  *
- * Only India is live today: payments (Cashfree), KYC (Aadhaar/DL) and the
+ * Only India is live today: payments (Cashfree), identity/document review and the
  * wallet are India-only. To open a new market, flip `rentalsLive` here AND add
  * the country to RENTAL_COUNTRIES on the backend (see backend/src/utils/markets.js),
- * then add a payment provider and KYC flow for that country.
+ * then add a payment provider and country-appropriate verification flow.
  */
 export const MARKETS = [
     { code: 'IN', name: 'India', currency: 'INR', locale: 'en-IN', rentalsLive: true },

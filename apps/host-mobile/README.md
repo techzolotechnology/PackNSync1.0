@@ -63,7 +63,7 @@ Host decisions now claim only a still-pending booking. Earnings summaries aggreg
 
 ## Product boundaries
 
-- Identity documents are completed on the website with the same email. RC photos can be submitted in this app. Server verification controls publication.
+- Aadhaar and PAN sides can be submitted from this app. Driving-licence verification is required in the customer app or website before renting or driving. RC photos can be submitted from this app after adding at least three vehicle photos. PickAndSync staff review submissions; server verification controls publication.
 - New listings default to India/INR, matching the currently enabled payment/KYC market. Existing listings retain their currency. This app does not enable foreign markets.
 - Scheduled pickup/return dates do not record physical handovers. This checkout has no inspection/handover API; the app does not claim AI damage detection or insurance cover.
 - The inbox refreshes when active, once per minute and on return. Background push is not configured for this separate app.

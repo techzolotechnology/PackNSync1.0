@@ -1,44 +1,48 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, AppState, BackHandler, KeyboardAvoidingView, Linking, Platform, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, AppState, BackHandler, KeyboardAvoidingView, Linking, Platform, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
+import OfferPopup from '../shared/OfferPopup';
 import AnimatedSplash from './components/AnimatedSplash';
 import AppHeader from './src/components/AppHeader';
 import BottomNav from './src/components/BottomNav';
 import { api } from './src/api';
 import { loadRefreshToken, saveRefreshToken } from './src/session';
 import { addNotificationResponseListener, registerForPush } from './src/push';
-import { AccountScreen, BookingsScreen, GuestSplitterScreen, HomeScreen, RentalsScreen, TripsScreen, WalletScreen } from './src/screens';
+import { AccountScreen, BookingsScreen, GuestSplitterScreen, HomeScreen, MapScreen, RentalsScreen, TripsScreen, VerificationScreen, WalletScreen } from './src/screens';
 import { colors, createLayout } from './src/theme';
+import { readAppLink, shouldSuppressLaunchOffers } from './src/deepLinks.mjs';
 
 const screens = {
   Home: HomeScreen,
   Trips: TripsScreen,
   Rentals: RentalsScreen,
+  Map: MapScreen,
   Bookings: BookingsScreen,
   Wallet: WalletScreen,
   Account: AccountScreen,
   Split: GuestSplitterScreen,
+  Verification: VerificationScreen,
 };
 const signedInScreens = ['Bookings', 'Wallet', 'Account'];
 
-// The website sends people back after a top-up with packandsync://wallet?order_id=...
-function readAppLink(url) {
-  const match = /^packandsync:\/\/([a-z]+)\/?(?:\?(.*))?$/i.exec(String(url || ''));
-  if (!match) return null;
-  const orderId = /(?:^|&)order_id=([^&#]+)/.exec(match[2] || '');
-  return { screen: match[1].toLowerCase(), orderId: orderId ? decodeURIComponent(orderId[1]) : null };
+export default function App() {
+  return <SafeAreaProvider><AppContent /></SafeAreaProvider>;
 }
 
-export default function App() {
-  const { width, height } = useWindowDimensions();
-  const layout = useMemo(() => createLayout(width, height), [width, height]);
+function AppContent() {
+  const { width, height, fontScale } = useWindowDimensions();
+  const layout = useMemo(() => createLayout(width, height, fontScale), [width, height, fontScale]);
   const [tab, setTabState] = useState('Home');
+  const [pickupCity, setPickupCity] = useState('');
   const [user, setUser] = useState(null);
   const [restoring, setRestoring] = useState(true);
   const [booted, setBooted] = useState(false);
   const finishBoot = useCallback(() => setBooted(true), []);
   const [deepLinkOrderId, setDeepLinkOrderId] = useState(null);
+  const [sharedTripLink, setSharedTripLink] = useState(null);
+  const [initialLinkResolved, setInitialLinkResolved] = useState(false);
   const [splitDraft, setSplitDraft] = useState(null);
   const tabRef = useRef('Home');
   const history = useRef([]);
@@ -46,13 +50,14 @@ export default function App() {
   const userRef = useRef(null);
   userRef.current = user;
 
-  const setTab = useCallback((next) => {
+  const setTab = useCallback((next, rentalPickup = '') => {
     if (!screens[next]) return;
     // Tapping the tab you are on scrolls back to the top.
     if (next === tabRef.current) {
       scrollRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
+    if (next === 'Rentals') setPickupCity(rentalPickup);
     history.current = [...history.current.slice(-19), tabRef.current];
     tabRef.current = next;
     setTabState(next);
@@ -104,15 +109,18 @@ export default function App() {
   }, [restoreSession]);
 
   useEffect(() => {
+    let active = true;
     const open = (url) => {
+      if (!active) return;
       const link = readAppLink(url);
-      if (link?.screen !== 'wallet') return;
-      setTab('Wallet');
-      if (link.orderId) setDeepLinkOrderId(link.orderId);
+      if (!link) return;
+      setTab(link.screen);
+      if (link.screen === 'Wallet') setDeepLinkOrderId(link.orderId);
+      if (link.screen === 'Trips' && link.tripId) setSharedTripLink({ tripId: link.tripId, inviteCode: link.inviteCode });
     };
-    Linking.getInitialURL().then(open).catch(() => {});
+    Linking.getInitialURL().then(open).catch(() => {}).finally(() => { if (active) setInitialLinkResolved(true); });
     const sub = Linking.addEventListener('url', ({ url }) => open(url));
-    return () => sub.remove();
+    return () => { active = false; sub.remove(); };
   }, [setTab]);
 
   // Each screen opens with a short fade and lift.
@@ -154,6 +162,7 @@ export default function App() {
   useEffect(() => addNotificationResponseListener((nextTab) => setTab(nextTab)), [setTab]);
 
   const clearDeepLink = useCallback(() => setDeepLinkOrderId(null), []);
+  const clearSharedTripLink = useCallback(() => setSharedTripLink(null), []);
   const Screen = screens[tab];
   const navigationTab = tab === 'Split' ? history.current.at(-1) ?? 'Home' : tab;
   const waitingForSession = restoring && !user && signedInScreens.includes(tab);
@@ -162,7 +171,12 @@ export default function App() {
 
   return (
     <View style={styles.root}>
-      <SafeAreaView style={styles.safeArea}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <View style={styles.skyGlow} />
+        <View style={styles.roadLoop} />
+        <View style={styles.routeMarker} />
+      </View>
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
         <StatusBar style="dark" />
         <AppHeader activeTab={navigationTab} setTab={setTab} layout={layout} user={user} />
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -191,8 +205,12 @@ export default function App() {
                   setUser={setUser}
                   setTab={setTab}
                   layout={layout}
+                  initialPickupCity={pickupCity}
+                  onChoosePickup={(city) => setTab('Rentals', city)}
                   deepLinkOrderId={deepLinkOrderId}
                   clearDeepLink={clearDeepLink}
+                  sharedTripLink={tab === 'Trips' ? sharedTripLink : null}
+                  clearSharedTripLink={clearSharedTripLink}
                   registerRefresh={registerRefresh}
                   {...(tab === 'Split' && { splitDraft, setSplitDraft, goBack })}
                 />
@@ -201,14 +219,19 @@ export default function App() {
           </ScrollView>
         </KeyboardAvoidingView>
         <BottomNav activeTab={navigationTab} setTab={setTab} layout={layout} />
+        <OfferPopup api={api} ready={!restoring} userId={user?.id} onSignIn={() => setTab('Account')}
+          suppress={shouldSuppressLaunchOffers(initialLinkResolved, sharedTripLink || deepLinkOrderId)} />
       </SafeAreaView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bluePale },
-  safeArea: { flex: 1, backgroundColor: colors.bluePale },
+  root: { flex: 1, backgroundColor: colors.bluePale, overflow: 'hidden' },
+  safeArea: { flex: 1, backgroundColor: 'transparent' },
+  skyGlow: { position: 'absolute', top: -170, right: -120, width: 360, height: 360, borderRadius: 180, backgroundColor: 'rgba(255,255,255,0.72)' },
+  roadLoop: { position: 'absolute', left: -180, bottom: 70, width: 430, height: 230, borderRadius: 180, borderWidth: 22, borderColor: 'rgba(0,123,255,0.035)', transform: [{ rotate: '-18deg' }] },
+  routeMarker: { position: 'absolute', left: 48, bottom: 156, width: 18, height: 18, borderRadius: 9, backgroundColor: 'rgba(255,200,75,0.5)', borderWidth: 4, borderColor: 'rgba(255,255,255,0.82)' },
   flex: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   content: { width: '100%', alignSelf: 'center' },

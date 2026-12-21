@@ -541,7 +541,7 @@ export default function AdminPage() {
                                                                 <><br /><button type="button" className="adm-link-btn" onClick={() => openAdminDocument(v.documentUrl)}>View photo</button></>
                                                             )}
                                                         </td>
-                                                        <td>{v.documentNumber || v.digiLockerId || '—'}</td>
+                                                        <td>{v.documentType === 'RC' ? v.documentNumber || '—' : '—'}</td>
                                                         <td>
                                                             <span className={`badge ${statusBadgeClass(v.status)}`}>{v.status}</span>
                                                             {v.rejectionReason && <><br /><small>{v.rejectionReason}</small></>}
@@ -576,7 +576,7 @@ export default function AdminPage() {
                                                     <td>
                                                         {hasViewableDocument(v.rcUrl)
                                                             ? <button type="button" className="adm-link-btn" onClick={() => openAdminDocument(v.rcUrl)}>View RC photo</button>
-                                                            : v.rcUrl ? 'DigiLocker record' : '—'}
+                                                            : v.rcUrl ? 'Waiting for RC review' : '—'}
                                                     </td>
                                                     <td><span className={`badge ${statusBadgeClass(v.isVerified ? 'Yes' : 'No')}`}>{v.isVerified ? 'Yes' : 'No'}</span></td>
                                                     <td className="admin-actions">

@@ -26,6 +26,8 @@
   },
   "dependencies": {
     "@prisma/client": "5.22.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@zxing/library": "^0.23.0",
     "axios": "^1.13.5",
     "bcryptjs": "^2.4.3",
     "cloudinary": "^2.2.0",
@@ -40,21 +42,19 @@
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
     "multer": "^1.4.5-lts.1",
-    "nodemailer": "^9.0.3",
+    "nodemailer": "^10.6.7",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
     "passport-jwt": "^4.0.1",
     "prisma": "5.22.0",
     "redis": "^4.6.13",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "socket.io": "^4.7.4",
     "stripe": "^14.21.0",
     "tesseract.js": "^7.0.0",
-    "undici": "^7.30.5",
-    "uuid": "^9.0.1"
+    "undici": "^7.30.5"
   },
   "devDependencies": {
-    "jest": "^29.7.0",
     "nodemon": "^3.1.0",
     "supertest": "^6.3.4"
   }

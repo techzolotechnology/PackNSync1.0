@@ -1,3 +1,4 @@
+import { AppError } from './AppError.js';
 import { prisma } from './prisma.js';
 import { requestContext, sendAdminAlert } from './adminAlerts.js';
 
@@ -17,8 +18,7 @@ const ALERT_ACTIONS = new Set([
 ]);
 
 /**
- * Record an admin action. Best-effort: an audit failure is logged but never
- * blocks the action itself.
+ * Document reads require a durable audit record. Other actions remain best-effort.
  */
 export async function logAdminAction(req, { action, targetType, targetId = null, summary, metadata }) {
     try {
@@ -33,6 +33,9 @@ export async function logAdminAction(req, { action, targetType, targetId = null,
             },
         });
     } catch (err) {
+        if (action === 'KYC_DOCUMENT_VIEW') {
+            throw new AppError('Document access logging is unavailable. Try again later.', 503);
+        }
         console.error('[audit] failed to record', action, err.message || err);
     }
 

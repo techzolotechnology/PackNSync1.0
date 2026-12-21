@@ -20,6 +20,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Test ZAP target safety guard
+        run: node --test security-tests/validate-zap-target.test.mjs
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -51,6 +54,9 @@ jobs:
 
       - name: Backend tests
         run: npm test --workspace=backend
+
+      - name: Customer app tests
+        run: npm test --workspace=apps/mobile
 
       - name: Host app lint and tests
         run: |
@@ -90,6 +96,10 @@ jobs:
         run: npm ci --workspace=backend --include-workspace-root --ignore-scripts
       - name: Initialize isolated test schema
         run: npx prisma db push --schema=backend/prisma/schema.prisma
+      - name: Test manual identity and vehicle review with synthetic photos
+        run: node backend/scripts/test-manual-review.mjs
+      - name: Test private trip links through the API, share Worker and Android parser
+        run: node backend/scripts/test-trip-links.mjs
       - name: Validate trip expense settlement migration
         run: node backend/scripts/test-trip-expense-migration.mjs
       - name: Inspect decoding and workflow rules
@@ -100,3 +110,20 @@ jobs:
         run: node "Damage AI Inspection/test/database.integration.mjs"
       - name: Validate JWT authorization, MFA and private evidence routes
         run: node "Damage AI Inspection/test/http.integration.mjs"
+      - name: Run API security checks on disposable PostgreSQL
+        env:
+          JWT_SECRET: ci-disposable-security-secret-at-least-32-chars
+          JWT_REFRESH_SECRET: ci-disposable-refresh-secret-at-least-32-chars
+          NODE_ENV: test
+          DISABLE_SWEEPS: 'true'
+          PORT: '5077'
+        run: |
+          npm start --workspace=backend > /tmp/pns-security-api.log 2>&1 &
+          API_PID=$!
+          trap 'kill "$API_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:5077/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:5077/health >/dev/null || { cat /tmp/pns-security-api.log; exit 1; }
+          SEC_BASE=http://127.0.0.1:5077 node security-tests/run-security-tests.mjs

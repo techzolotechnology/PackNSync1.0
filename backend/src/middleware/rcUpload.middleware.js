@@ -10,17 +10,6 @@ if (!fs.existsSync(RC_UPLOAD_DIR)) {
     fs.mkdirSync(RC_UPLOAD_DIR, { recursive: true });
 }
 
-const MIME_EXT = { 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
-
-const storage = multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, RC_UPLOAD_DIR),
-    filename: (req, file, cb) => {
-        // Extension from the validated mimetype, never the client filename (no .html uploads).
-        const ext = MIME_EXT[file.mimetype] || '.jpg';
-        const safePlate = String(req.body?.licensePlate || 'rc').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-        cb(null, `${req.user.id}_${safePlate}_${Date.now()}${ext}`);
-    },
-});
 
 const fileFilter = (_req, file, cb) => {
     const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
@@ -29,7 +18,7 @@ const fileFilter = (_req, file, cb) => {
 };
 
 export const rcUpload = multer({
-    storage,
+    storage: multer.memoryStorage(),
     fileFilter,
     limits: { fileSize: 8 * 1024 * 1024 },
 });

@@ -14,11 +14,16 @@ export const adminMfaSessionMs = () => {
  */
 export const requireAdminMfa = (req, _res, next) => {
     if (!adminMfaRequired()) return next();
+    return requireRecentAdminMfa(req, _res, next);
+};
+
+// Private document access and decisions always require a second factor, even during general MFA rollout.
+export const requireRecentAdminMfa = (req, _res, next) => {
     if (!req.user?.totpEnabled) {
         return next(new AppError('Set up Google Authenticator to use the admin panel.', 403, 'MFA_SETUP_REQUIRED'));
     }
     const mfaAt = Number(req.auth?.mfaAt) || 0;
-    if (!mfaAt || Date.now() - mfaAt > adminMfaSessionMs()) {
+    if (!mfaAt || !Number.isFinite(mfaAt) || mfaAt > Date.now() || Date.now() - mfaAt > adminMfaSessionMs()) {
         return next(new AppError('Enter your authenticator code to continue.', 403, 'MFA_REQUIRED'));
     }
     next();

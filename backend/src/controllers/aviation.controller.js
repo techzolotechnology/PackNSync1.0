@@ -62,6 +62,7 @@ export const uploadAircraftDocument = async (req, res) => {
             where: { id: record.id },
             data: { documents: { ...record.documents, [req.params.kind]: document }, status: 'DRAFT', isPublished: false, reviewedAt: null, reviewedBy: null, reviewNote: null },
         }));
+        if (document.publicId) await fs.unlink(req.file.path).catch(() => console.warn('[aviation] private temp document cleanup failed'));
         res.status(201).json({ success: true, data: result, message: 'Document saved privately. Submit the aircraft for operator review when all documents are ready.' });
     } catch (error) {
         await fs.unlink(req.file.path).catch(() => {});

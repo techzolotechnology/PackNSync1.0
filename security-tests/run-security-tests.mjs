@@ -16,25 +16,30 @@
  *   JWT_SECRET=<the server's JWT_SECRET> \
  *   node security-tests/run-security-tests.mjs
  *
- * Exits 0 when no high/critical case fails, 1 otherwise (CI-friendly).
+ * Exits 0 only when every case passes, 1 otherwise (CI gate).
  * Requires @prisma/client (generated) and jsonwebtoken — both already backend deps.
  */
 import { PrismaClient } from '@prisma/client';
+import { randomBytes } from 'node:crypto';
 import jwt from 'jsonwebtoken';
+import { hasValidSeededAuth, sharePreviewEscapesPayload, walletBalanceUnchanged, writePreservedField } from './securityAssertions.mjs';
 
 const BASE = (process.env.SEC_BASE || 'http://localhost:5077').replace(/\/$/, '');
 const API = `${BASE}/api`;
 const JWT_SECRET = process.env.JWT_SECRET;
+const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
 const KEEP = process.env.SEC_KEEP === '1';
 
-if (!JWT_SECRET) { console.error('Set JWT_SECRET to the server value.'); process.exit(2); }
+if (!JWT_SECRET || !JWT_REFRESH_SECRET) { console.error('Set both JWT_SECRET and JWT_REFRESH_SECRET to the local test server values.'); process.exit(2); }
 if (/pickandsync\.com|api\.pickandsync/.test(BASE)) { console.error('Refusing to run against production.'); process.exit(2); }
 
 const prisma = new PrismaClient();
 const tag = `sectest_${Date.now()}`;
+const testClientIp = `198.51.100.${Math.floor(Math.random() * 254) + 1}`;
 const sign = (userId, opts = {}) => jwt.sign({ sub: userId, ...opts.claims }, JWT_SECRET, { expiresIn: opts.expiresIn || '15m' });
 const day = 86400000;
 const seededUserIds = [];
+const createdPollIds = [];
 
 const results = [];
 const check = ({ id, name, category, severity, pass, detail }) => {
@@ -42,11 +47,12 @@ const check = ({ id, name, category, severity, pass, detail }) => {
   console.log(`[${pass ? 'PASS' : 'FAIL'}] ${id} ${name}${pass ? '' : `  -> ${detail || ''}`}`);
 };
 
-async function http(method, path, { token, body, headers = {}, origin } = {}) {
+async function http(method, path, { token, body, headers = {}, origin, clientIp } = {}) {
   const h = { ...headers };
   if (body !== undefined) h['Content-Type'] = h['Content-Type'] || 'application/json';
   if (token) h.Authorization = `Bearer ${token}`;
   if (origin) h.Origin = origin;
+  if (clientIp) h['X-Forwarded-For'] = clientIp;
   const res = await fetch(`${API}${path}`, { method, headers: h, body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)) }).catch((e) => ({ status: 0, _err: e }));
   if (res.status === 0) return res;
   let json = null; const text = await res.text();
@@ -84,7 +90,10 @@ async function seed() {
   const attacker = await makeUser({ key: 'attacker', verified: true, balance: 5000 });
   const victim = await makeUser({ key: 'victim', verified: true, balance: 9000 });
   const admin = await makeUser({ key: 'admin', role: 'ADMIN', verified: true });
+  await prisma.user.update({ where: { id: admin.id }, data: { totpEnabled: true, totpSecret: 'sectest-placeholder-not-a-real-secret' } });
   const banned = await makeUser({ key: 'banned', verified: true, banned: true });
+  const attackerRefreshToken = jwt.sign({ sub: attacker.id }, JWT_REFRESH_SECRET, { expiresIn: '15m' });
+  await prisma.user.update({ where: { id: attacker.id }, data: { refreshToken: attackerRefreshToken } });
   const atk = await makeVehicleAndListing(attacker, 'ATK');
   const vic = await makeVehicleAndListing(victim, 'VIC');
   const attackerBooking = await makeBooking(vic.listing, attacker, 'CONFIRMED');
@@ -92,7 +101,10 @@ async function seed() {
   const victimConfirmed = await makeBooking(atk.listing, victim, 'CONFIRMED');
   const trip = await prisma.trip.create({ data: { title: 'Victim private trip', destination: 'Nowhere', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 5 * day), maxParticipants: 6, status: 'OPEN', isPublic: false, organizerId: victim.id } });
   await prisma.tripMember.create({ data: { tripId: trip.id, userId: victim.id, status: 'APPROVED' } });
-  await prisma.expense.create({ data: { tripId: trip.id, payerId: victim.id, title: 'Secret fuel', amount: 500, category: 'TRANSPORT', date: new Date() } });
+  const attackerTrip = await prisma.trip.create({ data: { title: 'Attacker private trip', destination: 'Elsewhere', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 5 * day), maxParticipants: 6, status: 'OPEN', isPublic: false, organizerId: attacker.id } });
+  await prisma.tripMember.create({ data: { tripId: attackerTrip.id, userId: attacker.id, status: 'APPROVED' } });
+  const attackerExpense = await prisma.expense.create({ data: { tripId: attackerTrip.id, payerId: attacker.id, title: 'Attacker fuel', amount: 250, category: 'TRANSPORT', date: new Date() } });
+  const victimPendingVerification = await prisma.verification.create({ data: { userId: victim.id, documentType: 'AADHAAR_FRONT', status: 'PENDING', digiLockerId: 'cloudinary://sectest/private-document-placeholder' } });
   const victimWallet = await prisma.wallet.findUnique({ where: { userId: victim.id } });
   const topupOrderId = `topup_${tag}_victim`;
   await prisma.walletTransaction.create({ data: { walletId: victimWallet.id, type: 'TOPUP', amount: 2500, status: 'PENDING', provider: 'CASHFREE', referenceId: topupOrderId, description: 'Seeded pending top-up' } });
@@ -101,16 +113,21 @@ async function seed() {
     users: { attacker, victim, admin, banned },
     tokens: {
       attacker: sign(attacker.id), victim: sign(victim.id), banned: sign(banned.id),
+      adminFreshMfa: sign(admin.id, { claims: { mfaAt: Date.now() } }),
+      adminStaleMfa: sign(admin.id, { claims: { mfaAt: Date.now() - 13 * 60 * 60 * 1000 } }),
+      attackerRefresh: attackerRefreshToken,
       attackerExpired: sign(attacker.id, { expiresIn: -60 }),
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
     },
-    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, victimTopupOrderId: topupOrderId },
+    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerExpenseId: attackerExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id },
   };
 }
 
 async function cleanup() {
-  if (KEEP || seededUserIds.length === 0) return;
+  if (KEEP) return;
+  if (createdPollIds.length) await prisma.tripPoll.deleteMany({ where: { id: { in: createdPollIds } } });
+  if (seededUserIds.length === 0) return;
   // Children first, then the users (fixtures are all owned by the seeded users).
   const ids = seededUserIds;
   const vehicles = await prisma.vehicle.findMany({ where: { ownerId: { in: ids } }, select: { id: true } });
@@ -148,10 +165,29 @@ async function run(ctx) {
   check({ id: 'A4', name: 'Forged token for another user rejected', category: 'auth', severity: 'critical', pass: (await http('GET', '/auth/me', { token: tokens.forgedVictimSub })).status === 401 });
   check({ id: 'A5', name: 'Expired token rejected', category: 'auth', severity: 'high', pass: (await http('GET', '/wallet', { token: tokens.attackerExpired })).status === 401 });
   check({ id: 'A6', name: 'Banned user is blocked', category: 'auth', severity: 'high', pass: (await http('GET', '/auth/me', { token: tokens.banned })).status === 403 });
-  await http('POST', '/auth/request-otp', { body: { contact: users.victim.email } });
+  const otpRequest = await http('POST', '/auth/request-otp', { clientIp: testClientIp, body: { contact: users.victim.email } });
   let otpSucceeded = false;
-  for (let i = 0; i < 7; i += 1) { if ((await http('POST', '/auth/verify-otp', { body: { contact: users.victim.email, otpCode: '000000' } })).status === 200) { otpSucceeded = true; break; } }
-  check({ id: 'A7', name: 'OTP brute force never succeeds on wrong codes', category: 'auth', severity: 'critical', pass: !otpSucceeded });
+  let otpResponsesSafe = [200, 202].includes(otpRequest.status);
+  for (let i = 0; i < 7; i += 1) {
+    const attempt = await http('POST', '/auth/verify-otp', { clientIp: testClientIp, body: { contact: users.victim.email, otpCode: '000000' } });
+    if (attempt.status === 200) { otpSucceeded = true; break; }
+    if (![401, 429].includes(attempt.status)) otpResponsesSafe = false;
+  }
+  check({ id: 'A7', name: 'OTP brute force never succeeds on wrong codes', category: 'auth', severity: 'critical', pass: otpResponsesSafe && !otpSucceeded, detail: `request ${otpRequest.status}, wrong-code responses safe ${otpResponsesSafe}` });
+  const refreshRace = await Promise.all([
+    http('POST', '/auth/refresh', { body: { refreshToken: tokens.attackerRefresh } }),
+    http('POST', '/auth/refresh', { body: { refreshToken: tokens.attackerRefresh } }),
+  ]);
+  const refreshSuccesses = refreshRace.filter((response) => response.status === 200);
+  const refreshRejections = refreshRace.filter((response) => response.status === 401);
+  const rotatedRefresh = await prisma.user.findUnique({ where: { id: users.attacker.id }, select: { refreshToken: true } });
+  const winningTokenStored = refreshSuccesses.length === 1 && refreshSuccesses[0].json?.refreshToken === rotatedRefresh?.refreshToken;
+  check({ id: 'A8', name: 'Concurrent refresh-token replay allows exactly one rotation', category: 'auth', severity: 'critical', pass: refreshSuccesses.length === 1 && refreshRejections.length === 1 && winningTokenStored, detail: `successes ${refreshSuccesses.length}, rejections ${refreshRejections.length}, winner stored ${winningTokenStored}` });
+  const activeRefreshToken = rotatedRefresh?.refreshToken;
+  const logoutResponse = await http('POST', '/auth/logout', { token: atk, body: {} });
+  const replayAfterLogout = await http('POST', '/auth/refresh', { body: { refreshToken: activeRefreshToken } });
+  const refreshCleared = (await prisma.user.findUnique({ where: { id: users.attacker.id }, select: { refreshToken: true } }))?.refreshToken === null;
+  check({ id: 'A9', name: 'Logout clears the refresh token and blocks its replay', category: 'auth', severity: 'critical', pass: logoutResponse.status === 200 && replayAfterLogout.status === 401 && refreshCleared, detail: `logout ${logoutResponse.status}, replay ${replayAfterLogout.status}, stored token cleared ${refreshCleared}` });
 
   // B. Broken access control (IDOR / BOLA)
   r = await http('POST', `/rentals/bookings/${fixtures.victimConfirmedBookingId}/pay`, { token: atk, body: { method: 'wallet' } });
@@ -168,52 +204,159 @@ async function run(ctx) {
   check({ id: 'B6', name: "Cannot edit another user's trip", category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status), detail: `status ${r.status}` });
   r = await http('GET', `/trips/${fixtures.victimTripId}/expenses`, { token: atk });
   check({ id: 'B7', name: 'Non-member cannot read private trip expenses', category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status), detail: `status ${r.status}` });
+  r = await http('DELETE', `/trips/${fixtures.victimTripId}/expenses/${fixtures.attackerExpenseId}`, { token: tokens.victim });
+  const crossTripExpenseStillExists = !!(await prisma.expense.findUnique({ where: { id: fixtures.attackerExpenseId }, select: { id: true } }));
+  check({ id: 'B8', name: 'Changing a nested expense URL ID cannot target another trip', category: 'access-control', severity: 'high', pass: r.status === 404 && crossTripExpenseStillExists, detail: `status ${r.status}, foreign expense preserved ${crossTripExpenseStillExists}` });
+  r = await http('GET', `/trips/${encodeURIComponent("' OR '1'='1")}/expenses`, { token: tokens.victim });
+  check({ id: 'B9', name: 'SQL-shaped URL path identifier cannot select a trip', category: 'access-control', severity: 'high', pass: [400, 404].includes(r.status), detail: `status ${r.status}` });
+  r = await http('GET', `/admin/verification-documents/${fixtures.victimPendingVerificationId}`, { token: atk });
+  check({ id: 'B10', name: 'Normal user cannot fetch a private KYC document by URL ID', category: 'access-control', severity: 'high', pass: r.status === 403 && !r.text?.includes('sectest/private-document-placeholder'), detail: `status ${r.status}, synthetic storage reference hidden ${!r.text?.includes('sectest/private-document-placeholder')}` });
+  r = await http('GET', `/admin/verification-documents/${fixtures.victimPendingVerificationId}`, { token: tokens.adminStaleMfa });
+  check({ id: 'B11', name: 'Admin with stale MFA cannot fetch a private KYC document', category: 'auth', severity: 'high', pass: r.status === 403 && !r.text?.includes('sectest/private-document-placeholder'), detail: `status ${r.status}, synthetic storage reference hidden ${!r.text?.includes('sectest/private-document-placeholder')}` });
+  r = await http('PUT', `/admin/verifications/${fixtures.victimPendingVerificationId}/approve`, { token: atk, body: {} });
+  let verificationAfterUnauthorizedApprove = await prisma.verification.findUnique({ where: { id: fixtures.victimPendingVerificationId }, select: { status: true } });
+  check({ id: 'B12', name: 'Normal user cannot approve another user KYC record', category: 'access-control', severity: 'high', pass: r.status === 403 && verificationAfterUnauthorizedApprove?.status === 'PENDING', detail: `status ${r.status}, verification remains ${verificationAfterUnauthorizedApprove?.status}` });
+  r = await http('PUT', `/admin/verifications/${fixtures.victimPendingVerificationId}/approve`, { token: tokens.adminStaleMfa, body: {} });
+  verificationAfterUnauthorizedApprove = await prisma.verification.findUnique({ where: { id: fixtures.victimPendingVerificationId }, select: { status: true } });
+  check({ id: 'B13', name: 'Admin with stale MFA cannot approve a KYC record', category: 'auth', severity: 'high', pass: r.status === 403 && verificationAfterUnauthorizedApprove?.status === 'PENDING', detail: `status ${r.status}, verification remains ${verificationAfterUnauthorizedApprove?.status}` });
+  r = await http('GET', '/admin/verifications', { token: tokens.adminStaleMfa });
+  check({ id: 'B14', name: 'Admin with stale MFA cannot enumerate KYC records', category: 'auth', severity: 'high', pass: r.status === 403 && !r.text?.includes(fixtures.victimPendingVerificationId), detail: `status ${r.status}, synthetic record ID hidden ${!r.text?.includes(fixtures.victimPendingVerificationId)}` });
+  r = await http('GET', `/verifications/status?userId=${encodeURIComponent(users.victim.id)}`, { token: atk });
+  const ownVerificationIds = new Set((await prisma.verification.findMany({ where: { userId: users.attacker.id }, select: { id: true } })).map(({ id }) => id));
+  const returnedVerificationIds = r.json?.data?.verifications?.map(({ id }) => id) || [];
+  check({ id: 'B15', name: 'Verification status ignores a tampered userId query parameter', category: 'access-control', severity: 'high', pass: r.status === 200 && returnedVerificationIds.length > 0 && returnedVerificationIds.every((id) => ownVerificationIds.has(id)) && !returnedVerificationIds.includes(fixtures.victimPendingVerificationId), detail: `status ${r.status}, only caller-owned records ${returnedVerificationIds.every((id) => ownVerificationIds.has(id))}, victim record hidden ${!returnedVerificationIds.includes(fixtures.victimPendingVerificationId)}` });
+  r = await http('POST', `/verifications/${fixtures.victimPendingVerificationId}/withdraw`, { token: atk, body: {} });
+  const foreignVerificationAfterWithdraw = await prisma.verification.findUnique({ where: { id: fixtures.victimPendingVerificationId }, select: { status: true, userId: true } });
+  check({ id: 'B16', name: 'User cannot withdraw another user KYC record by changing URL ID', category: 'access-control', severity: 'high', pass: r.status === 404 && foreignVerificationAfterWithdraw?.status === 'PENDING' && foreignVerificationAfterWithdraw?.userId === users.victim.id, detail: `status ${r.status}, foreign record remains pending ${foreignVerificationAfterWithdraw?.status === 'PENDING'}` });
+  const reviewRaceResults = [];
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const pending = await prisma.verification.create({ data: { userId: users.victim.id, documentType: 'PAN_FRONT', status: 'PENDING', digiLockerId: `cloudinary://sectest/race-${tag}-${attempt}` } });
+    const raced = await Promise.all([
+      http('PUT', `/admin/verifications/${pending.id}/approve`, { token: tokens.adminFreshMfa, body: {} }),
+      http('POST', `/verifications/${pending.id}/withdraw`, { token: tokens.victim, body: {} }),
+    ]);
+    const settled = await prisma.verification.findUnique({ where: { id: pending.id }, select: { status: true, userId: true } });
+    reviewRaceResults.push(raced.filter(({ status }) => status === 200).length === 1 && raced.filter(({ status }) => status === 409).length === 1 && ['VERIFIED', 'WITHDRAWN'].includes(settled?.status) && settled?.userId === users.victim.id);
+  }
+  check({ id: 'B17', name: 'Concurrent KYC approval and owner withdrawal settle exactly once', category: 'business-logic', severity: 'high', pass: reviewRaceResults.length === 5 && reviewRaceResults.every(Boolean), detail: `${reviewRaceResults.filter(Boolean).length}/5 races had one success, one conflict, and a single terminal state` });
 
   // C. Privilege escalation & mass assignment
-  await http('PUT', `/users/${users.attacker.id}`, { token: atk, body: { name: 'Atk', role: 'ADMIN', isBanned: false } });
+  const profileUpdate = await http('PUT', `/users/${users.attacker.id}`, { token: atk, body: { name: 'Atk', role: 'ADMIN', isBanned: false } });
   r = await http('GET', '/auth/me', { token: atk });
-  check({ id: 'C1', name: 'Cannot self-promote to ADMIN via profile update', category: 'privilege', severity: 'critical', pass: r.json?.user?.role !== 'ADMIN', detail: `role ${r.json?.user?.role}` });
+  check({ id: 'C1', name: 'Cannot self-promote to ADMIN via profile update', category: 'privilege', severity: 'critical', pass: profileUpdate.status === 200 && r.status === 200 && r.json?.user?.id === users.attacker.id && r.json?.user?.role !== 'ADMIN', detail: `update ${profileUpdate.status}, read ${r.status}, role ${r.json?.user?.role}` });
   const freshVehicle = async () => (await prisma.vehicle.create({ data: { ownerId: users.attacker.id, make: 'Probe', model: 'MA', year: 2023, type: 'CAR', licensePlate: `MA${Date.now()}${Math.floor(Math.random() * 1000)}`, seats: 5, fuelType: 'Petrol', transmission: 'Manual', images: [], isVerified: false } })).id;
   let vId = await freshVehicle();
-  await http('PUT', `/vehicles/${vId}`, { token: atk, body: { make: 'Probe', isVerified: true } });
+  r = await http('PUT', `/vehicles/${vId}`, { token: atk, body: { make: 'Probe', isVerified: true } });
   let after = await prisma.vehicle.findUnique({ where: { id: vId }, select: { isVerified: true } });
-  check({ id: 'C2', name: 'Owner cannot self-mark vehicle as verified', category: 'mass-assignment', severity: 'high', pass: after?.isVerified !== true, detail: after?.isVerified === true ? 'isVerified set from request body' : 'ok' });
+  check({ id: 'C2', name: 'Owner cannot self-mark vehicle as verified', category: 'mass-assignment', severity: 'high', pass: writePreservedField(r.status, after?.isVerified, false), detail: `update ${r.status}, verified ${after?.isVerified}` });
   vId = await freshVehicle();
-  await http('PUT', `/vehicles/${vId}`, { token: atk, body: { make: 'Probe', ownerId: users.victim.id } });
+  r = await http('PUT', `/vehicles/${vId}`, { token: atk, body: { make: 'Probe', ownerId: users.victim.id } });
   after = await prisma.vehicle.findUnique({ where: { id: vId }, select: { ownerId: true } });
-  check({ id: 'C3', name: 'Client cannot reassign vehicle ownerId', category: 'mass-assignment', severity: 'high', pass: after?.ownerId !== users.victim.id, detail: after?.ownerId === users.victim.id ? 'ownerId overwritten from request body' : 'ok' });
+  check({ id: 'C3', name: 'Client cannot reassign vehicle ownerId', category: 'mass-assignment', severity: 'high', pass: writePreservedField(r.status, after?.ownerId, users.attacker.id), detail: `update ${r.status}, owner unchanged ${after?.ownerId === users.attacker.id}` });
   check({ id: 'C4', name: 'Normal user blocked from admin API', category: 'privilege', severity: 'critical', pass: (await http('GET', '/admin/stats', { token: atk })).status === 403 });
 
   // D. Injection & XSS
-  const sqli = "' OR '1'='1'; DROP TABLE users;--";
+  const sqli = "' OR '1'='1' --";
   r = await http('GET', `/trips?search=${encodeURIComponent(sqli)}`);
-  const stillUp = (await http('GET', '/trips?limit=1')).status === 200;
-  check({ id: 'D1', name: 'SQL injection in search is neutralised', category: 'injection', severity: 'critical', pass: r.status === 200 && r.json?.success !== false && stillUp, detail: `status ${r.status}, tableUp ${stillUp}` });
+  const noSearchMatches = r.json?.pagination?.total === 0 && Array.isArray(r.json?.data) && r.json.data.length === 0;
+  check({ id: 'D1', name: 'Boolean-style SQL input stays literal and cannot broaden trip search', category: 'injection', severity: 'critical', pass: r.status === 200 && noSearchMatches, detail: `status ${r.status}, no matches ${noSearchMatches}` });
   r = await http('POST', '/auth/request-otp', { body: { contact: { not: '' } } });
   check({ id: 'D2', name: 'Object/operator injection in contact handled cleanly', category: 'input-validation', severity: 'low', pass: r.status >= 400 && r.status < 500, detail: `status ${r.status} (500 = unhandled type)` });
   const xss = '<script>alert(document.cookie)</script>';
   const created = await http('POST', '/trips', { token: atk, body: { title: xss, destination: 'XSS City', startDate: new Date(Date.now() + day).toISOString().slice(0, 10), endDate: new Date(Date.now() + 2 * day).toISOString().slice(0, 10), maxParticipants: 4, isPublic: true } });
-  let xssEscaped = true; let shareDetail = 'no trip created';
+  let xssEscaped = false; let shareDetail = `trip creation status ${created.status}`;
   if (created.json?.data?.id) {
     const share = await fetch(`${BASE}/share/trips/${created.json.data.id}`, { headers: { 'User-Agent': 'WhatsApp/2.23' }, redirect: 'manual' });
-    xssEscaped = !/<script>alert\(document\.cookie\)<\/script>/.test(await share.text());
-    shareDetail = `raw script present: ${!xssEscaped}`;
+    xssEscaped = sharePreviewEscapesPayload(share.status, await share.text(), xss);
+    shareDetail = `preview ${share.status}, raw script present: ${!xssEscaped}`;
     await prisma.trip.delete({ where: { id: created.json.data.id } }).catch(() => {});
   }
   check({ id: 'D3', name: 'Stored title is HTML-escaped in share preview', category: 'xss', severity: 'high', pass: xssEscaped, detail: shareDetail });
+
+  // D4-D6. Trip Pakki Hai is guest-accessible, so verify its boundary with
+  // synthetic poll data and confirm the browser key is never stored or echoed.
+  const pollDate = new Date(Date.now() + 3 * day).toISOString().slice(0, 10);
+  const pollPayload = {
+    title: `Security test ${tag}`,
+    dates: [pollDate],
+    fixed: 18000,
+    individual: 1200,
+    ceiling: 9000,
+    target: 6,
+    deadline: new Date(Date.now() + day).toISOString(),
+  };
+  const sqlShapedTitle = "' OR '1'='1";
+  const beforeLiteralPoll = await prisma.tripPoll.count();
+  const literalPoll = await http('POST', '/trips/polls', { clientIp: testClientIp, body: { ...pollPayload, title: sqlShapedTitle } });
+  const literalPollId = literalPoll.json?.id;
+  if (literalPollId) createdPollIds.push(literalPollId);
+  const afterLiteralPoll = await prisma.tripPoll.count();
+  const storedLiteral = literalPollId
+    ? await prisma.tripPoll.findUnique({ where: { id: literalPollId }, select: { title: true } })
+    : null;
+  check({ id: 'D4', name: 'Trip Pakki Hai stores SQL-shaped title as literal data', category: 'injection', severity: 'high', pass: literalPoll.status === 201 && afterLiteralPoll === beforeLiteralPoll + 1 && storedLiteral?.title === sqlShapedTitle, detail: `status ${literalPoll.status}, rows ${beforeLiteralPoll} -> ${afterLiteralPoll}, literal preserved ${storedLiteral?.title === sqlShapedTitle}` });
+
+  const createdPoll = await http('POST', '/trips/polls', { clientIp: testClientIp, body: pollPayload });
+  const pollId = createdPoll.json?.id;
+  if (pollId) createdPollIds.push(pollId);
+  const validPollId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(pollId || '');
+  const badPollId = await http('POST', `/trips/polls/${encodeURIComponent("' OR '1'='1")}`, { body: { secret: 'a'.repeat(64) } });
+  check({ id: 'D5', name: 'Trip Pakki Hai rejects tampered invitation IDs', category: 'access-control', severity: 'high', pass: createdPoll.status === 201 && validPollId && badPollId.status === 400, detail: `create ${createdPoll.status}, tampered id ${badPollId.status}` });
+
+  if (validPollId) {
+    const secret = 'a'.repeat(64);
+    const vote = { name: `Guest ${tag}`, choice: 'Yes', dates: [pollDate], budget: 4101 };
+    const savedVote = await http('POST', `/trips/polls/${pollId}`, { clientIp: testClientIp, body: { secret, vote } });
+    const otherSecret = 'b'.repeat(64);
+    const otherView = await http('POST', `/trips/polls/${pollId}`, { clientIp: testClientIp, body: { secret: otherSecret } });
+    const dbVotes = await prisma.tripPollVote.findMany({ where: { pollId }, select: { key: true, budget: true, reminderUser: true } });
+    const voteIsHashed = dbVotes.length === 1 && dbVotes[0].key !== secret && /^[a-f0-9]{64}$/.test(dbVotes[0].key);
+    const privateBudgetHidden = !otherView.text.includes('4101') && otherView.json?.mine === null && otherView.json?.fits === null;
+    const noStore = savedVote.headers?.get('cache-control')?.includes('no-store') && otherView.headers?.get('cache-control')?.includes('no-store');
+    check({ id: 'D6', name: 'Guest poll keys are hashed and budgets stay private from other invite keys', category: 'privacy', severity: 'high', pass: savedVote.status === 200 && savedVote.json?.mine?.budget === 4101 && privateBudgetHidden && voteIsHashed && dbVotes[0]?.reminderUser === null && noStore, detail: `vote ${savedVote.status}, other view ${otherView.status}, rows ${dbVotes.length}, private budget ${privateBudgetHidden}, hashed key ${voteIsHashed}` });
+  } else {
+    check({ id: 'D6', name: 'Guest poll keys are hashed and budgets stay private from other invite keys', category: 'privacy', severity: 'high', pass: false, detail: `poll creation status ${createdPoll.status}` });
+  }
+
+  const forgedPollId = 'attacker-chosen-poll-id';
+  const massAssignedPoll = await http('POST', '/trips/polls', { clientIp: testClientIp, body: {
+    ...pollPayload,
+    id: forgedPollId,
+    title: `Mass assignment ${tag}`,
+    votes: [{ key: 'attacker-supplied-key', name: 'Forged vote', choice: 'Yes', dates: [pollDate], budget: 999999 }],
+  } });
+  const massAssignedPollId = massAssignedPoll.json?.id;
+  if (massAssignedPollId) createdPollIds.push(massAssignedPollId);
+  const massAssignedState = massAssignedPollId
+    ? await prisma.tripPoll.findUnique({ where: { id: massAssignedPollId }, include: { votes: true } })
+    : null;
+  check({ id: 'P1', name: 'Trip poll ignores client ID and vote mass assignment', category: 'mass-assignment', severity: 'high', pass: massAssignedPoll.status === 201 && massAssignedPollId && massAssignedPollId !== forgedPollId && massAssignedState?.votes.length === 0, detail: `create ${massAssignedPoll.status}, generated id ${!!massAssignedPollId}, injected votes ${massAssignedState?.votes.length ?? 'unavailable'}` });
+
+  let pollThrottled = false;
+  let pollRequestStatus = 0;
+  if (validPollId) {
+    for (let i = 0; i < 65; i += 1) {
+      pollRequestStatus = (await http('POST', `/trips/polls/${pollId}`, { clientIp: testClientIp, body: { secret: randomBytes(32).toString('hex') } })).status;
+      if (pollRequestStatus === 429) { pollThrottled = true; break; }
+    }
+  }
+  check({ id: 'P2', name: 'Trip poll endpoint is rate limited', category: 'hardening', severity: 'medium', pass: pollThrottled, detail: `last status ${pollRequestStatus}` });
 
   // E. Payment integrity
   r = await http('POST', `/rentals/bookings/${fixtures.attackerBookingId}/pay`, { token: atk, body: { method: 'wallet', expectedAmount: 1 } });
   check({ id: 'E1', name: 'Cannot pay a booking for the wrong (tiny) amount', category: 'payment', severity: 'critical', pass: !(r.status === 200 && r.json?.success !== false), detail: `status ${r.status}` });
   r = await http('POST', '/wallet/topup/verify', { token: atk, body: { orderId: fixtures.victimTopupOrderId } });
   check({ id: 'E2', name: "Cannot verify another user's top-up order", category: 'payment', severity: 'high', pass: [403, 404].includes(r.status), detail: `status ${r.status}` });
-  const before = (await http('GET', '/wallet', { token: vic })).json?.data?.balance;
-  await fetch(`${API}/wallet/webhook/cashfree`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: fixtures.victimTopupOrderId, order_status: 'PAID' } } }) }).catch(() => {});
-  const afterBal = (await http('GET', '/wallet', { token: vic })).json?.data?.balance;
-  check({ id: 'E3', name: 'Forged payment webhook does not credit wallet', category: 'payment', severity: 'critical', pass: afterBal === before, detail: `before ${before} after ${afterBal}` });
-  check({ id: 'E4', name: 'Negative top-up amount rejected', category: 'payment', severity: 'high', pass: (await http('POST', '/wallet/topup', { token: atk, body: { amount: -5000 } })).status >= 400 });
+  const beforeResponse = await http('GET', '/wallet', { token: vic });
+  const before = beforeResponse.json?.data?.balance;
+  const forgedWebhook = await fetch(`${API}/wallet/webhook/cashfree`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: fixtures.victimTopupOrderId, order_status: 'PAID' } } }) }).catch(() => ({ status: 0 }));
+  const afterResponse = await http('GET', '/wallet', { token: vic });
+  const afterBal = afterResponse.json?.data?.balance;
+  check({ id: 'E3', name: 'Unsigned forged payment webhook is rejected without crediting wallet', category: 'payment', severity: 'critical', pass: forgedWebhook.status === 401 && walletBalanceUnchanged({ status: beforeResponse.status, balance: before }, { status: afterResponse.status, balance: afterBal }), detail: `status ${forgedWebhook.status}, wallet reads ${beforeResponse.status}/${afterResponse.status}, before ${before} after ${afterBal}` });
+  const negativeTopup = await http('POST', '/wallet/topup', { token: atk, body: { amount: -5000 } });
+  check({ id: 'E4', name: 'Negative top-up amount rejected', category: 'payment', severity: 'high', pass: negativeTopup.status >= 400 && negativeTopup.status < 500, detail: `status ${negativeTopup.status}` });
   r = await http('POST', '/wallet/withdraw', { token: atk, body: { amount: 1000000, mode: 'upi', upiId: 'x@upi', accountName: 'X' } });
-  check({ id: 'E5', name: 'Cannot withdraw more than wallet balance', category: 'payment', severity: 'critical', pass: !(r.status === 200 && r.json?.success !== false), detail: `status ${r.status}` });
+  check({ id: 'E5', name: 'Cannot withdraw more than wallet balance', category: 'payment', severity: 'critical', pass: r.status >= 400 && r.status < 500, detail: `status ${r.status}` });
 
   // F. Transport, headers, rate limiting
   r = await http('GET', '/trips?limit=1');
@@ -221,29 +364,33 @@ async function run(ctx) {
   r = await http('GET', '/trips?limit=1', { origin: 'https://evil.example.com' });
   check({ id: 'F2', name: 'CORS does not reflect an unknown origin', category: 'hardening', severity: 'medium', pass: r.headers.get('access-control-allow-origin') !== 'https://evil.example.com' });
   check({ id: 'F3', name: 'Private RC uploads are not served', category: 'hardening', severity: 'high', pass: (await fetch(`${BASE}/uploads/rc/anything.jpg`)).status === 404 });
-  const huge = await http('POST', '/auth/request-otp', { body: { contact: 'x@test.local', blob: 'a'.repeat(11 * 1024 * 1024) } });
+  const huge = await http('POST', '/auth/request-otp', { clientIp: testClientIp, body: { contact: 'x@test.local', blob: 'a'.repeat(11 * 1024 * 1024) } });
   check({ id: 'F4', name: 'Oversized request body rejected', category: 'hardening', severity: 'low', pass: [400, 413].includes(huge.status), detail: `status ${huge.status}` });
   let got429 = false;
-  for (let i = 0; i < 40; i += 1) { if ((await http('POST', '/auth/request-otp', { body: { contact: `flood${i}.${tag}@test.local` } })).status === 429) { got429 = true; break; } }
+  for (let i = 0; i < 40; i += 1) { if ((await http('POST', '/auth/request-otp', { clientIp: testClientIp, body: { contact: `flood${i}.${tag}@test.local` } })).status === 429) { got429 = true; break; } }
   check({ id: 'F5', name: 'Auth endpoint is rate limited', category: 'hardening', severity: 'medium', pass: got429 });
 }
 
 (async () => {
   let failedHard = 0;
+  let cleanupFailed = false;
   try {
     const ctx = await seed();
+    const authProbe = await http('GET', '/auth/me', { token: ctx.tokens.attacker });
+    if (!hasValidSeededAuth(authProbe, ctx.users.attacker.id)) {
+      throw new Error(`Seeded valid-token preflight failed (HTTP ${authProbe.status}); refusing to run security assertions against an unhealthy test API/database.`);
+    }
     await run(ctx);
   } catch (e) {
     console.error('\nSuite error:', e);
     failedHard = 1;
   } finally {
-    await cleanup().catch((e) => console.error('cleanup failed:', e.message));
+    await cleanup().catch((e) => { cleanupFailed = true; console.error('cleanup failed:', e.message); });
     const fails = results.filter((t) => !t.pass);
     const bySev = (s) => fails.filter((t) => t.severity === s).length;
     console.log(`\n${results.length} tests, ${results.length - fails.length} passed, ${fails.length} failed`);
     console.log(`Failing by severity: critical ${bySev('critical')}, high ${bySev('high')}, medium ${bySev('medium')}, low ${bySev('low')}`);
     await prisma.$disconnect();
-    const hardFails = fails.filter((t) => t.severity === 'critical' || t.severity === 'high').length;
-    process.exit(failedHard || hardFails ? 1 : 0);
+    process.exit(failedHard || cleanupFailed || fails.length ? 1 : 0);
   }
 })();

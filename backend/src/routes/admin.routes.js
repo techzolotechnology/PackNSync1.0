@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { RC_UPLOAD_DIR } from '../middleware/rcUpload.middleware.js';
 import { VERIFICATION_UPLOAD_DIR } from '../middleware/verificationUpload.middleware.js';
+import { verificationCutoff } from '../utils/verificationRetention.js';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { authenticate, authorize } from '../middleware/auth.middleware.js';
@@ -23,18 +24,23 @@ import { adminOffersRouter } from './adminOffers.routes.js';
 import { aviationAdminRouter } from './aviation.routes.js';
 import { adminBusinessRouter } from './rentalBusiness.routes.js';
 import { adminInspectionsRouter } from './adminInspections.routes.js';
-import { requireAdminMfa } from '../middleware/adminMfa.middleware.js';
+import { createHash } from 'node:crypto';
+import { requireAdminMfa, requireRecentAdminMfa } from '../middleware/adminMfa.middleware.js';
 import { readWebsiteGrowth } from './websiteGrowth.routes.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 import {
     listVerifications,
     approveVerification,
     rejectVerification,
+    getVerificationDocument,
     listVehiclesForReview,
     verifyVehicle,
     rejectVehicle,
 } from '../controllers/adminVerification.controller.js';
 
 export const adminRouter = Router();
+adminRouter.param('id', uuidRouteParam('Resource not found.'));
+adminRouter.param('userId', uuidRouteParam('User not found.'));
 
 const ROLES = ['USER', 'ADMIN'];
 const BOOKING_STATUSES = ['PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'PAID'];
@@ -758,28 +764,40 @@ adminRouter.post('/payments/:id/refund', async (req, res) => {
     });
 });
 
+async function sendReviewFile(req, res, filePath, filename) {
+    res.set('Cache-Control', 'private, no-store');
+    await logAdminAction(req, {
+        action: 'KYC_DOCUMENT_VIEW', targetType: 'PRIVATE_FILE',
+        targetId: createHash('sha256').update(req.route.path + filename).digest('hex'),
+        summary: 'Accessed a private review file.',
+    });
+    res.sendFile(filePath);
+}
+
 // GET /api/admin/rc-files/:filename — RC documents are not publicly served
-adminRouter.get('/rc-files/:filename', async (req, res) => {
+adminRouter.get('/rc-files/:filename', requireRecentAdminMfa, async (req, res) => {
     const filename = path.basename(String(req.params.filename || ''));
     const filePath = path.join(RC_UPLOAD_DIR, filename);
     if (!filename || !fs.existsSync(filePath)) throw new AppError('File not found.', 404);
-    res.set('Cache-Control', 'private, no-store');
-    res.sendFile(filePath);
+    await sendReviewFile(req, res, filePath, filename);
 });
 
-adminRouter.get('/verification-files/:filename', async (req, res) => {
+adminRouter.get('/verification-files/:filename', requireRecentAdminMfa, async (req, res) => {
     const filename = String(req.params.filename || '');
     if (!/^\d+_[a-f0-9]{32}\.jpg$/.test(filename)) throw new AppError('File not found.', 404);
+    const documentUrl = `/api/admin/verification-files/${filename}`;
+    const record = await prisma.verification.findFirst({ where: { documentUrl, status: 'PENDING', createdAt: { gt: verificationCutoff() } }, select: { id: true } });
+    if (!record) throw new AppError('File not found.', 404);
     const filePath = path.join(VERIFICATION_UPLOAD_DIR, filename);
     if (!filename || !fs.existsSync(filePath)) throw new AppError('File not found.', 404);
-    res.set('Cache-Control', 'private, no-store');
-    res.sendFile(filePath);
+    await sendReviewFile(req, res, filePath, filename);
 });
 
 // KYC + vehicles
 adminRouter.get('/verifications', listVerifications);
-adminRouter.put('/verifications/:id/approve', approveVerification);
-adminRouter.put('/verifications/:id/reject', rejectVerification);
+adminRouter.get('/verification-documents/:id', requireRecentAdminMfa, getVerificationDocument);
+adminRouter.put('/verifications/:id/approve', requireRecentAdminMfa, approveVerification);
+adminRouter.put('/verifications/:id/reject', requireRecentAdminMfa, rejectVerification);
 adminRouter.get('/vehicles', listVehiclesForReview);
-adminRouter.put('/vehicles/:id/verify', verifyVehicle);
-adminRouter.put('/vehicles/:id/reject', rejectVehicle);
+adminRouter.put('/vehicles/:id/verify', requireRecentAdminMfa, verifyVehicle);
+adminRouter.put('/vehicles/:id/reject', requireRecentAdminMfa, rejectVehicle);

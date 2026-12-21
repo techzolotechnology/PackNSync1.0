@@ -8,11 +8,13 @@ import {
     uploadVehicleImage,
 } from '../controllers/vehicle.controller.js';
 import { authenticate } from '../middleware/auth.middleware.js';
-import { vehicleImageUpload } from '../middleware/vehicleUpload.middleware.js';
+import { sanitizeVehicleUpload, vehicleImageUpload } from '../middleware/vehicleUpload.middleware.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 
 export const vehicleRouter = Router();
+vehicleRouter.param('id', uuidRouteParam('Vehicle not found.'));
 
-vehicleRouter.post('/upload-image', authenticate, vehicleImageUpload.single('image'), uploadVehicleImage);
+vehicleRouter.post('/upload-image', authenticate, vehicleImageUpload.single('image'), sanitizeVehicleUpload, uploadVehicleImage);
 vehicleRouter.post('/', authenticate, registerVehicle);
 vehicleRouter.get('/my', authenticate, getMyVehicles);
 vehicleRouter.get('/:id', authenticate, getVehicleById);

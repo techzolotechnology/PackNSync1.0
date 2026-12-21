@@ -4,6 +4,7 @@ import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import {
     assertFullyVerified,
+    assertDriverVerified,
     assertPolicyAccepted,
     assertVehicleVerified,
 } from '../utils/verificationHelpers.js';
@@ -22,6 +23,17 @@ import { bestDiscountFor, describeDiscount } from '../utils/offers.js';
 import { createEarningForBooking } from '../utils/hostEarnings.js';
 import { listingChanges } from './hostListing.controller.js';
 import { assertRoadVehicle, ROAD_TYPES } from '../utils/vehicleCategories.js';
+
+const PUBLIC_VEHICLE_SELECT = {
+    make: true,
+    model: true,
+    year: true,
+    type: true,
+    seats: true,
+    fuelType: true,
+    transmission: true,
+    images: true,
+};
 
 // GET /api/rentals/suggestions — cars matched to trip dates / destination / seats
 export const getCarSuggestions = async (req, res) => {
@@ -95,6 +107,7 @@ export const getListings = async (req, res) => {
 
     const where = {
         isActive: true,
+        host: { is: { isBanned: false } },
         vehicle: { type: { in: ROAD_TYPES } },
         OR: [
             { host: { businessProfile: { is: null } } },
@@ -144,7 +157,7 @@ export const getListings = async (req, res) => {
     const listings = await prisma.rentalListing.findMany({
         where,
         include: {
-            vehicle: true,
+            vehicle: { select: PUBLIC_VEHICLE_SELECT },
             host: { select: { id: true, name: true, avatarUrl: true, businessProfile: { select: publicBusinessSelect } } },
         },
         orderBy: { pricePerDay: 'asc' },
@@ -182,20 +195,23 @@ export const getListings = async (req, res) => {
 // GET /api/rentals/listings/:id
 export const getListingById = async (req, res) => {
     const listing = await prisma.rentalListing.findUnique({
-        where: { id: req.params.id },
+        where: { id: req.params.id, isActive: true, host: { is: { isBanned: false } } },
         include: {
-            vehicle: true,
+            vehicle: { select: PUBLIC_VEHICLE_SELECT },
             host: { select: { id: true, name: true, avatarUrl: true, bio: true, businessProfile: { select: publicBusinessSelect } } },
         },
     });
     if (!listing) throw new AppError('Listing not found.', 404);
+    if (listing.host.businessProfile?.hostType === 'RENTAL_SHOP' && listing.host.businessProfile.status !== 'APPROVED') {
+        throw new AppError('Listing not found.', 404);
+    }
     assertRoadVehicle(listing.vehicle);
     res.json({ success: true, data: listing });
 };
 
 // POST /api/rentals/bookings
 export const bookRental = async (req, res) => {
-    await assertFullyVerified(req.user.id);
+    await assertDriverVerified(req.user.id);
     await assertPolicyAccepted(req.user.id, 'RENTAL_TERMS');
 
     const { listingId, startDate, endDate } = req.body;

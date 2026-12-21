@@ -4,6 +4,7 @@ import { AppError } from '../utils/AppError.js';
 import { authenticate, optionalAuth } from '../middleware/auth.middleware.js';
 import { canViewTrip } from '../utils/tripAccess.js';
 import { paidApiLimiter, tripMediaImportLimiter } from '../middleware/rateLimit.middleware.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 import {
     commentOnTripPlaceIdea,
     createTripPlaceIdea,
@@ -14,6 +15,10 @@ import {
 import { importTripSavedMedia, listTripSavedMedia, tripMediaUpload } from '../controllers/tripSavedMedia.controller.js';
 
 export const itineraryRouter = Router();
+
+itineraryRouter.param('id', uuidRouteParam('Trip not found.'));
+itineraryRouter.param('itemId', uuidRouteParam('Itinerary item not found.'));
+itineraryRouter.param('ideaId', uuidRouteParam('Place idea not found.'));
 
 /** Whitelist editable fields so the body cannot override tripId/id. */
 function pickItemFields(body = {}, { requireCore = false } = {}) {
@@ -70,7 +75,7 @@ itineraryRouter.get('/:id/itinerary', optionalAuth, async (req, res) => {
         where: { tripId: req.params.id },
         orderBy: [{ dayNumber: 'asc' }, { order: 'asc' }],
     });
-    res.json({ success: true, data: items });
+    res.set('Cache-Control', 'private, no-store').json({ success: true, data: items });
 });
 
 itineraryRouter.get('/:id/place-ideas', optionalAuth, listTripPlaceIdeas);

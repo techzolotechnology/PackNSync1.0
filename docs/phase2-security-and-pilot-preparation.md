@@ -1,0 +1,222 @@
+# Phase 2 — Trip Pakki Hai validation and security test plan
+
+## Gate and objective
+
+Phase 2 begins only after Phase 1 is complete. See the latest dated evidence below and [the six-phase goal](./standalone-business-six-phase-goal.md) for remaining Phase 1 gates. This file prepares Phase 2 and does not claim it has started or passed.
+
+Validate that Trip Pakki Hai helps real groups choose a trip, agree on key details, and move into a shared plan. At the same time, test the website, API, and customer app for authorization and input-handling flaws in environments PickAndSync owns.
+
+## Authorized scope
+
+- **Allowed:** local development, disposable PostgreSQL, local Android emulator, and a staging environment explicitly confirmed as PickAndSync-owned and isolated from production data.
+- **Not in scope:** production attack traffic; other companies' services; real KYC documents, customer accounts, OTPs, payment methods, or money movement; denial-of-service or high-volume scans.
+- Use synthetic accounts and trip data. Create a unique run ID, record requests and expected responses, then remove test fixtures and verify cleanup.
+- Do not use destructive payloads. SQL-injection checks must verify parameterization with harmless quote/boolean-like strings and database read-back; never attempt data extraction or modification outside synthetic fixtures.
+
+## Security matrix
+
+| Area | Safe test cases | Pass evidence |
+| --- | --- | --- |
+| SQL injection | Search/query/body fields and route IDs containing quotes, comment markers, boolean-like text, and encoded variants | Validation/ordinary empty result or safe 4xx; no broadened results, stack trace, or database mutation |
+| URL and ID modification | Change trip, poll, expense, member, booking, and document IDs; duplicate IDs in path/query/body; encoded separators and traversal strings | Request is rejected or returns only caller-authorized data; no cross-record changes |
+| IDOR and role access | Guest, signed-in member, non-member, trip owner, host, and admin attempt reads/writes outside their role | Expected 401/403/404; state and private fields remain unchanged |
+| Authentication/session | Missing, expired, malformed, replayed, and rotated access/refresh tokens; logout replay; cookie origin checks | No protected access; one-time rotation and logout behavior remain correct |
+| Input and upload validation | Oversized/deep JSON, unexpected fields, invalid enums, MIME spoofing, malformed images, oversized files, HTML/script bytes | Bounded 4xx response; no stored object, row, or reflected executable content |
+| Business logic | Join/leave races, duplicate submissions, poll vote changes, expense amounts/currency, split rounding, invite reuse, state-transition races | Invariants hold; duplicate or losing race gets deterministic conflict; no negative or double-applied balance |
+| Output and privacy | Error bodies, logs, list/detail serializers, share previews, admin views | No secrets, tokens, document storage URLs, full identity numbers, or stack traces |
+| Abuse controls | Repeated OTP, search, AI, upload and invite actions at low test volume | Documented rate limit and safe error; no provider cost escalation or account lockout side effect |
+
+For every issue, capture a sanitized request summary, response status, before/after synthetic state, severity, and regression-test reference. Never store raw credentials or sensitive documents in the report.
+
+## Product pilot
+
+1. Recruit 5–10 consented groups with a clear trip-planning need. Use the same onboarding and support path intended for new users.
+2. Observe whether a group creates a trip decision, gets at least two members to participate, reaches a choice, and turns that choice into a plan.
+3. Track only event counts and timestamps needed for the funnel: `trip_decision_started`, `invite_sent`, `member_joined`, `vote_submitted`, `decision_reached`, and `plan_created`. Do not log message text or personal data in analytics.
+4. Ask participants what was confusing, what they did outside PickAndSync, and whether they would use the flow for their next group trip.
+5. Review results weekly. Fix severe blockers before recruiting more groups; do not claim product-market fit from a small pilot.
+
+## Completion criteria
+
+- Phase 1 release and AVD gates pass first, including customer and host startup, relevant public flows, share-link behavior, and required privacy/legal/storage gates.
+- The entire security matrix is executed against local or approved staging targets, and every high/critical finding is fixed and retested. Medium/low findings have an owner and due date.
+- Product pilot results are recorded with cohort size, funnel counts, qualitative themes, and limitations; no fabricated or synthetic participant results.
+- Relevant automated suites pass, `git diff --check` passes, and test data cleanup is verified.
+- The user reviews affected screens before any new Android build intended for release; Play submission requires separate explicit approval.
+
+## Current preparation evidence
+
+- Existing integration-branch regression evidence: 48/48 scoped black-box assertions passed twice on disposable PostgreSQL after all 39 migrations; root Vitest previously passed 428/428. These checks cover selected auth, KYC, URL/ID tampering, SQL-shaped input, privacy, rates, payment webhook tampering, and concurrency cases. They are not the complete matrix above.
+- Current-source Pixel 7 AVD attempt found a customer startup crash. This is a Phase 1 blocker and prevents Phase 2 execution.
+- No Phase 2 participant pilot or production security probe has been run.
+
+## CI coverage audit — 21 December 2026
+
+The successful isolated CI run proves the checks listed here passed on the recorded commit. It does not prove the full Phase 2 matrix.
+
+| Area | Evidence that ran | Remaining gap |
+| --- | --- | --- |
+| Authentication and sessions | Black-box invalid/expired/forged tokens, banned user, wrong OTP attempts, refresh replay/concurrency and logout replay; HTTP authorization/MFA checks | OTP email delivery and authenticated native-client behavior are not proven by these API fixtures |
+| URL/ID access control | Selected trip, nested expense, vehicle/booking, verification status, KYC document, approve/withdraw, stale-admin-MFA cases, and encoded separator/traversal inputs on poll IDs | Not every route and every guest/member/owner/host/admin combination; no complete encoded-separator/traversal matrix across all routes |
+| SQL and input injection | SQL-shaped trip search/IDs and poll content/IDs, object input, mass-assignment, oversized body and synthetic document upload checks | Not exhaustive across every query/body field, sorting parameter, duplicate/encoded parameter, or API route |
+| KYC and private evidence | Disposable PostgreSQL flow checks consent, synthetic document sides, duplicate submission, reviewer access, audit, decision cleanup, RC expiry and notifications | Cloudinary is stubbed in memory; real provider ACL, region, backups, signed URL behavior, production deletion and logs are not tested |
+| Trip Pakki Hai and links | Poll privacy/rate limits, SQL-shaped data, ID tampering, invite rotation, web/app URL response and Android parser checks | No complete browser/AVD user journey, no installed Play-signed OS handoff, and no consented real-group sessions |
+| Abuse and operations | Auth and poll rate limits, request-size rejection, headers/CORS and selected concurrency/settlement regressions | Search/AI/upload/invite abuse budgets, dependency runtime monitoring, staging ZAP baseline, private MobSF scan and production incident readiness remain unverified |
+
+Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki Hai acceptance thresholds are measured with consented groups. Do not use production data for attack testing.
+
+## Scanner scope correction — 21 December 2026
+
+- Changed the ZAP baseline workflow from an automatic live-site crawl to a manual workflow that requires an HTTPS `staging.pickandsync.com` target and rejects production or unrelated hosts before scanning. This keeps future scans inside the approved owned-staging boundary.
+- The workflow change is a safety guard only; no ZAP scan was run because no owned staging hostname was provided or verified. No scan result is claimed.
+- Added CI coverage for the scanner target guard. The guard test passed **10/10** cases, accepting owned HTTPS staging hosts and rejecting production, HTTP, lookalike hosts, credentials, non-default ports, query/fragment URLs, and malformed input. Both GitHub workflow YAML files parsed and `git diff --check` passed.
+- MobSF remains a private local scan requirement. No Android APK was sent to a hosted scanner; this workstation does not currently have a verified private MobSF runtime. The approved QA APKs are debug-signed, so they cannot be represented as production artifacts.
+
+## URL and identifier tampering regression — 21 December 2026
+
+- Extended the Trip Pakki Hai route test with single-encoded slash, double-encoded slash, and encoded traversal-shaped invitation IDs. All return 400 before the database is queried.
+- Added a request-body ID override case: when the JSON body contains a different `pollId`, the route still queries only the canonical ID from the invitation URL.
+- Focused backend route suite passed **10/10** tests. This improves poll-route coverage only; the complete route-by-role and encoded-path matrix remains pending.
+
+## Trip expense authorization regressions — 21 December 2026
+
+- Added tests that deny an outsider's expense creation before any write, reject a split containing a non-member, and ignore forged payer/owner/admin fields while preserving the authenticated payer.
+- Added tests that reject inherited/malformed settlement actions before database lookup and prevent a trip member from confirming a payment assigned to someone else.
+- A modified settlement ID is also verified to stay scoped to its trip and never reach an update when the record belongs elsewhere.
+- Focused expense route suite passed **10/10** tests. This covers selected trip expense authorization and mass-assignment cases; it does not prove every settlement action or all trip roles.
+
+## Follow-up work — 21 December 2026
+
+- Hardened `GET /api/trips` and `GET /api/trips/mine`: page must be 1–10,000, page size 1–50, search/destination at most 120 characters, and status/schedule must be known values. Invalid or repeated query parameters now return 400 before Prisma is called. This limits oversized reads and malformed query inputs without changing ordinary list behavior.
+- Added regression checks for oversized pagination, repeated parameters, long search/destination values, invalid status/schedule, and valid bounded pagination. Focused auth/IDOR/SQL-shaped input/URL-modification/privacy/share-link suite passed **96/96** tests across 12 files. Full workspace Vitest passed **436/436** tests. `npm audit --omit=dev` found **0 vulnerabilities**. `node --check backend/src/controllers/trip.controller.js` and `git diff --check` passed.
+- Static review of runtime Prisma SQL found tagged, parameter-bound queries for request data. The `$executeRawUnsafe` calls located in backend startup helpers execute SQL read from fixed, version-controlled migration files; no request-supplied SQL interpolation was observed in those call sites. This is source review, not proof against all SQL injection.
+- The black-box security runner was not started in this turn: it seeds a database and needs explicit disposable database and API secrets; none are configured in this shell. Running it against an unknown `.env` database would risk touching live data. Earlier disposable-database results above remain the only black-box evidence.
+- Rechecked the live share route read-only with one public trip ID from the public list endpoint: all **8/8** redirect, association, website-share, and API-share assertions passed. The trip ID was not included in output. This is not an attack scan and does not prove Play-signed OS app handoff.
+- Phase 1 remains open. The current-source customer APK still fails at startup (`main` component not registered); the current host QA build also failed before app compilation in the custom isolated Expo/Gradle setup. The AVD build/install approval does not clear these failures. Phase 2 remains preparation-only until Phase 1’s release and device gates pass.
+- A follow-up customer QA build was attempted after adding `react-native/setup-env` before Expo registration in `apps/mobile/index.js`. The first temporary build path failed because Metro saw both `D:` and `Q:` roots. A second isolated copy reached React Native codegen, but codegen mixed the QA dependency junction with Android module paths resolved through the main worktree and failed with `this and base files have different roots`. No new APK was produced or installed, so the bootstrap fix remains unverified. Backend regression suite was rerun on this branch: 392/392 backend tests passed; this is a backend-only count and does not replace the earlier 436/436 full-workspace result.
+- No participant pilot, production attack traffic, production data test, or Play submission was performed.
+
+## Superseding device update — 21 December 2026
+
+- The earlier AVD startup/build failure entries above are historical and superseded. From the current source branch, both customer and host release-mode QA APKs built successfully in an isolated short-path workspace and were installed on the Pixel 7 AVD (`emulator-5554`). The APKs use x86_64 and debug signing for local QA only; they are not Play-ready artifacts.
+- Customer app: native `main` registered, the launch/offers dialog appeared, home rendered after dismissing it, and Sync In opened the email sign-in screen. Focusing the email field displayed the Android keyboard (`mInputShown=true`); screenshot evidence confirms the field and keyboard are both visible. OTP request/delivery was not attempted because the emulator has no usable network.
+- Host app: native `main` registered, the launch/offers dialog appeared, and the sign-in screen rendered after dismissal. The email field also opened the Android keyboard. No real authentication or network-backed flow was attempted.
+- Re-ran the workspace-specific suites: customer app **8/8**, host app **21/21**, backend **392/392**; root workspace suite **436/436**. Frontend and host lint commands completed with zero errors; frontend reports 12 existing unused-import/variable warnings. Verification-controller `node --check` passed, production build passed, and `npm audit --omit=dev` found **0 vulnerabilities**.
+- GitHub Actions run [50697454565](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50697454565) passed on head `ec3cdf07e5dccf6bd8af3f2fab4ed5817a661e3a`. Both jobs succeeded, including PostgreSQL-backed manual-review and trip-link tests, migrations, JWT/MFA/private-evidence checks, the API security suite, frontend build, backend tests, customer app tests, and host Android bundle/lint/tests. This is isolated CI evidence; it does not replace production-storage, legal, or Android OS-handoff checks.
+- These smoke checks clear the earlier native-startup issue, but do not close Phase 1: signed-in workflows, OTP delivery, KYC storage/reviewer/deletion behavior, legal/privacy review, production deployment checks, and Android App Link OS handoff remain unverified. No production security testing, participant pilot, or Play submission was performed.
+- APK copies retained for local QA: `D:\pns-shortqa-outputs\customer-app-qa.apk` and `D:\pns-shortqa-outputs\host-app-qa.apk`.
+
+## Current preparation refresh — 21 December 2026
+
+- App/backend code tested by GitHub Actions is commit `addc0bf797bbf82de8844113d61a27e882806f76` on the security integration branch. Run [#382](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50700571985) reports both jobs succeeded, including the disposable-PostgreSQL HTTP security suite. The run's UI summary is stale (“In progress”), but the individual jobs show success. The local test-runner fix and later evidence updates are commits `c4651af` and `5a7810b`; they passed local checks, but no Actions result for those commits was verified in this session. No production endpoint was scanned for vulnerabilities.
+- Read-only production smoke check returned HTTP 200 for API health/readiness, website home, and the `go.` Android App Links association file. Re-ran the live share checker against one public trip; all **8/8** API link, Android intent, association, and website fallback assertions passed. This still does not confirm OS-level handoff to a Play-signed app.
+- The workspace Vitest command initially treated `security-tests/validate-zap-target.test.mjs` (which uses Node's built-in test runner) as a Vitest suite and failed with “No test suite found.” Updated the root Vitest exclusion so each runner owns its tests. After the fix, `npm test` passed **66 files / 438 tests**, and `node --test security-tests/validate-zap-target.test.mjs` passed **10/10**.
+- The security additions on this branch cover malformed/encoded Trip Pakki Hai invite IDs and body ID overrides, expense membership and payer mass-assignment, and settlement action/URL cross-trip authorization. Focused poll and expense route suites passed **10/10 each**; full backend suite passed **398/398**. The disposable-PostgreSQL CI run is the current black-box evidence; these additions do not establish complete route-by-role coverage.
+- Customer and host Expo web exports both completed successfully. They are build checks, not native APKs or authenticated/device-flow evidence. No Android APK was built or submitted during this refresh.
+- Phase 1 remains the active gate. The previous Pixel 7 AVD smoke evidence is recorded above, but owner review of every affected screen before a new build, authenticated OTP/device flows, qualified privacy/legal review (or disabling production KYC collection), production storage/deletion evidence, and Play-signed app-link handoff remain unresolved. Phase 2 remains preparation-only; no consented group pilot or full role-by-route security matrix has run.
+
+## Itinerary route ID validation — 21 December 2026
+
+- A route-surface review found that `/api/trips` itinerary, saved-media, and place-board routes use a separate Express router from `trip.routes.js`. The trip router's UUID parameter guard therefore did not cover these handlers; malformed trip/item/idea IDs could reach route logic and Prisma validation.
+- Added the existing shared UUID guard to the itinerary router for `id`, `itemId`, and `ideaId`. Three route tests verify SQL-shaped/malformed trip IDs, malformed itinerary-item IDs, and malformed place-idea vote IDs are rejected before database/controller calls.
+- Focused test passed **3/3**; backend suite passed **60 files / 401 tests**; workspace suite passed **67 files / 441 tests**; `git diff --check` passed. This closes these malformed-ID paths only; valid-UUID cross-account IDOR coverage across every itinerary/place-board route remains required.
+
+## Itinerary privacy and cache handling — 21 December 2026
+
+- Added `Cache-Control: private, no-store` to itinerary responses so private trip schedules are not stored by shared or browser caches.
+- Added route tests proving a viewer denied access to a private trip never reaches the itinerary-item query and successful itinerary responses carry the no-store header.
+- Focused itinerary route suite passed **5/5**; backend passed **60 files / 403 tests**; workspace passed **67 files / 443 tests**; `git diff --check` passed. This does not prove every API route has equivalent cache and role coverage.
+
+## User route ID validation — 21 December 2026
+
+- The user router also had no UUID guard for profile, trip-history, update, and delete routes. Added the existing shared guard on `:id` and route tests proving SQL-shaped IDs and malformed mutation IDs return 404 before controller access.
+- Focused user-route suite passed **2/2**; backend passed **61 files / 405 tests**; workspace passed **68 files / 445 tests**; `git diff --check` passed. This blocks malformed identifiers; valid-ID authorization still depends on the controller checks and needs broader role-by-route coverage.
+
+## Profile and trip-history authorization regression — 21 December 2026
+
+- Added controller-level tests for valid-ID profile access: another user does not receive email, phone, or emergency-contact values, while the profile owner can see their own values.
+- Added valid-ID IDOR regressions proving a non-admin cannot update or delete another account before any database write/account-deletion helper, and that another user's trip history is filtered to public trips for outsiders. Owners and admins retain the existing full approved-trip-history behavior.
+- Focused user-controller and user-route suites passed **7/7**; the complete backend suite passed **62 files / 410 tests**; the workspace suite passed **69 files / 450 tests**; `git diff --check` passed.
+- Static SQL review found no request-driven `$queryRawUnsafe` or `$executeRawUnsafe` invocation. The located unsafe calls run fixed SQL read from version-controlled migration files. This source review is not a full SQL-injection assessment.
+- Scope remains limited: no production attack traffic, complete API route/role matrix, approved staging ZAP run, Android MobSF scan, or consented Trip Pakki Hai pilot was performed. Phase 2 is still preparation-only until Phase 1 release/device/privacy gates are closed.
+
+## Expense route identifier validation — 21 December 2026
+
+- A separate-router audit found that the trip expense router also lacked the shared UUID parameter guard. Added validation for trip, expense, and settlement identifiers, so malformed and SQL-shaped identifiers are rejected before authorization/database handlers run.
+- Updated expense route fixtures to use UUID-shaped synthetic IDs. Added checks for malformed trip/expense/settlement IDs and a SQL-shaped trip ID, and retained cross-trip settlement/expense scoping assertions.
+- Focused expense route suite passed **11/11**; the complete backend suite passed **62 files / 411 tests**; the workspace suite passed **69 files / 451 tests**; `git diff --check` passed. This hardens identifier parsing; it does not replace the broader cross-route authorization matrix.
+
+## Verification withdrawal identifier validation — 21 December 2026
+
+- Added the shared UUID guard to the KYC verification router's `:id` parameter. Malformed, SQL-shaped, and traversal-shaped withdrawal IDs now return 404 before owner-scoped controller/database work.
+- Route tests also prove a valid UUID reaches the existing owner-scoped withdrawal handler. This only proves route parsing and handler dispatch; it does not claim a production KYC storage or deletion test.
+- Focused verification and expense route suites passed **13/13**; the complete backend suite passed **63 files / 413 tests**; the workspace suite passed **70 files / 453 tests**; `git diff --check` passed.
+
+## Rental route identifier validation — 21 December 2026
+
+- Added shared UUID guards for rental/listing/booking IDs, driver IDs, and inspection-image IDs. Malformed or SQL-shaped URL values now stop before payment, booking, or document-image handlers.
+- Added route tests that prove these invalid IDs never reach handlers and a valid booking UUID still reaches the existing cancellation authorization path. The existing controller/black-box tests remain responsible for proving owner/host/payer decisions.
+- Focused rental route suite passed **2/2**; full backend suite passed **64 files / 415 tests**; workspace suite passed **71 files / 455 tests**; `git diff --check` passed.
+- This adds parsing coverage for selected rentals endpoints; no live booking/payment, inspection document, staging ZAP, or all-role IDOR test was performed.
+
+## Account-owned read/update route identifiers — 21 December 2026
+
+- Added UUID parameter guards to saved-place deletion and notification read endpoints. Both already scope database writes to the authenticated user; the guard now rejects malformed/SQL-shaped IDs before those handlers run.
+- Added route tests proving invalid IDs do not reach the write query and valid notification IDs remain scoped to the current user. Saved-place ID tampering remains covered by its user-scoped delete assertion.
+- Focused saved-place/notification suites passed **7/7**; the complete backend suite passed **65 files / 418 tests**; the workspace suite passed **72 files / 458 tests**; `git diff --check` passed. These cases cover the named endpoints only; the full route-role matrix remains open.
+
+## Explore plan and chat identifier validation — 21 December 2026
+
+- Added UUID guards to Explore chat-session, plan, and plan-stop path parameters. Malformed and SQL-shaped values are rejected before chat or saved-plan handlers, while a well-formed plan ID reaches the authenticated owner-check handler.
+- Focused Explore route suite passed **2/2**; complete backend passed **66 files / 420 tests**; workspace passed **73 files / 460 tests**; `git diff --check` passed. This confirms parsing/dispatch only; cross-user plan authorization remains a separate controller/black-box test requirement.
+
+## Admin inspection route identifier validation — 21 December 2026
+
+- Added UUID guards for admin inspection booking and image IDs. Admin inspection APIs remain mounted behind their existing parent authentication/MFA middleware; this change only rejects malformed path values before the review handlers.
+- Route tests verify malformed IDs do not reach the image/document handlers and valid UUIDs are forwarded. They do not exercise admin authentication/MFA themselves.
+- Focused inspection-route suite passed **2/2**; complete backend passed **67 files / 422 tests**; workspace passed **74 files / 462 tests**; `git diff --check` passed.
+
+## Local security-tooling refresh — 21 December 2026
+
+- `npm audit --omit=dev` reports **0 production dependency vulnerabilities** on this workspace revision.
+- The ZAP target safety guard passed **10/10** local tests. ZAP and MobSF executables/configuration are not present in this workstation environment, and no owned staging target has been confirmed, so no scan was started.
+- No local PostgreSQL server, Docker/Podman runtime, or PostgreSQL CLI is available for a fresh disposable-database black-box run in this environment. The route-level suites above are green; the workflow's PostgreSQL-backed run remains the next authoritative database evidence.
+- No mobile source changed in this audit pass. No Android build was generated; the standing virtual-device preference remains in force for the next approved QA build.
+
+## Support report IDOR regression — 21 December 2026
+
+- Added UUID validation to customer report IDs and a valid-ID cross-account test. An outsider requesting another user's report receives the same generic 404, while malformed/SQL-shaped IDs are rejected before Prisma lookup.
+- Focused report route suite passed **2/2**; the full backend suite passed **68 files / 424 tests** and the workspace suite passed **75 files / 464 tests**. The backend suite initially collided with the workspace suite's shared image-upload temp directory when both were started concurrently; the backend suite passed on a serial rerun. No real support or customer report data was used.
+
+## Direct admin route ID validation — 21 December 2026
+
+- Added UUID guards for `id` and `userId` parameters on direct admin routes, which remain behind the existing authenticated admin and MFA middleware. A route test sends malformed and SQL-shaped AI-chat IDs and verifies the database lookup is not reached.
+- Added route-local guards and integration checks for admin operations, money, reports, content moderation, offers, business review, aviation, and inspection subrouters; parent-router parameter validation does not automatically cover child routers.
+- Updated private-document/MFA route fixtures to use production-shaped UUIDs and retained checks that missing/stale/future MFA timestamps block access. Focused admin/private-document suites passed **16/16**; full backend passed **69 files / 426 tests** and workspace passed **76 files / 466 tests** on serial runs.
+
+## Current revision AVD and security evidence — 21 December 2026
+
+- This section supersedes any earlier statement above that valid APKs from the current security-integration revision were built or installed. EAS cloud build was blocked by the account's free-plan monthly Android build limit. A local build was attempted from generated native projects on an x86_64 AVD. Both complete customer and host builds reached React Native CMake/Ninja codegen and failed creating a nested `safeareacontext` generated directory (`ninja: error: mkdir(...): No such file or directory`). Short-path and legacy-architecture retries did not clear it. A later customer APK produced by skipping CMake installed but failed at launch because `PlatformConstants` was missing; see the Android follow-up below. No valid current-revision APK was installed, and no UI or signed-in mobile-flow result is claimed for this revision. The virtual device remains the only device target for the next build attempt.
+- On this revision, `npm test` passed **76 files / 466 tests**; host app tests passed **2 files / 21 tests**. `npm audit --omit=dev` had previously reported zero production dependency vulnerabilities, and the ZAP target-safety tests passed **10/10**. GitHub Actions run [50705771662](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50705771662) completed successfully on this exact commit, including the workflow's PostgreSQL-backed checks.
+- SQL-shaped and malformed route IDs are rejected in the covered route tests, and ownership checks are asserted on selected profile, report, and account-owned routes. This is not a full route-by-role penetration test. No SQL injection payload was sent to production, no URL-tampering scan was run against production, and no owned staging target has been confirmed for ZAP or MobSF. Those scans remain pending.
+- Phase 1 is not closed: current-revision Android smoke QA, real OTP/authentication flows, KYC document storage/reviewer/deletion proofs, legal/privacy review, and Play-signed Android App Link handoff remain unverified. Phase 2 is preparation-only: no consented real-group pilot or retention/activation measurement has been completed. Do not advance or describe either phase as complete until the listed evidence exists.
+
+## Android bundle and incomplete debug APK follow-up — 21 December 2026
+
+- Expo Android JavaScript export succeeded for customer (**852 modules**) and host (**684 modules**). This proves Metro can bundle both app entry points, not that either native app launches.
+- A customer debug APK was produced only after excluding `:app:buildCMakeDebug[x86_64]`. It installed on the x86_64 AVD but failed at launch with `TurboModuleRegistry.getEnforcing(...): 'PlatformConstants' could not be found`, confirming the skipped native codegen made that APK unusable. It is not a valid QA artifact and was not used to assess screens or product flows. The complete customer CMake build and the host CMake build still fail in Ninja while creating the React Native safe-area codegen directory. No host APK was installed.
+- Attempts to shorten the workspace path, restrict the build to x86_64, lower CMake's `CMAKE_OBJECT_PATH_MAX`, and disable CMake were insufficient; disabling the native task produced the missing-module APK above. The generated native projects in the temporary QA worktree were modified only for these attempts; no tracked application source or production build configuration changed.
+
+## Windows native build root-cause confirmation — 21 December 2026
+
+- [Expo's current Windows build guidance](https://docs.expo.dev/troubleshooting/windows-long-paths/) identifies Android SDK CMake 3.22.1's bundled Ninja 1.10.2 as lacking long-path support. Installed CMake **3.31.6 / Ninja 1.12.1** into the local Android SDK and selected it only in the disposable generated projects. Full New Architecture debug builds for both apps still failed while creating the nested safe-area codegen directory.
+- Read-only Windows configuration check reports `LongPathsEnabled=0`. The current shell is not elevated. Expo guidance requires enabling that machine-level registry setting and restarting Windows in addition to the newer Ninja. The admin-level change/restart is pending user action, so the virtual-device native builds remain blocked. No production or tracked app build setting was changed by this diagnosis.
+
+## Follow-up verification — 21 December 2026
+
+- Rechecked the current branch and AVD: the worktree was clean at `88f3475` before this documentation update; `LongPathsEnabled` remains `0`; `emulator-5554` is online and identifies as the generic `sdk_gphone64_x86_64` emulator, not a Pixel 7. A screenshot shows the previously restored customer QA app on its home screen. This artifact predates the current source revision and is not current-build QA evidence.
+- Re-ran the complete workspace suite: **76 files / 466 tests passed**. Focused KYC/admin verification upload, policy, status, withdrawal, and retention suites passed **55/55**. GitHub Actions CI for the preceding documentation commit `b0d4d3ea77920d8a47e8ab3721c06949777596aa` completed successfully. `git diff --check` passed and no tracked source changed in this follow-up.
+- Re-ran `npm audit --omit=dev`: **0 known production dependency vulnerabilities**. This dependency advisory check does not replace static analysis, dynamic scanning, or the authorized API security matrix.
+- Staging-target discovery: no staging origin is configured in the repository, and the DNS lookup for `staging.pickandsync.com` returned no answer. This does not rule out another owned staging hostname; none was found in project configuration. ZAP/MobSF remains unrun, and production remains out of scope.
+- AVD app-link baseline: entering a synthetic `https://go.pickandsync.com/a/t/<uuid>` link in Chrome caused the live Worker intent redirect to open installed `com.packandsync.app` (version 1.1.3, version code 19). The app showed its expected not-found state for the synthetic trip ID. This is the prior QA package, not the current source revision. Its installed signing fingerprint (`FA:C6:…`) differs from the production `assetlinks.json` fingerprint (`DF:49:…`); Android reports domain state code `1024`. Read-only inspection of the Play Console App signing page showed the same `DF:49:…` fingerprint in its Digital Asset Links snippet as the live file, so this mismatch is expected for the installed QA signing key, not stale website metadata. The Worker-to-package handoff is observed, but Play-signed OS domain verification and current-source trip-link handling remain unverified. No real trip ID or document was used in this link test.
+- Phase 2 remains preparation-only. No staging host has been confirmed, no ZAP/MobSF scan or new local disposable-PostgreSQL black-box run was possible in this follow-up, and no consented group pilot has taken place. Existing CI PostgreSQL checks remain limited to their documented coverage. Current-source AVD QA is still blocked by the disabled Windows long-path setting; Phase 1 therefore remains open.

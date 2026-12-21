@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 import { logAdminAction } from '../utils/audit.js';
 import { releaseDueEarnings, releaseEarning } from '../utils/hostEarnings.js';
 import { platformFeePercent, earningReleaseHours } from '../utils/commission.js';
@@ -8,6 +9,7 @@ import { reconcileStuckTopups, reconcileTopup } from '../controllers/wallet.cont
 
 /** Host earnings (commission payouts) and stuck top-up cleanup. */
 export const adminMoneyRouter = Router();
+adminMoneyRouter.param('id', uuidRouteParam('Resource not found.'));
 
 const earningInclude = {
     host: { select: { id: true, name: true, email: true } },

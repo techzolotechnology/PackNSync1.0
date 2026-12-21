@@ -7,12 +7,14 @@ import { logAdminAction } from '../utils/audit.js';
 import { creditPromo, refundDebit } from '../utils/wallet.js';
 import { parsePromoExpiry, activePromoCredits } from '../utils/promoGrants.js';
 import { getUserVerificationState } from '../utils/verificationHelpers.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 
 /**
  * Admin operations: overview metrics, user 360°, wallet/withdrawal ops and the
  * audit log. Mounted inside adminRouter, so authenticate + ADMIN already apply.
  */
 export const adminOpsRouter = Router();
+adminOpsRouter.param('id', uuidRouteParam('Resource not found.'));
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_PROMO_GRANT = 5000;

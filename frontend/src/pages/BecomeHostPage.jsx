@@ -12,8 +12,8 @@ const DEFAULTS = {
 };
 
 const STEPS = [
-    { title: 'Sign up and verify', body: 'Create an account with your email and complete a one-time ID check (Aadhaar + driving licence).' },
-    { title: 'Add your vehicle', body: 'Enter the make, model and plate, and upload a clear photo of the RC. Our team reviews it.' },
+    { title: 'Sign up and verify', body: 'Create an account with your email and submit Aadhaar and PAN images for staff review.' },
+    { title: 'Add your vehicle', body: 'Enter the make, model and plate, upload the RC, and add at least three clear vehicle photos.' },
     { title: 'Set price and dates', body: 'Choose your per-day price and the dates the vehicle is free. Change them any time.' },
     { title: 'Approve each request', body: 'You see who wants to rent and for which dates. Nothing is booked until you confirm.' },
 ];
@@ -22,7 +22,7 @@ const FAQS = [
     { q: 'Can a rental shop list its fleet?', a: 'Yes. Choose Car / bike rental shop owner in your host dashboard and submit your business details for admin review. Each vehicle still needs its own document approval.' },
     {
         q: 'Who can rent my car?',
-        a: 'Only renters who have completed ID verification (Aadhaar and driving licence) and accepted the rental terms can send a booking request.',
+        a: 'Renters need approved Aadhaar and PAN documents, both sides of a driving licence, and accepted rental terms before they can send a booking request.',
     },
     {
         q: 'Do I have to accept every booking?',
