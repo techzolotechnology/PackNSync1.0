@@ -247,6 +247,7 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 ## Trip Pakki Hai create-abuse and readiness authorization regression — 21 December 2026
 
 - Added a focused route test proving anonymous poll creation is limited to 20 requests per client IP per hour and the 21st request returns 429 without a database insert. The existing vote limiter test continues to cover 60 requests/hour.
+- Added boundary tests proving the 31st distinct voter is rejected without a vote write while an existing voter can edit at capacity, preserving both the participant limit and normal correction flow.
 - Added a controller regression proving denied/pending trip participants cannot write budget-readiness values or trigger summary queries. Readiness privacy behavior remains covered separately: only aggregate counts are returned after three approved responses, and each caller sees only their own ceiling.
-- Focused Trip Pakki Hai route tests passed **11/11**; focused readiness tests passed **16/16**. These are local mocked route/controller tests and do not prove shared rate-limit behavior across multiple API instances.
-- The full workspace suite passed **76 files / 475 tests** after these additions; `git diff --check` passed. No production traffic, account, or poll was used.
+- Focused Trip Pakki Hai route tests passed **12/12**; focused readiness tests passed **16/16**. These are local mocked route/controller tests and do not prove shared rate-limit behavior across multiple API instances.
+- Full workspace suite passed **76 files / 476 tests** after the 30-voter-cap tests; `git diff --check` passed. No production traffic, account, or poll was used.

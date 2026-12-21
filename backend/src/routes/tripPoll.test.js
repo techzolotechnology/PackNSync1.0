@@ -191,6 +191,45 @@ describe('Trip Pakki Hai', () => {
         expect(JSON.stringify(response.body)).not.toContain(secret);
     });
 
+    it('rejects a 31st distinct voter while allowing an existing voter to edit', async () => {
+        const pollId = '00000000-0000-0000-0000-000000000000';
+        const secret = 'e'.repeat(64);
+        const poll = { ...plan, id: pollId, votes: [] };
+        const upsert = vi.fn();
+        prisma.tripPoll.findUnique.mockResolvedValue(poll);
+        prisma.$transaction.mockImplementation((work) => work({
+            $queryRaw: vi.fn(),
+            tripPollVote: {
+                findUnique: vi.fn().mockResolvedValue(null),
+                count: vi.fn().mockResolvedValue(30),
+                upsert,
+            },
+        }));
+
+        const blocked = await request(app).post(`/polls/${pollId}`).send({
+            secret, vote: { name: 'Late voter', choice: 'Yes', dates: [date(4)], budget: 5000 },
+        });
+        expect(blocked.status).toBe(409);
+        expect(blocked.body.message).toBe('This poll is full.');
+        expect(upsert).not.toHaveBeenCalled();
+
+        prisma.tripPoll.findUnique.mockReset().mockResolvedValue(poll);
+        const editUpsert = vi.fn();
+        prisma.$transaction.mockImplementation((work) => work({
+            $queryRaw: vi.fn(),
+            tripPollVote: {
+                findUnique: vi.fn().mockResolvedValue({ pollId, key: createHash('sha256').update(pollId + secret).digest('hex') }),
+                count: vi.fn(),
+                upsert: editUpsert,
+            },
+        }));
+        const edited = await request(app).post(`/polls/${pollId}`).send({
+            secret, vote: { name: 'Original voter', choice: 'Maybe', dates: [date(5)], budget: 6000 },
+        });
+        expect(edited.status).toBe(200);
+        expect(editUpsert).toHaveBeenCalledOnce();
+    });
+
     it('returns a generic not-found response for valid-shape unknown IDs', async () => {
         prisma.tripPoll.findUnique.mockResolvedValue(null);
         const response = await request(app)
