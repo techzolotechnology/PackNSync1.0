@@ -381,3 +381,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - The first expanded run surfaced a test-harness cleanup gap: synthetic offers can outlive deletion of their recipients. The runner now tracks and explicitly deletes offers it creates. Removed the one matching test-only offer from the disposable database and verified it was gone before rerunning.
 - Re-ran the full local black-box suite: **71/71 passed**. Post-run counts were zero for users, notifications, push tokens, saved places, polls, offers and offer recipients. The local API and PostgreSQL were stopped.
 - This is still selected coverage. Full route-by-role tests, owned-staging ZAP, current-APK MobSF, Phase 1 end-to-end gates and the consented group pilot remain open.
+
+## Vehicle read and delete IDOR probes — 21 December 2026
+
+- Added B28 and B29 for changing a private vehicle URL ID to read or delete another user's vehicle. Read returned 404 without the synthetic vehicle marker; delete returned 403 and the victim ownership remained unchanged.
+- The disposable PostgreSQL 18.7 API suite passed **73/73** assertions. Post-run counts for users, vehicles and offers were zero; the local API and database were stopped.
+- This closes only the vehicle owner read/delete cases. Rental listing/booking visibility, every admin child route, KYC upload edge cases, browser/app scanning and the complete route matrix remain outstanding.

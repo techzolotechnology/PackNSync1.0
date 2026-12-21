@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **71 / 71 passing** on the current source against PostgreSQL 18.7 with all 39 migrations applied. The suite includes ten unauthenticated-read probes across admin, verification, reports, rentals, trip expenses, saved places, notifications, offers, and saved AI plans, plus cross-user saved-place URL deletion, owner-ID mass assignment, notification-read URL tampering, push-token register/unregister ownership, and assigned-offer claim isolation probes. It also covers SQL injection, other URL/ID tampering, selected IDOR, payment, privacy, and rate limits. Post-run counts were zero for synthetic users, notifications, push tokens, saved places, polls, offers, and offer recipients. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
+Latest local disposable-PostgreSQL run: **73 / 73 passing** on the current source against PostgreSQL 18.7 with all 39 migrations applied. The suite includes ten unauthenticated-read probes across admin, verification, reports, rentals, trip expenses, saved places, notifications, offers, and saved AI plans, plus cross-user vehicle read/delete, saved-place URL deletion, owner-ID mass assignment, notification-read URL tampering, push-token register/unregister ownership, and assigned-offer claim isolation probes. It also covers SQL injection, other URL/ID tampering, selected IDOR, payment, privacy, and rate limits. Post-run counts were zero for synthetic users, vehicles, notifications, push tokens, saved places, polls, offers, and offer recipients. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
 
 ---
 
@@ -61,6 +61,8 @@ Latest local disposable-PostgreSQL run: **71 / 71 passing** on the current sourc
 | B3 | As the renter, confirm your own pending booking as if you were the host (`PATCH …/respond`). | 403; booking remains pending. | high |
 | B4 | Edit another user's profile (`PUT /users/:id`). | 403; victim's stored profile name remains unchanged. | high |
 | B5 | Edit another user's vehicle (`PUT /vehicles/:id`). | 403/404; victim vehicle's stored make remains unchanged. | high |
+| B28 | As another user, change the vehicle URL ID and request `GET /vehicles/:id`. | 404; private vehicle data is absent. | high |
+| B29 | As another user, change the vehicle URL ID and request `DELETE /vehicles/:id`. | 403; victim vehicle remains owned by the victim. | high |
 | B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404; victim trip's stored title remains unchanged. | high |
 | B7 | Read a private trip's seeded synthetic expense as a non-member (`GET /trips/:id/expenses`). | 403/404; the private expense title and amount are absent from the response. | high |
 | B8 | Combine a member-accessible trip ID with an expense ID from another trip in a nested delete URL. | 404; the foreign expense remains unchanged. | high |

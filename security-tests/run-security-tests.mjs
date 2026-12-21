@@ -267,6 +267,11 @@ async function run(ctx) {
   r = await http('PUT', `/vehicles/${fixtures.victimVehicleId}`, { token: atk, body: { make: 'Stolen' } });
   const victimVehicleMakeAfter = (await prisma.vehicle.findUnique({ where: { id: fixtures.victimVehicleId }, select: { make: true } }))?.make;
   check({ id: 'B5', name: "Cannot edit another user's vehicle or alter its make", category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status) && victimVehicleMakeAfter === victimVehicleMakeBefore, detail: `status ${r.status}, make unchanged ${victimVehicleMakeAfter === victimVehicleMakeBefore}` });
+  r = await http('GET', `/vehicles/${fixtures.victimVehicleId}`, { token: atk });
+  check({ id: 'B28', name: 'Changing a vehicle URL ID cannot read another owner private vehicle record', category: 'access-control', severity: 'high', pass: r.status === 404 && !r.text?.includes('VIC'), detail: `status ${r.status}, victim vehicle marker hidden ${!r.text?.includes('VIC')}` });
+  r = await http('DELETE', `/vehicles/${fixtures.victimVehicleId}`, { token: atk });
+  const victimVehicleAfterForeignDelete = await prisma.vehicle.findUnique({ where: { id: fixtures.victimVehicleId }, select: { ownerId: true } });
+  check({ id: 'B29', name: 'Changing a vehicle URL ID cannot delete another owner vehicle', category: 'access-control', severity: 'high', pass: r.status === 403 && victimVehicleAfterForeignDelete?.ownerId === users.victim.id, detail: `status ${r.status}, victim vehicle preserved ${victimVehicleAfterForeignDelete?.ownerId === users.victim.id}` });
   const victimTripTitleBefore = (await prisma.trip.findUnique({ where: { id: fixtures.victimTripId }, select: { title: true } }))?.title;
   r = await http('PUT', `/trips/${fixtures.victimTripId}`, { token: atk, body: { title: 'Hijacked' } });
   const victimTripTitleAfter = (await prisma.trip.findUnique({ where: { id: fixtures.victimTripId }, select: { title: true } }))?.title;

@@ -18,7 +18,7 @@ it does not mean every route or role combination has been tested.
 | `/api/users` | User-owned profile, avatar, referral, business data | B4 covers cross-user profile edit; auth middleware used by protected routes | Selective. Probe profile read/update/delete by changed IDs, avatar upload type/size, referral ownership and business subroutes. |
 | `/api/trips`, `/api/trips/polls` | Public discovery vs organizer/approved-member/private-trip actions | B6–B9, B18–B19, C5, D4–D6 and poll rate/capacity tests | Good focal coverage for core Trip Pakki Hai. Still enumerate organizer/member states for read, join, invite, edit, leave, announcements and WebSocket authorization. |
 | `/api/trips` expenses | Trip membership and payer/expense ownership | B7–B8 cover private trip read and cross-trip nested delete | Selective. Add cross-member create/update/delete, settlement ownership, duplicate/replay, and amount/currency validation probes. |
-| `/api/vehicles` | Vehicle owner vs other users/admin reviewer | B5 and C2–C3 cover cross-user edit and mass assignment/verification flags | Selective. Probe changed IDs on read/delete, host vs renter visibility, image provenance and listing/verification state transitions. |
+| `/api/vehicles` | Vehicle owner vs other users/admin reviewer | B5 and B28–B29 cover cross-user edit/read/delete; C2–C3 cover mass assignment/verification flags | Partial. Probe host vs renter visibility, image provenance and listing/verification state transitions. |
 | `/api/rentals` | Renter vs host vs admin; booking and payment state | B1–B3 and E1 cover booking pay/cancel/respond ownership and amount tampering | Selective. Add list/detail IDOR, date/availability race, host/renter role matrix, refund/cancel and replay/idempotency probes. |
 | `/api/rides` | Customer, driver/operator and linked accounts | Global unauthenticated boundary not individually probed | Gap. Enumerate all routes; test account-link ownership, OTP flows, ride state transitions, fare tampering and user-role separation. |
 | `/api/verifications` | Applicant-private KYC, admin review, private evidence | A11, B10–B17 and F3 cover anonymous access, owner checks, stale MFA, withdrawal/approval race, and private RC route | Selective. Add wrong-owner document submission/read/delete, all document types and upload abuse cases; no real documents. |
@@ -36,7 +36,7 @@ it does not mean every route or role combination has been tested.
 | Attack family | Current evidence | Remaining Phase 2 work |
 |---|---|---|
 | SQL injection / ORM operator injection | D1, D2, D4, D5; parameterized queries and safe response assertions | Add SQL-shaped and type-confusion payloads to high-risk search, admin filters, report IDs and saved-plan inputs; never use destructive payloads. |
-| URL/path/query modification | B8–B9, B15–B16, B20–B27; UUID validation and selected ownership checks | Enumerate every `:id`, nested parent/child ID, `userId`/owner query and sort/filter parameter; verify both response secrecy and DB state. |
+| URL/path/query modification | B8–B9, B15–B16, B20–B29; UUID validation and selected ownership checks | Enumerate every `:id`, nested parent/child ID, `userId`/owner query and sort/filter parameter; verify both response secrecy and DB state. |
 | Role escalation / BOLA | B1–B8, B10–B19, C2–C5, E2 | Complete role matrix for customer, host, trip organizer/member, admin without MFA, stale-MFA admin and fresh-MFA admin. |
 | Stored/reflected XSS and unsafe URL schemes | D3; source-level input sanitization | Exercise blog/editor, trip descriptions, vehicle descriptions, reports, profile fields and links in the browser against localhost. |
 | Upload abuse / private file access | F3 and verification/report route checks | MIME-signature mismatch, extension mismatch, oversized files, traversal, ownership change, cache-control and deletion lifecycle. Synthetic non-sensitive files only. |
@@ -63,10 +63,10 @@ it does not mean every route or role combination has been tested.
 
 ## Reproduction evidence already recorded
 
-- The current branch passed 71/71 assertions on 21 December 2026 in
+- The current branch passed 73/73 assertions on 21 December 2026 in
   `security-tests/run-security-tests.mjs` against a loopback API and a fresh
   PostgreSQL 18.7 database with 39 migrations. That run included SQL injection,
-  URL/ID tampering, selected IDOR including saved-place, notification,
+  URL/ID tampering, selected IDOR including vehicle, saved-place, notification,
   push-token and offer ownership, role/MFA checks, payment integrity, private
   upload, CORS, headers, oversized-body and rate-limit cases.
 - The disposable database was checked after cleanup: zero synthetic users,
