@@ -251,3 +251,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Added a controller regression proving denied/pending trip participants cannot write budget-readiness values or trigger summary queries. Readiness privacy behavior remains covered separately: only aggregate counts are returned after three approved responses, and each caller sees only their own ceiling.
 - Focused Trip Pakki Hai route tests passed **12/12**; focused readiness tests passed **16/16**. These are local mocked route/controller tests and do not prove shared rate-limit behavior across multiple API instances.
 - Full workspace suite passed **76 files / 476 tests** after the 30-voter-cap tests; `git diff --check` passed. No production traffic, account, or poll was used.
+
+## Current-source QA build quota check — 21 December 2026
+
+- Reinstalled EAS CLI into an isolated temporary directory after the normal `npx eas` cache failed to load. EAS authentication succeeded as the PickAndSync owner.
+- Attempted the previously approved customer preview APK build. EAS accepted and fingerprinted the 108 MB source archive, then rejected the build because this account has exhausted its free Android build quota for the month; the service reported reset on **1 January 2027**. No build artifact or job was produced, and no paid plan was enabled.
+- Did not start the host build after the customer build hit the account-wide quota. Current-source APK installation and AVD app-flow QA therefore remain open. The Android emulator is still connected; the native local-build fallback remains blocked by Windows `LongPathsEnabled=0` in a non-administrator shell.
