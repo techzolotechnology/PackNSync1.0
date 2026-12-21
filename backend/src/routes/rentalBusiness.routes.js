@@ -3,8 +3,10 @@ import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { normalizeBusiness } from '../utils/rentalBusiness.js';
 import { logAdminAction } from '../utils/audit.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 export const businessRouter = Router();
 export const adminBusinessRouter = Router();
+adminBusinessRouter.param('id', uuidRouteParam('Business profile not found.'));
 businessRouter.get('/', async (req, res) => {
     const data = await prisma.rentalBusinessProfile.findUnique({ where: { userId: req.user.id } });
     res.json({ success: true, data });

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 import { creditPromo } from '../utils/wallet.js';
 import { logAdminAction } from '../utils/audit.js';
 import { audienceWhere } from '../utils/audiences.js';
@@ -11,6 +12,7 @@ import {
 
 /** Admin offers: rental discounts and wallet credits, sent to everyone, a segment or chosen people. */
 export const adminOffersRouter = Router();
+adminOffersRouter.param('id', uuidRouteParam('Offer not found.'));
 
 const PARALLEL_GRANTS = 10;
 

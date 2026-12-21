@@ -33,4 +33,20 @@ describe('direct admin route identifier validation', () => {
 
         expect(chatFindUnique).not.toHaveBeenCalled();
     });
+
+    it('applies child-router ID guards to admin operations, money, reports, content, offers, business, and aviation', async () => {
+        const cases = [
+            ['get', '/api/admin/users/not-a-uuid/detail', 'Resource not found.'],
+            ['post', '/api/admin/earnings/not-a-uuid/release', 'Resource not found.'],
+            ['get', '/api/admin/reports/not-a-uuid', 'Report not found.'],
+            ['get', '/api/admin/trips/not-a-uuid/chat', 'Resource not found.'],
+            ['post', '/api/admin/offers/not-a-uuid/end', 'Offer not found.'],
+            ['patch', '/api/admin/businesses/not-a-uuid/review', 'Business profile not found.'],
+            ['patch', '/api/admin/aviation/not-a-uuid/review', 'Aircraft not found.'],
+        ];
+
+        for (const [method, path, message] of cases) {
+            await request(app)[method](path).expect(404, { message });
+        }
+    });
 });

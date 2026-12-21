@@ -191,5 +191,5 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 ## Direct admin route ID validation — 21 December 2026
 
 - Added UUID guards for `id` and `userId` parameters on direct admin routes, which remain behind the existing authenticated admin and MFA middleware. A route test sends malformed and SQL-shaped AI-chat IDs and verifies the database lookup is not reached.
-- Updated private-document/MFA route fixtures to use production-shaped UUIDs and retained checks that missing/stale/future MFA timestamps block access. Focused admin/private-document suites passed **15/15**; full backend passed **69 files / 425 tests** and workspace passed **76 files / 465 tests** on serial runs.
-- Subrouters mounted under the admin router need their own parameter guards; this parent guard does not automatically apply to child-router parameters.
+- Added route-local guards and integration checks for admin operations, money, reports, content moderation, offers, business review, aviation, and inspection subrouters; parent-router parameter validation does not automatically cover child routers.
+- Updated private-document/MFA route fixtures to use production-shaped UUIDs and retained checks that missing/stale/future MFA timestamps block access. Focused admin/private-document suites passed **16/16**; full backend passed **69 files / 426 tests** and workspace passed **76 files / 466 tests** on serial runs.

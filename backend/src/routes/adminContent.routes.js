@@ -4,9 +4,11 @@ import { AppError } from '../utils/AppError.js';
 import { notifyUser } from '../utils/notify.js';
 import { logAdminAction } from '../utils/audit.js';
 import { AUDIENCES, audienceWhere } from '../utils/audiences.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 
 /** Content moderation, broadcasts, global search and admin 2FA resets. */
 export const adminContentRouter = Router();
+adminContentRouter.param('id', uuidRouteParam('Resource not found.'));
 
 /* ------------------------------------------------------------------ */
 /* Moderation                                                          */
