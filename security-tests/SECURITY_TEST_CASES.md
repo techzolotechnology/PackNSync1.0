@@ -382,3 +382,11 @@ as its organizer, pending member, and an unrelated signed-in user, then repeats
 the outsider request with a SQL-shaped trip ID. Only the organizer can read the
 seeded private message; pending members and outsiders get 403, and the SQL-shaped
 ID gets 404. Denied responses must not include the private-message canary.
+
+### B78 — Mark-chat-read ownership and body tampering
+
+The disposable-PostgreSQL HTTP runner sends forged `userId`, `tripId`, and
+`lastReadAt` fields while marking the synthetic organizer's own trip as read.
+Database read-back must show a row for the authenticated organizer and no row
+for the forged user. An unrelated user is denied and a SQL-shaped trip ID gets
+404. The test uses only disposable synthetic records.

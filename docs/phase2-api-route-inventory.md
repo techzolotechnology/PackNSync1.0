@@ -214,7 +214,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | POST | `/api/trips/:id/leave` | Signed-in user | — | `backend/src/routes/trip.routes.js:33` |
 | PUT | `/api/trips/:id/members/:userId` | Signed-in user | B59 | `backend/src/routes/trip.routes.js:34` |
 | GET | `/api/trips/:id/messages` | Signed-in user | B18, B19, B77 | `backend/src/routes/trip.routes.js:23` |
-| POST | `/api/trips/:id/messages/read` | Signed-in user | — | `backend/src/routes/trip.routes.js:24` |
+| POST | `/api/trips/:id/messages/read` | Signed-in user | B78 | `backend/src/routes/trip.routes.js:24` |
 | GET | `/api/trips/:id/place-ideas` | Guest or signed-in user | — | `backend/src/routes/itinerary.routes.js:81` |
 | POST | `/api/trips/:id/place-ideas` | Signed-in user | — | `backend/src/routes/itinerary.routes.js:82` |
 | DELETE | `/api/trips/:id/place-ideas/:ideaId` | Signed-in user | — | `backend/src/routes/itinerary.routes.js:83` |
