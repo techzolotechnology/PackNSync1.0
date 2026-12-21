@@ -267,4 +267,13 @@ must retain search as a bounded literal Prisma `contains` value and clamp/fall
 back pagination to safe positive limits. The test mocks Prisma; a disposable
 PostgreSQL payload probe remains a stronger separate check.
 
+### A52 — Private admin evidence route gate sweep (22 December 2026)
+
+The disposable-PostgreSQL HTTP runner sends anonymous and ordinary-user
+requests to the inspection list/detail/export/image/review routes, KYC
+document/rejection routes, private RC and identity-document file routes, and
+aircraft review/document routes. Each route must return 401 to an anonymous
+caller and 403 to a signed-in non-admin. The requests use synthetic IDs and do
+not attempt an authorized document read or modify a review record.
+
 - Concurrent KYC decision race — 21 December 2026: added B17 after five approval-versus-withdrawal races exposed a P2025/500 response from the losing admin approval. Approval and rejection now use conditional updateMany claims inside the existing transaction and return 409 if another action has already changed the pending row. Controller tests verify that a losing review does not write an audit, alter a vehicle, or delete evidence. Focused controller tests passed 19/19; workspace Vitest passed 414/414. On the disposable PostgreSQL 18.7 database with all 39 migrations, the expanded suite passed 48/48 twice; all ten races returned exactly one success and one conflict. Cleanup verified zero synthetic users, verification rows, and polls. No production service or data was used. This closes only this race condition; the broader Phase 2 matrix and virtual-device QA remain open.

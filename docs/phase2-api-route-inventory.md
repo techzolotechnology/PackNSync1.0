@@ -16,9 +16,9 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | POST | `/api/admin/ai-chats/search` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:73` |
 | DELETE | `/api/admin/announcements/:id` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:57` |
 | GET | `/api/admin/audit` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:340` |
-| GET | `/api/admin/aviation` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/aviation.routes.js:24` |
-| GET | `/api/admin/aviation/:vehicleId/documents/:kind` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/aviation.routes.js:26` |
-| PATCH | `/api/admin/aviation/:vehicleId/review` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/aviation.routes.js:25` |
+| GET | `/api/admin/aviation` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/aviation.routes.js:24` |
+| GET | `/api/admin/aviation/:vehicleId/documents/:kind` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/aviation.routes.js:26` |
+| PATCH | `/api/admin/aviation/:vehicleId/review` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/aviation.routes.js:25` |
 | GET | `/api/admin/blog/posts` | ADMIN + recent MFA (inherited from /api/admin) | A43, A44 | `backend/src/routes/blog.routes.js:84` |
 | PATCH | `/api/admin/blog/posts/:id` | ADMIN + recent MFA (inherited from /api/admin) | A45–A48 | `backend/src/routes/blog.routes.js:96` |
 | GET | `/api/admin/broadcasts` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:185` |
@@ -31,11 +31,11 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | POST | `/api/admin/earnings/:id/release` | ADMIN + recent MFA (inherited from /api/admin) | A26, A27 | `backend/src/routes/adminMoney.routes.js:67` |
 | POST | `/api/admin/earnings/release-due` | ADMIN + recent MFA (inherited from /api/admin) | A31–A34 | `backend/src/routes/adminMoney.routes.js:55` |
 | GET | `/api/admin/hosts` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:365` |
-| GET | `/api/admin/inspections` | ADMIN + recent MFA (inherited from /api/admin) | A49 | `backend/src/routes/adminInspections.routes.js:10` |
-| GET | `/api/admin/inspections/:bookingId` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminInspections.routes.js:11` |
-| GET | `/api/admin/inspections/:bookingId/export` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminInspections.routes.js:13` |
-| GET | `/api/admin/inspections/:bookingId/images/:imageId` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminInspections.routes.js:12` |
-| POST | `/api/admin/inspections/:bookingId/review` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminInspections.routes.js:14` |
+| GET | `/api/admin/inspections` | ADMIN + recent MFA (inherited from /api/admin) | A49, A52 | `backend/src/routes/adminInspections.routes.js:10` |
+| GET | `/api/admin/inspections/:bookingId` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/adminInspections.routes.js:11` |
+| GET | `/api/admin/inspections/:bookingId/export` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/adminInspections.routes.js:13` |
+| GET | `/api/admin/inspections/:bookingId/images/:imageId` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/adminInspections.routes.js:12` |
+| POST | `/api/admin/inspections/:bookingId/review` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/adminInspections.routes.js:14` |
 | DELETE | `/api/admin/messages/:id` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:38` |
 | GET | `/api/admin/offers` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOffers.routes.js:34` |
 | POST | `/api/admin/offers` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOffers.routes.js:77` |
@@ -45,7 +45,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | GET | `/api/admin/payments` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:642` |
 | POST | `/api/admin/payments/:id/refund` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:658` |
 | PUT | `/api/admin/pricing/premium-banner` | ADMIN + recent MFA (inherited from /api/admin) | A49 | `backend/src/routes/admin.routes.js:122` |
-| GET | `/api/admin/rc-files/:filename` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:778` |
+| GET | `/api/admin/rc-files/:filename` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/admin.routes.js:778` |
 | GET | `/api/admin/rentals/bookings` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:564` |
 | PATCH | `/api/admin/rentals/bookings/:id` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:585` |
 | GET | `/api/admin/rentals/listings` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:516` |
@@ -73,11 +73,11 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | PATCH | `/api/admin/vehicles/:id/images` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:112` |
 | PUT | `/api/admin/vehicles/:id/reject` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:803` |
 | PUT | `/api/admin/vehicles/:id/verify` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:802` |
-| GET | `/api/admin/verification-documents/:id` | ADMIN + recent MFA (inherited from /api/admin) | B10, B11 | `backend/src/routes/admin.routes.js:798` |
-| GET | `/api/admin/verification-files/:filename` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:785` |
+| GET | `/api/admin/verification-documents/:id` | ADMIN + recent MFA (inherited from /api/admin) | A52, B10, B11 | `backend/src/routes/admin.routes.js:798` |
+| GET | `/api/admin/verification-files/:filename` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/admin.routes.js:785` |
 | GET | `/api/admin/verifications` | ADMIN + recent MFA (inherited from /api/admin) | A49, B14 | `backend/src/routes/admin.routes.js:797` |
 | PUT | `/api/admin/verifications/:id/approve` | ADMIN + recent MFA (inherited from /api/admin) | B12, B13, B17 | `backend/src/routes/admin.routes.js:799` |
-| PUT | `/api/admin/verifications/:id/reject` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:800` |
+| PUT | `/api/admin/verifications/:id/reject` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/admin.routes.js:800` |
 | GET | `/api/admin/waitlist` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:58` |
 | GET | `/api/admin/wallet/stuck-topups` | ADMIN + recent MFA (inherited from /api/admin) | A35, A36 | `backend/src/routes/adminMoney.routes.js:95` |
 | POST | `/api/admin/wallet/topups/:id/recheck` | ADMIN + recent MFA (inherited from /api/admin) | A37, A38, A42 | `backend/src/routes/adminMoney.routes.js:106` |
