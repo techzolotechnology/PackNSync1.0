@@ -50,6 +50,21 @@ For every issue, capture a sanitized request summary, response status, before/af
 - Current-source Pixel 7 AVD attempt found a customer startup crash. This is a Phase 1 blocker and prevents Phase 2 execution.
 - No Phase 2 participant pilot or production security probe has been run.
 
+## CI coverage audit — 21 December 2026
+
+The successful isolated CI run proves the checks listed here passed on the recorded commit. It does not prove the full Phase 2 matrix.
+
+| Area | Evidence that ran | Remaining gap |
+| --- | --- | --- |
+| Authentication and sessions | Black-box invalid/expired/forged tokens, banned user, wrong OTP attempts, refresh replay/concurrency and logout replay; HTTP authorization/MFA checks | OTP email delivery and authenticated native-client behavior are not proven by these API fixtures |
+| URL/ID access control | Selected trip, nested expense, vehicle/booking, verification status, KYC document, approve/withdraw, and stale-admin-MFA cases | Not every route and every guest/member/owner/host/admin combination; no complete encoded-separator/traversal matrix |
+| SQL and input injection | SQL-shaped trip search/IDs and poll content/IDs, object input, mass-assignment, oversized body and synthetic document upload checks | Not exhaustive across every query/body field, sorting parameter, duplicate/encoded parameter, or API route |
+| KYC and private evidence | Disposable PostgreSQL flow checks consent, synthetic document sides, duplicate submission, reviewer access, audit, decision cleanup, RC expiry and notifications | Cloudinary is stubbed in memory; real provider ACL, region, backups, signed URL behavior, production deletion and logs are not tested |
+| Trip Pakki Hai and links | Poll privacy/rate limits, SQL-shaped data, ID tampering, invite rotation, web/app URL response and Android parser checks | No complete browser/AVD user journey, no installed Play-signed OS handoff, and no consented real-group sessions |
+| Abuse and operations | Auth and poll rate limits, request-size rejection, headers/CORS and selected concurrency/settlement regressions | Search/AI/upload/invite abuse budgets, dependency runtime monitoring, full-route ZAP scan, MobSF scan and production incident readiness remain unverified |
+
+Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki Hai acceptance thresholds are measured with consented groups. Do not use production data for attack testing.
+
 ## Follow-up work — 21 December 2026
 
 - Hardened `GET /api/trips` and `GET /api/trips/mine`: page must be 1–10,000, page size 1–50, search/destination at most 120 characters, and status/schedule must be known values. Invalid or repeated query parameters now return 400 before Prisma is called. This limits oversized reads and malformed query inputs without changing ordinary list behavior.
