@@ -123,6 +123,9 @@ async function seed() {
       messages: { create: { authorId: victim.id, fromAdmin: false, body: victimReportCanary } },
     },
   });
+  const victimSavedPlace = await prisma.userSavedPlace.create({
+    data: { userId: victim.id, placeId: `victim-place-${tag}`, name: 'Synthetic victim saved place', source: 'EXPLORE' },
+  });
   const victimWallet = await prisma.wallet.findUnique({ where: { userId: victim.id } });
   const topupOrderId = `topup_${tag}_victim`;
   await prisma.walletTransaction.create({ data: { walletId: victimWallet.id, type: 'TOPUP', amount: 2500, status: 'PENDING', provider: 'CASHFREE', referenceId: topupOrderId, description: 'Seeded pending top-up' } });
@@ -138,7 +141,7 @@ async function seed() {
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
     },
-    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, privateChatCanary, approvedChatCanary },
+    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, privateChatCanary, approvedChatCanary },
   };
 }
 
@@ -273,6 +276,14 @@ async function run(ctx) {
   r = await http('POST', `/reports/${fixtures.victimReportId}/messages`, { token: atk, body: { body: 'Unauthorized synthetic reply' } });
   const foreignReportReplyCount = await prisma.reportMessage.count({ where: { reportId: fixtures.victimReportId, body: 'Unauthorized synthetic reply' } });
   check({ id: 'B21', name: 'Changing a report URL ID cannot add a reply to another user report', category: 'access-control', severity: 'high', pass: r.status === 404 && foreignReportReplyCount === 0, detail: `status ${r.status}, unauthorized reply rows ${foreignReportReplyCount}` });
+  r = await http('DELETE', `/saved-places/${fixtures.victimSavedPlaceId}`, { token: atk });
+  const victimSavedPlaceAfterForeignDelete = await prisma.userSavedPlace.findUnique({ where: { id: fixtures.victimSavedPlaceId }, select: { userId: true } });
+  check({ id: 'B22', name: 'Changing a saved-place URL ID cannot delete another user place', category: 'access-control', severity: 'high', pass: r.status === 200 && victimSavedPlaceAfterForeignDelete?.userId === users.victim.id, detail: `status ${r.status}, victim place preserved ${victimSavedPlaceAfterForeignDelete?.userId === users.victim.id}` });
+  const injectedPlaceId = `attacker-place-${tag}`;
+  r = await http('POST', '/saved-places', { token: atk, body: { placeId: injectedPlaceId, name: 'Synthetic attacker saved place', userId: users.victim.id } });
+  const savedPlaceOwner = await prisma.userSavedPlace.findUnique({ where: { userId_placeId: { userId: users.attacker.id, placeId: injectedPlaceId } }, select: { userId: true } });
+  const victimInjectedPlace = await prisma.userSavedPlace.findUnique({ where: { userId_placeId: { userId: users.victim.id, placeId: injectedPlaceId } }, select: { id: true } });
+  check({ id: 'B23', name: 'Saved-place body cannot assign the record to another user', category: 'access-control', severity: 'high', pass: r.status === 201 && savedPlaceOwner?.userId === users.attacker.id && !victimInjectedPlace, detail: `status ${r.status}, owner comes from authenticated session ${savedPlaceOwner?.userId === users.attacker.id}, victim record absent ${!victimInjectedPlace}` });
   r = await http('GET', `/admin/verification-documents/${fixtures.victimPendingVerificationId}`, { token: atk });
   check({ id: 'B10', name: 'Normal user cannot fetch a private KYC document by URL ID', category: 'access-control', severity: 'high', pass: r.status === 403 && !r.text?.includes('sectest/private-document-placeholder'), detail: `status ${r.status}, synthetic storage reference hidden ${!r.text?.includes('sectest/private-document-placeholder')}` });
   r = await http('GET', `/admin/verification-documents/${fixtures.victimPendingVerificationId}`, { token: tokens.adminStaleMfa });

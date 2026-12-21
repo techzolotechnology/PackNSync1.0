@@ -51,9 +51,9 @@ it does not mean every route or role combination has been tested.
    separate route families.
 2. All high-risk rows above have a passing local black-box test that checks both
    HTTP behavior and database state where a write is attempted.
-3. ZAP passive/baseline and MobSF scans run only against an owned staging URL and
-   the current QA APKs. Target ownership and staging credentials must be
-   confirmed before scans; do not scan production or third-party providers.
+3. Run ZAP passive/baseline only against an owned staging URL. Run MobSF on
+   current QA APKs as a local static analysis. Confirm staging ownership before
+   ZAP; do not scan production or third-party providers.
 4. High/critical findings are fixed and retested; medium/low findings are either
    fixed or documented with a specific owner and rationale.
 5. Phase 1 gates remain separately required: clean synthetic KYC lifecycle,
@@ -63,11 +63,12 @@ it does not mean every route or role combination has been tested.
 
 ## Reproduction evidence already recorded
 
-- The current branch previously passed 65/65 assertions in
+- The current branch passed 67/67 assertions on 21 December 2026 in
   `security-tests/run-security-tests.mjs` against a loopback API and a fresh
   PostgreSQL 18.7 database with 39 migrations. That run included SQL injection,
-  URL/ID tampering, selected IDOR, role/MFA checks, payment integrity, private
-  upload, CORS, headers, oversized-body and rate-limit cases.
+  URL/ID tampering, selected IDOR including saved-place ownership, role/MFA
+  checks, payment integrity, private upload, CORS, headers, oversized-body and
+  rate-limit cases.
 - The disposable database was checked after cleanup: zero synthetic users,
   polls, poll votes and verification rows. The API and PostgreSQL process were
   stopped. No production or staging attack traffic was sent.
@@ -77,3 +78,6 @@ it does not mean every route or role combination has been tested.
 - This evidence is selective: it does not satisfy the complete route matrix or
   an external penetration-test certification. No owned staging origin is
   currently recorded for ZAP/MobSF.
+- The test API gained an `API_HOST` setting so a local run can bind to
+  `127.0.0.1`; the default remains `0.0.0.0` for hosted deployments. The tested
+  process was bound to loopback and stopped after the run.

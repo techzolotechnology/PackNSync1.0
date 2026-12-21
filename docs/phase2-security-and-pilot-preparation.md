@@ -360,3 +360,11 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Current verification: `npm test` passed **79 files / 492 tests**; `npm audit --omit=dev` found **0 known production dependency vulnerabilities**; `git diff --check` passed. These checks validate repository tests/dependency advisories and the documentation diff; they do not replace the previously recorded **65/65** loopback API suite or staging scans.
 - The local PostgreSQL server was stopped at this check. No new attack probes were sent. The known disposable-database **65/65** run remains the most recent black-box evidence; no production or staging data was touched.
 - Phase 2 remains open pending high-risk route-role coverage, authorized owned-staging ZAP/MobSF runs, and a consented real-group pilot with activation/retention measurement. Phase 1 remains open for its separately listed KYC, link and release evidence.
+
+## Saved-place IDOR and owner-assignment security probes — 21 December 2026
+
+- Added B22 and B23 to the disposable API runner. They attempt to delete another user's saved place by swapping the URL ID and to set the victim's `userId` in a saved-place request body. The victim row remains intact, and a newly created row is owned by the authenticated caller.
+- Made the API bind address configurable with `API_HOST`, preserving the hosted default while allowing controlled local security runs to bind to `127.0.0.1`.
+- Ran the full loopback API suite against the disposable PostgreSQL 18.7 database with all 39 migrations: **67/67 passed**. After runner cleanup, database inspection found only the baseline `app_settings` row; no synthetic account-owned data remained. API and PostgreSQL were stopped after the run.
+- `node --check` passed for the API and runner. The root suite passed **79 files / 492 tests**; `npm audit --omit=dev` reported **0 known production dependency vulnerabilities**; `git diff --check` passed. No production or staging requests were sent.
+- Phase 2 remains open: this increases saved-place coverage but does not complete the route-by-role matrix, staging ZAP/MobSF scans, or real-group pilot. Phase 1 gates remain separately open.

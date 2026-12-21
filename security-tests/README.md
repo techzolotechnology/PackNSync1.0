@@ -48,7 +48,7 @@ Case E3 sends a Cashfree-shaped webhook with no signature and asserts HTTP 401
 plus an unchanged wallet. It verifies the signature gate only; it does not
 exercise a validly signed webhook or prove provider-side order rechecking.
 
-The runner contains 53 black-box API assertions. The latest run passed 53/53 against a local throwaway PostgreSQL 18.7 database with all 39 project migrations applied. It includes refresh-token replay, private KYC queue/read/approval/withdrawal access control, verification-status URL tampering, private trip-chat IDOR, malformed trip-write inputs, and five admin-approval versus owner-withdrawal races. Every KYC race settled as one success and one conflict.
+The runner contains **67 black-box API assertions**. The latest recorded run passed 67/67 against a local throwaway PostgreSQL 18.7 database with all 39 project migrations applied. It includes ten anonymous-read probes, refresh-token replay, private KYC queue/read/approval/withdrawal access control, verification-status URL tampering, private trip-chat/report/saved-place IDOR, saved-place owner-ID mass assignment, malformed trip-write inputs, and five admin-approval versus owner-withdrawal races. Every KYC race settled as one success and one conflict. The evidence and known limitations are tracked in [`SECURITY_TEST_CASES.md`](./SECURITY_TEST_CASES.md).
 It does not cover every role/route, browser or native-app behavior,
 infrastructure configuration, or replace an independent penetration test.
 Never point it at production.
@@ -68,6 +68,7 @@ checks, not continuous monitoring.
 | `SEC_BASE` | `http://localhost:5077` | Base URL of the running API. |
 | `DATABASE_URL` | — | Test database (same one the server uses). |
 | `JWT_SECRET` | — | The server's JWT secret (to sign test tokens). |
+| `JWT_REFRESH_SECRET` | — | The server's refresh-token secret (required for rotation/replay checks). |
 | `SEC_KEEP` | unset | Set to `1` to keep seeded rows for debugging. |
 
 ## Output & exit code

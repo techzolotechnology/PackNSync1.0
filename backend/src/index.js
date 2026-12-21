@@ -64,6 +64,7 @@ const app = express();
 app.set('trust proxy', 1);
 const httpServer = http.createServer(app);
 const PORT = process.env.PORT || 3001;
+const HOST = process.env.API_HOST || '0.0.0.0';
 let hostSessionMigration = process.env.NODE_ENV === 'production' ? 'checking' : undefined;
 let hostSessionMigrationError;
 
@@ -315,12 +316,12 @@ if (process.env.NODE_ENV === 'production') {
   });
 }
 
-httpServer.listen(PORT, '0.0.0.0', () => {
+httpServer.listen(PORT, HOST, () => {
   const lan = Object.values(os.networkInterfaces())
     .flat()
     .find((net) => net?.family === 'IPv4' && !net.internal)?.address;
   console.log(`🚀 PickAndSync API running on http://localhost:${PORT}`);
-  if (lan) console.log(`📱 Android/other devices: http://${lan}:${PORT}/api`);
+  if (lan && (HOST === '0.0.0.0' || HOST === '::')) console.log(`📱 Android/other devices: http://${lan}:${PORT}/api`);
   const email = describeEmailConfig();
   console.log(`[mail] provider=${email.provider} region=${email.region} zeptomailApi=${email.zeptoMailApi} smtp=${email.smtp}`);
 });
