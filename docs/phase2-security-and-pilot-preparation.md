@@ -131,3 +131,11 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 
 - The user router also had no UUID guard for profile, trip-history, update, and delete routes. Added the existing shared guard on `:id` and route tests proving SQL-shaped IDs and malformed mutation IDs return 404 before controller access.
 - Focused user-route suite passed **2/2**; backend passed **61 files / 405 tests**; workspace passed **68 files / 445 tests**; `git diff --check` passed. This blocks malformed identifiers; valid-ID authorization still depends on the controller checks and needs broader role-by-route coverage.
+
+## Profile and trip-history authorization regression — 21 December 2026
+
+- Added controller-level tests for valid-ID profile access: another user does not receive email, phone, or emergency-contact values, while the profile owner can see their own values.
+- Added valid-ID IDOR regressions proving a non-admin cannot update or delete another account before any database write/account-deletion helper, and that another user's trip history is filtered to public trips for outsiders. Owners and admins retain the existing full approved-trip-history behavior.
+- Focused user-controller and user-route suites passed **7/7**; the complete backend suite passed **62 files / 410 tests**; the workspace suite passed **69 files / 450 tests**; `git diff --check` passed.
+- Static SQL review found no request-driven `$queryRawUnsafe` or `$executeRawUnsafe` invocation. The located unsafe calls run fixed SQL read from version-controlled migration files. This source review is not a full SQL-injection assessment.
+- Scope remains limited: no production attack traffic, complete API route/role matrix, approved staging ZAP run, Android MobSF scan, or consented Trip Pakki Hai pilot was performed. Phase 2 is still preparation-only until Phase 1 release/device/privacy gates are closed.
