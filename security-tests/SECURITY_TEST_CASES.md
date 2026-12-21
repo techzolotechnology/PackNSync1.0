@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **89 / 89 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
+Latest local disposable-PostgreSQL run: **92 / 92 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A27 cover admin payout route authorization, stale-MFA rejection, and concurrent exactly-once host-wallet credit; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
 
 ---
 
@@ -56,6 +56,9 @@ Latest local disposable-PostgreSQL run: **89 / 89 passing** on PostgreSQL 18.7 w
 | A22 | Race the same current TOTP against MFA verification for synthetic admin accounts. | Each account gets exactly one 200 and one 401; the step is consumed once. | critical |
 | A23 | Race backup-code regeneration with the same TOTP. | Exactly one request succeeds; only one replacement code set is persisted. | critical |
 | A24 | Race MFA disable against backup-code regeneration using the same TOTP. | Exactly one transition succeeds; stored MFA state matches that one winner. | critical |
+| A25 | Call `GET /admin/earnings` with a valid normal-user token. | 403; no payout records or aggregates are returned. | critical |
+| A26 | Release a synthetic host earning with an admin token whose MFA session is stale. | 403; earning remains pending and host wallet stays unchanged. | critical |
+| A27 | Race two fresh-MFA admin release requests for the same synthetic earning. | Exactly one succeeds and one conflicts; one released status, one wallet credit and one ledger row persist. | critical |
 
 ## B. Broken access control (IDOR / BOLA)
 

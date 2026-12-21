@@ -58,6 +58,8 @@ const exactCases = new Map([
     ['POST /api/admin/2fa/verify', 'A22'],
     ['POST /api/admin/2fa/backup-codes', 'A23, A24'],
     ['POST /api/admin/2fa/disable', 'A24'],
+    ['GET /api/admin/earnings', 'A25'],
+    ['POST /api/admin/earnings/:id/release', 'A26, A27'],
     ['GET /api/admin/stats', 'A10, C4'],
     ['GET /api/verifications/status', 'A11, B15'],
     ['POST /api/verifications/:id/withdraw', 'B16, B17'],

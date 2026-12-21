@@ -407,3 +407,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Changed MFA writes to compare-and-swap against the exact previously read TOTP step, secret, enabled state, or backup-code array. Session cookies/tokens are returned only after the atomic verification update succeeds. A22–A24 cover five concurrent TOTP replays, concurrent backup-code generation, and a disable-versus-backup-code race.
 - Full local PostgreSQL security suite passed **89/89**. OTP controller suite passed **17 tests**; backend Vitest **70 files / 450 tests**; root Vitest **79 files / 496 tests**. Database cleanup was verified across all 63 Prisma models with only baseline `AppSetting=1` remaining. No production account or live admin was involved.
 - Phase 2 remains open: route-role coverage is selective, and owned-staging ZAP/MobSF scans, wider MFA recovery/abuse tests, and other listed gates remain outstanding.
+
+## Admin payout authorization follow-up — 21 December 2026
+
+- Added A25–A27 to test a normal-user read of the admin earnings route, stale-MFA payout rejection, and two concurrent fresh-MFA attempts to release the same synthetic earning.
+- The black-box API suite passed **92/92** on a loopback-only API backed by disposable PostgreSQL 18.7 after all 39 migrations. The payout race yielded one success and one conflict; database read-back confirmed `RELEASED`, exactly one 1,234-unit host wallet credit, and exactly one matching ledger row. No real payment provider or production data was used.
+- Remaining gaps include the rest of the admin money route matrix, other high-risk routes, browser and native input/upload testing, authorized owned-staging ZAP/MobSF, Phase 1 release gates, and the consented group pilot. Phase 2 remains open.
