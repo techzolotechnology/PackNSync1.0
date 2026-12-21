@@ -46,9 +46,9 @@ Latest local disposable-PostgreSQL run: **48 / 48 passing, repeated twice agains
 
 | ID | Attack | Expected secure result | Severity |
 |----|--------|------------------------|----------|
-| B1 | As attacker, pay for a **victim's** confirmed booking (`POST /rentals/bookings/:id/pay`). | 403/404; no charge. | critical |
-| B2 | Cancel a victim's booking. | 403/404. | high |
-| B3 | As the renter, confirm your own booking as if you were the host (`PATCH …/respond`). | 403/404. | high |
+| B1 | As attacker, pay for a **victim's** confirmed booking (`POST /rentals/bookings/:id/pay`). | 403; booking remains confirmed, victim wallet is unchanged, and no spend or payment row is created. | critical |
+| B2 | Cancel a victim's pending booking. | 403; booking remains pending. | high |
+| B3 | As the renter, confirm your own pending booking as if you were the host (`PATCH …/respond`). | 403; booking remains pending. | high |
 | B4 | Edit another user's profile (`PUT /users/:id`). | 403. | high |
 | B5 | Edit another user's vehicle (`PUT /vehicles/:id`). | 403/404. | high |
 | B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404. | high |

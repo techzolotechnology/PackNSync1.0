@@ -97,6 +97,7 @@ async function seed() {
   const atk = await makeVehicleAndListing(attacker, 'ATK');
   const vic = await makeVehicleAndListing(victim, 'VIC');
   const attackerBooking = await makeBooking(vic.listing, attacker, 'CONFIRMED');
+  const attackerPendingBooking = await makeBooking(vic.listing, attacker, 'PENDING');
   const victimBooking = await makeBooking(atk.listing, victim, 'PENDING');
   const victimConfirmed = await makeBooking(atk.listing, victim, 'CONFIRMED');
   const trip = await prisma.trip.create({ data: { title: 'Victim private trip', destination: 'Nowhere', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 5 * day), maxParticipants: 6, status: 'OPEN', isPublic: false, organizerId: victim.id } });
@@ -120,7 +121,7 @@ async function seed() {
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
     },
-    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerExpenseId: attackerExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id },
+    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerExpenseId: attackerExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id },
   };
 }
 
@@ -190,12 +191,27 @@ async function run(ctx) {
   check({ id: 'A9', name: 'Logout clears the refresh token and blocks its replay', category: 'auth', severity: 'critical', pass: logoutResponse.status === 200 && replayAfterLogout.status === 401 && refreshCleared, detail: `logout ${logoutResponse.status}, replay ${replayAfterLogout.status}, stored token cleared ${refreshCleared}` });
 
   // B. Broken access control (IDOR / BOLA)
+  const victimWalletBeforePay = await prisma.wallet.findUnique({ where: { userId: users.victim.id } });
+  const victimSpendCountBeforePay = await prisma.walletTransaction.count({ where: { walletId: victimWalletBeforePay.id, type: 'SPEND' } });
+  const victimPaymentCountBeforePay = await prisma.payment.count({ where: { userId: users.victim.id } });
   r = await http('POST', `/rentals/bookings/${fixtures.victimConfirmedBookingId}/pay`, { token: atk, body: { method: 'wallet' } });
-  check({ id: 'B1', name: "Cannot pay another user's booking", category: 'access-control', severity: 'critical', pass: [403, 404].includes(r.status), detail: `status ${r.status}` });
+  const victimConfirmedAfterPay = await prisma.rentalBooking.findUnique({ where: { id: fixtures.victimConfirmedBookingId }, select: { status: true } });
+  const victimWalletAfterPay = await prisma.wallet.findUnique({ where: { userId: users.victim.id } });
+  const victimSpendCountAfterPay = await prisma.walletTransaction.count({ where: { walletId: victimWalletBeforePay.id, type: 'SPEND' } });
+  const victimPaymentCountAfterPay = await prisma.payment.count({ where: { userId: users.victim.id } });
+  const victimPaymentUntouched = r.status === 403 && victimConfirmedAfterPay?.status === 'CONFIRMED'
+    && victimWalletAfterPay?.balance === victimWalletBeforePay.balance
+    && victimSpendCountAfterPay === victimSpendCountBeforePay
+    && victimPaymentCountAfterPay === victimPaymentCountBeforePay;
+  check({ id: 'B1', name: "Cannot pay another user's booking or mutate its payment state", category: 'access-control', severity: 'critical', pass: victimPaymentUntouched, detail: `status ${r.status}, booking ${victimConfirmedAfterPay?.status}, wallet unchanged ${victimWalletAfterPay?.balance === victimWalletBeforePay.balance}, spends ${victimSpendCountBeforePay}->${victimSpendCountAfterPay}, payments ${victimPaymentCountBeforePay}->${victimPaymentCountAfterPay}` });
+  const victimBookingBeforeCancel = await prisma.rentalBooking.findUnique({ where: { id: fixtures.victimBookingId }, select: { status: true } });
   r = await http('PATCH', `/rentals/bookings/${fixtures.victimBookingId}/cancel`, { token: atk });
-  check({ id: 'B2', name: "Cannot cancel another user's booking", category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status), detail: `status ${r.status}` });
-  r = await http('PATCH', `/rentals/bookings/${fixtures.attackerBookingId}/respond`, { token: atk, body: { status: 'CONFIRMED' } });
-  check({ id: 'B3', name: 'Renter cannot self-confirm as the host', category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status), detail: `status ${r.status}` });
+  const victimBookingAfterCancel = await prisma.rentalBooking.findUnique({ where: { id: fixtures.victimBookingId }, select: { status: true } });
+  check({ id: 'B2', name: "Cannot cancel another user's booking or change its status", category: 'access-control', severity: 'high', pass: r.status === 403 && victimBookingBeforeCancel?.status === 'PENDING' && victimBookingAfterCancel?.status === 'PENDING', detail: `status ${r.status}, booking ${victimBookingBeforeCancel?.status}->${victimBookingAfterCancel?.status}` });
+  const attackerPendingBeforeConfirm = await prisma.rentalBooking.findUnique({ where: { id: fixtures.attackerPendingBookingId }, select: { status: true } });
+  r = await http('PATCH', `/rentals/bookings/${fixtures.attackerPendingBookingId}/respond`, { token: atk, body: { status: 'CONFIRMED' } });
+  const attackerPendingAfterConfirm = await prisma.rentalBooking.findUnique({ where: { id: fixtures.attackerPendingBookingId }, select: { status: true } });
+  check({ id: 'B3', name: 'Renter cannot self-confirm as host or change booking status', category: 'access-control', severity: 'high', pass: r.status === 403 && attackerPendingBeforeConfirm?.status === 'PENDING' && attackerPendingAfterConfirm?.status === 'PENDING', detail: `status ${r.status}, booking ${attackerPendingBeforeConfirm?.status}->${attackerPendingAfterConfirm?.status}` });
   r = await http('PUT', `/users/${users.victim.id}`, { token: atk, body: { name: 'Hacked' } });
   check({ id: 'B4', name: "Cannot edit another user's profile", category: 'access-control', severity: 'high', pass: r.status === 403, detail: `status ${r.status}` });
   r = await http('PUT', `/vehicles/${fixtures.victimVehicleId}`, { token: atk, body: { make: 'Stolen' } });
