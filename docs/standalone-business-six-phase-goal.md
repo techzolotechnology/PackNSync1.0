@@ -4,7 +4,7 @@
 
 **Current status:** Phase 1 remains active. The proposed KYC changes are in open draft PR [#72](https://github.com/techzolotechnology/PackNSync1.0/pull/72) and are not live. The separate share Worker is deployed and currently passes its live route checks.
 
-**Latest Android evidence (21 Dec 2026):** Current-source customer and host debug QA APKs were built and installed on `emulator-5554`; customer home and host sign-in rendered, and each launch offer dialog could be dismissed. The available AVD identifies as generic `sdk_gphone64_x86_64`, not a verified Pixel 7 image. No OTP, authenticated account, upload or payment flow was exercised. These debug artifacts are QA-only and were not submitted to Play Console. This supersedes earlier native-startup/build failures for basic launch only. Phase 1 remains active; OTP delivery, signed-in flows, legal/privacy review, production KYC/storage gates and Play-signed app-link handoff remain open.
+**Latest Android evidence (22 Dec 2026):** GitHub Actions run [50884404388](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50884404388) produced current-branch customer and host QA APKs from `344c3ec`. Both installed on `emulator-5554` and reached their resumed main activities; sampled logcat showed no fatal exception. The AVD reports `sdk_gphone64_x86_64` / Android 16 (the emulator configured for this work), so this is not evidence from a physical Pixel 7. The builds are QA-only and were not submitted to Play Console. No OTP, authenticated account, KYC upload, payment, or Play-signed app-link flow was exercised. Phase 1 remains active; legal/privacy review, production KYC/storage gates and Play-signed app-link handoff remain open.
 
 ## Gate 0 — Required product changes
 
