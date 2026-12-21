@@ -175,3 +175,10 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Added UUID guards for admin inspection booking and image IDs. Admin inspection APIs remain mounted behind their existing parent authentication/MFA middleware; this change only rejects malformed path values before the review handlers.
 - Route tests verify malformed IDs do not reach the image/document handlers and valid UUIDs are forwarded. They do not exercise admin authentication/MFA themselves.
 - Focused inspection-route suite passed **2/2**; complete backend passed **67 files / 422 tests**; workspace passed **74 files / 462 tests**; `git diff --check` passed.
+
+## Local security-tooling refresh — 21 December 2026
+
+- `npm audit --omit=dev` reports **0 production dependency vulnerabilities** on this workspace revision.
+- The ZAP target safety guard passed **10/10** local tests. ZAP and MobSF executables/configuration are not present in this workstation environment, and no owned staging target has been confirmed, so no scan was started.
+- No local PostgreSQL server, Docker/Podman runtime, or PostgreSQL CLI is available for a fresh disposable-database black-box run in this environment. The route-level suites above are green; the workflow's PostgreSQL-backed run remains the next authoritative database evidence.
+- No mobile source changed in this audit pass. No Android build was generated; the standing virtual-device preference remains in force for the next approved QA build.
