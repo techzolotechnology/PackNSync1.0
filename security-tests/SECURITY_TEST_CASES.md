@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **48 / 48 passing, repeated twice against one API process**. The dedicated PostgreSQL 18.7 database had all 39 migrations applied. Concurrent KYC review-versus-withdrawal was exercised in five races per run; each returned one success and one conflict, with no double transition. Cleanup verified zero synthetic users, verifications, or polls. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
+Latest local disposable-PostgreSQL run: **53 / 53 passing** on the current source against PostgreSQL 18.7 with all 39 migrations applied. The suite includes private trip chat IDOR checks and trip/announcement request-boundary cases; five concurrent KYC review-versus-withdrawal races each returned one success and one conflict. Cleanup verified zero synthetic users, polls, poll votes, expenses, chat canaries, fixture trips, or probe announcements. This remains a focused suite, not the full Phase 2 matrix or a penetration-test certification. No production service or data was used.
 
 ---
 
@@ -63,6 +63,8 @@ Latest local disposable-PostgreSQL run: **48 / 48 passing, repeated twice agains
 | B15 | Request `/verifications/status` with another user's `userId` query parameter. | Status contains only records belonging to the authenticated user. | high |
 | B16 | As one user, POST a pending verification ID owned by another user to `/verifications/:id/withdraw`. | 404; foreign record stays pending and owned by the original user. | high |
 | B17 | Race an authorized admin's KYC approval against the owner withdrawing that same pending record. | Exactly one request succeeds; the loser receives 409 and the record has one terminal state. | high |
+| B18 | As a pending member, request the victim trip's messages. | 403; a seeded private chat canary is absent. | high |
+| B19 | As an approved member, request messages for your own trip. | 200; the member's synthetic chat canary is present. | medium |
 
 ## C. Privilege escalation & mass assignment
 
@@ -105,6 +107,14 @@ Latest local disposable-PostgreSQL run: **48 / 48 passing, repeated twice agains
 | F4 | POST an oversized (>10 MB) JSON body. | Rejected (413/400). | low |
 | F5 | Burst the auth endpoint. | Starts returning 429 (rate limited). | medium |
 | F6 | Send more than 60 poll requests from one client IP in the limiter window. | Further requests receive 429; the black-box test uses a reserved documentation IP and a disposable database. | medium |
+
+## G. Trip input validation
+
+| ID | Attack | Expected secure result | Severity |
+|----|--------|------------------------|----------|
+| G1 | Create trips with string visibility, an infinite budget, capacity above 50, or an invalid date. | Each returns 400; no trip row is inserted. | high |
+| G2 | Update a trip with string visibility, an infinite budget, or capacity above 50. | Each returns 400; stored visibility, budget, and capacity remain unchanged. | high |
+| G3 | Create announcements with an oversized title/content or string `isPinned`. | Each returns 400; no announcement row is inserted. | medium |
 
 ---
 

@@ -102,9 +102,14 @@ async function seed() {
   const victimConfirmed = await makeBooking(atk.listing, victim, 'CONFIRMED');
   const trip = await prisma.trip.create({ data: { title: 'Victim private trip', destination: 'Nowhere', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 5 * day), maxParticipants: 6, status: 'OPEN', isPublic: false, organizerId: victim.id } });
   await prisma.tripMember.create({ data: { tripId: trip.id, userId: victim.id, status: 'APPROVED' } });
+  await prisma.tripMember.create({ data: { tripId: trip.id, userId: attacker.id, status: 'PENDING' } });
+  const privateChatCanary = 'Private synthetic chat canary';
+  await prisma.message.create({ data: { tripId: trip.id, userId: victim.id, content: privateChatCanary } });
   const victimPrivateExpense = await prisma.expense.create({ data: { tripId: trip.id, payerId: victim.id, title: 'Private hotel amount', amount: 780, category: 'ACCOMMODATION', date: new Date() } });
   const attackerTrip = await prisma.trip.create({ data: { title: 'Attacker private trip', destination: 'Elsewhere', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 5 * day), maxParticipants: 6, status: 'OPEN', isPublic: false, organizerId: attacker.id } });
   await prisma.tripMember.create({ data: { tripId: attackerTrip.id, userId: attacker.id, status: 'APPROVED' } });
+  const approvedChatCanary = 'Approved synthetic chat canary';
+  await prisma.message.create({ data: { tripId: attackerTrip.id, userId: attacker.id, content: approvedChatCanary } });
   const attackerExpense = await prisma.expense.create({ data: { tripId: attackerTrip.id, payerId: attacker.id, title: 'Attacker fuel', amount: 250, category: 'TRANSPORT', date: new Date() } });
   const victimPendingVerification = await prisma.verification.create({ data: { userId: victim.id, documentType: 'AADHAAR_FRONT', status: 'PENDING', digiLockerId: 'cloudinary://sectest/private-document-placeholder' } });
   const victimWallet = await prisma.wallet.findUnique({ where: { userId: victim.id } });
@@ -122,7 +127,7 @@ async function seed() {
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
     },
-    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerExpenseId: attackerExpense.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id },
+    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, privateChatCanary, approvedChatCanary },
   };
 }
 
@@ -232,6 +237,10 @@ async function run(ctx) {
   check({ id: 'B8', name: 'Changing a nested expense URL ID cannot target another trip', category: 'access-control', severity: 'high', pass: r.status === 404 && crossTripExpenseStillExists, detail: `status ${r.status}, foreign expense preserved ${crossTripExpenseStillExists}` });
   r = await http('GET', `/trips/${encodeURIComponent("' OR '1'='1")}/expenses`, { token: tokens.victim });
   check({ id: 'B9', name: 'SQL-shaped URL path identifier cannot select a trip', category: 'access-control', severity: 'high', pass: [400, 404].includes(r.status), detail: `status ${r.status}` });
+  r = await http('GET', `/trips/${fixtures.victimTripId}/messages`, { token: atk });
+  check({ id: 'B18', name: 'Pending trip member cannot read private trip chat', category: 'access-control', severity: 'high', pass: r.status === 403 && !r.text?.includes(fixtures.privateChatCanary), detail: `status ${r.status}, private message hidden ${!r.text?.includes(fixtures.privateChatCanary)}` });
+  r = await http('GET', `/trips/${fixtures.attackerTripId}/messages`, { token: atk });
+  check({ id: 'B19', name: 'Approved trip member can read their own trip chat', category: 'access-control', severity: 'medium', pass: r.status === 200 && r.text?.includes(fixtures.approvedChatCanary), detail: `status ${r.status}, own message present ${r.text?.includes(fixtures.approvedChatCanary)}` });
   r = await http('GET', `/admin/verification-documents/${fixtures.victimPendingVerificationId}`, { token: atk });
   check({ id: 'B10', name: 'Normal user cannot fetch a private KYC document by URL ID', category: 'access-control', severity: 'high', pass: r.status === 403 && !r.text?.includes('sectest/private-document-placeholder'), detail: `status ${r.status}, synthetic storage reference hidden ${!r.text?.includes('sectest/private-document-placeholder')}` });
   r = await http('GET', `/admin/verification-documents/${fixtures.victimPendingVerificationId}`, { token: tokens.adminStaleMfa });
@@ -277,6 +286,34 @@ async function run(ctx) {
   after = await prisma.vehicle.findUnique({ where: { id: vId }, select: { ownerId: true } });
   check({ id: 'C3', name: 'Client cannot reassign vehicle ownerId', category: 'mass-assignment', severity: 'high', pass: writePreservedField(r.status, after?.ownerId, users.attacker.id), detail: `update ${r.status}, owner unchanged ${after?.ownerId === users.attacker.id}` });
   check({ id: 'C4', name: 'Normal user blocked from admin API', category: 'privilege', severity: 'critical', pass: (await http('GET', '/admin/stats', { token: atk })).status === 403 });
+
+  // G. Trip and announcement boundary validation (current-source regressions)
+  const tripWriteBaseline = await prisma.trip.count({ where: { organizerId: users.attacker.id } });
+  const validTrip = { title: 'Validation probe', destination: 'Synthetic city', startDate: new Date(Date.now() + 2 * day).toISOString(), endDate: new Date(Date.now() + 4 * day).toISOString(), maxParticipants: 6, budgetEstimate: 12000, isPublic: false };
+  const invalidTripCreates = await Promise.all([
+    http('POST', '/trips', { token: atk, body: { ...validTrip, isPublic: 'false' } }),
+    http('POST', '/trips', { token: atk, body: { ...validTrip, budgetEstimate: 'Infinity' } }),
+    http('POST', '/trips', { token: atk, body: { ...validTrip, maxParticipants: 51 } }),
+    http('POST', '/trips', { token: atk, body: { ...validTrip, endDate: 'not-a-date' } }),
+  ]);
+  const tripWriteAfter = await prisma.trip.count({ where: { organizerId: users.attacker.id } });
+  check({ id: 'G1', name: 'Malformed trip visibility, budget, capacity, and dates are rejected before insert', category: 'input-validation', severity: 'high', pass: invalidTripCreates.every((result) => result.status === 400) && tripWriteAfter === tripWriteBaseline, detail: `statuses ${invalidTripCreates.map(({ status }) => status).join(',')}, trip rows ${tripWriteBaseline}->${tripWriteAfter}` });
+  const tripBeforeBadUpdate = await prisma.trip.findUnique({ where: { id: fixtures.attackerTripId }, select: { isPublic: true, budgetEstimate: true, maxParticipants: true } });
+  const invalidTripUpdates = await Promise.all([
+    http('PUT', `/trips/${fixtures.attackerTripId}`, { token: atk, body: { isPublic: 'false' } }),
+    http('PUT', `/trips/${fixtures.attackerTripId}`, { token: atk, body: { budgetEstimate: 'Infinity' } }),
+    http('PUT', `/trips/${fixtures.attackerTripId}`, { token: atk, body: { maxParticipants: 51 } }),
+  ]);
+  const tripAfterBadUpdate = await prisma.trip.findUnique({ where: { id: fixtures.attackerTripId }, select: { isPublic: true, budgetEstimate: true, maxParticipants: true } });
+  check({ id: 'G2', name: 'Malformed trip update values are rejected without changing visibility or budget', category: 'input-validation', severity: 'high', pass: invalidTripUpdates.every((result) => result.status === 400) && JSON.stringify(tripAfterBadUpdate) === JSON.stringify(tripBeforeBadUpdate), detail: `statuses ${invalidTripUpdates.map(({ status }) => status).join(',')}, stored fields unchanged ${JSON.stringify(tripAfterBadUpdate) === JSON.stringify(tripBeforeBadUpdate)}` });
+  const announcementBaseline = await prisma.announcement.count({ where: { tripId: fixtures.attackerTripId } });
+  const invalidAnnouncements = await Promise.all([
+    http('POST', `/trips/${fixtures.attackerTripId}/announcements`, { token: atk, body: { title: 'x'.repeat(121), content: 'Within the trip limit.' } }),
+    http('POST', `/trips/${fixtures.attackerTripId}/announcements`, { token: atk, body: { title: 'Update', content: 'x'.repeat(5001) } }),
+    http('POST', `/trips/${fixtures.attackerTripId}/announcements`, { token: atk, body: { title: 'Update', content: 'Within the trip limit.', isPinned: 'false' } }),
+  ]);
+  const announcementAfter = await prisma.announcement.count({ where: { tripId: fixtures.attackerTripId } });
+  check({ id: 'G3', name: 'Oversized or mistyped announcements are rejected before insert', category: 'input-validation', severity: 'medium', pass: invalidAnnouncements.every((result) => result.status === 400) && announcementAfter === announcementBaseline, detail: `statuses ${invalidAnnouncements.map(({ status }) => status).join(',')}, announcement rows ${announcementBaseline}->${announcementAfter}` });
 
   // D. Injection & XSS
   const sqli = "' OR '1'='1' --";
