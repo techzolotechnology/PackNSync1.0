@@ -36,6 +36,15 @@ For every issue, capture a sanitized request summary, response status, before/af
 4. Ask participants what was confusing, what they did outside PickAndSync, and whether they would use the flow for their next group trip.
 5. Review results weekly. Fix severe blockers before recruiting more groups; do not claim product-market fit from a small pilot.
 
+### Proposed directional go/no-go thresholds
+
+- Use 10 groups if available; with fewer than 10, treat all results as usability evidence only.
+- **Activation:** at least 6 of 10 groups receive two or more votes within 48 hours of poll creation.
+- **Decision utility:** at least 4 of 10 groups reach their stated target and open the expense splitter before their poll closes.
+- **Repeat intent:** at least 5 of 10 organizers say they would use the flow for their next group trip; separately record actual repeat use during a 30-day follow-up.
+- **Safety:** zero severe privacy leaks, unauthorized access, or incorrect cost calculations. Any severe incident pauses recruitment and triggers remediation.
+- These are pilot thresholds, not market benchmarks. Keep the group-level outcome sheet consented and pseudonymous; do not send poll IDs, names, emails, vote text, or budgets to analytics. If a threshold misses, interview participants and iterate before widening distribution.
+
 ## Completion criteria
 
 - Phase 1 release and AVD gates pass first, including customer and host startup, relevant public flows, share-link behavior, and required privacy/legal/storage gates.
