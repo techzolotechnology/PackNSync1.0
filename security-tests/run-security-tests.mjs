@@ -578,6 +578,15 @@ async function run(ctx) {
   r = await http('PATCH', `/admin/businesses/${users.admin.id}/review`, { token: tokens.adminFreshMfa, body: { status: 'APPROVED', expectedVersion: 1, reviewNotes: 'Synthetic self-review attempt' } });
   const adminBusinessAfterSelfReview = await prisma.rentalBusinessProfile.findUnique({ where: { userId: users.admin.id }, select: { status: true, version: true, reviewedBy: true } });
   check({ id: 'B56', name: 'Admin cannot review their own rental business', category: 'privilege', severity: 'high', pass: r.status === 403 && adminBusinessAfterSelfReview?.status === 'PENDING' && adminBusinessAfterSelfReview.version === 1 && adminBusinessAfterSelfReview.reviewedBy === null, detail: `status ${r.status}, admin's own pending profile unchanged ${adminBusinessAfterSelfReview?.status === 'PENDING' && adminBusinessAfterSelfReview.version === 1}` });
+  const businessReviewRace = await Promise.all([
+    http('PATCH', `/admin/businesses/${users.attacker.id}/review`, { token: tokens.adminFreshMfa, body: { status: 'APPROVED', expectedVersion: 1, reviewNotes: 'Synthetic race approval' } }),
+    http('PATCH', `/admin/businesses/${users.attacker.id}/review`, { token: tokens.adminFreshMfa, body: { status: 'REJECTED', expectedVersion: 1, reviewNotes: 'Synthetic race rejection' } }),
+  ]);
+  const businessReviewRaceSuccesses = businessReviewRace.filter((response) => response.status === 200).length;
+  const businessReviewRaceConflicts = businessReviewRace.filter((response) => response.status === 409).length;
+  const businessAfterReviewRace = await prisma.rentalBusinessProfile.findUnique({ where: { userId: users.attacker.id }, select: { status: true, version: true, reviewedBy: true, reviewNotes: true } });
+  const businessReviewRaceStateValid = ['APPROVED', 'REJECTED'].includes(businessAfterReviewRace?.status) && businessAfterReviewRace.version === 2 && businessAfterReviewRace.reviewedBy === users.admin.id && businessAfterReviewRace.reviewNotes.startsWith('Synthetic race ');
+  check({ id: 'B57', name: 'Concurrent business reviews allow exactly one version transition', category: 'business-logic', severity: 'high', pass: businessReviewRaceSuccesses === 1 && businessReviewRaceConflicts === 1 && businessReviewRaceStateValid, detail: `successes ${businessReviewRaceSuccesses}, conflicts ${businessReviewRaceConflicts}, one review version persisted ${businessReviewRaceStateValid}` });
   r = await http('GET', `/trips/${fixtures.victimTripId}/expenses`, { token: atk });
   check({ id: 'B7', name: 'Non-member cannot read private trip expenses or amount data', category: 'access-control', severity: 'high', pass: [403, 404].includes(r.status) && !r.text?.includes('Private hotel amount') && !r.text?.includes('780'), detail: `status ${r.status}, private expense title hidden ${!r.text?.includes('Private hotel amount')}, amount hidden ${!r.text?.includes('780')}` });
   r = await http('DELETE', `/trips/${fixtures.victimTripId}/expenses/${fixtures.attackerExpenseId}`, { token: tokens.victim });
