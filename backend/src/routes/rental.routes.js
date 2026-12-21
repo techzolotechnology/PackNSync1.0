@@ -15,8 +15,12 @@ import { requireAdminMfa } from '../middleware/adminMfa.middleware.js';
 import { createDriverReview, getDriverReviews } from '../controllers/driverReview.controller.js';
 import { authenticate, optionalAuth } from '../middleware/auth.middleware.js';
 import { getHostListings, updateHostListing } from '../controllers/hostListing.controller.js';
+import { uuidRouteParam } from '../middleware/uuidRouteParam.js';
 
 export const rentalRouter = Router();
+rentalRouter.param('id', uuidRouteParam('Rental resource not found.'));
+rentalRouter.param('userId', uuidRouteParam('Driver not found.'));
+rentalRouter.param('imageId', uuidRouteParam('Inspection image not found.'));
 
 rentalRouter.post('/listings', authenticate, createListing);
 rentalRouter.get('/listings', getListings);

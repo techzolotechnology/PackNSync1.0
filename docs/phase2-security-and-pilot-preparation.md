@@ -151,3 +151,10 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Added the shared UUID guard to the KYC verification router's `:id` parameter. Malformed, SQL-shaped, and traversal-shaped withdrawal IDs now return 404 before owner-scoped controller/database work.
 - Route tests also prove a valid UUID reaches the existing owner-scoped withdrawal handler. This only proves route parsing and handler dispatch; it does not claim a production KYC storage or deletion test.
 - Focused verification and expense route suites passed **13/13**; the complete backend suite passed **63 files / 413 tests**; the workspace suite passed **70 files / 453 tests**; `git diff --check` passed.
+
+## Rental route identifier validation — 21 December 2026
+
+- Added shared UUID guards for rental/listing/booking IDs, driver IDs, and inspection-image IDs. Malformed or SQL-shaped URL values now stop before payment, booking, or document-image handlers.
+- Added route tests that prove these invalid IDs never reach handlers and a valid booking UUID still reaches the existing cancellation authorization path. The existing controller/black-box tests remain responsible for proving owner/host/payer decisions.
+- Focused rental route suite passed **2/2**; full backend suite passed **64 files / 415 tests**; workspace suite passed **71 files / 455 tests**; `git diff --check` passed.
+- This adds parsing coverage for selected rentals endpoints; no live booking/payment, inspection document, staging ZAP, or all-role IDOR test was performed.
