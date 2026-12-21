@@ -358,3 +358,11 @@ trips, hosts, vehicles, rental listings and bookings, wallet transactions,
 audit records, reports, and website-growth data. Each route must reject
 anonymous requests (401), regular-user requests (403), and admin tokens with
 stale MFA (403). The probes do not perform admin reads or mutations.
+
+### B75 — Admin user search treats SQL-shaped input literally
+
+The disposable-PostgreSQL HTTP runner sends a SQL-shaped search string containing
+the unique synthetic test tag through an authorized fresh-MFA admin request.
+Because the literal string does not exist in any seeded user's profile, the
+expected result is an empty list and zero total rows. A widened result indicates
+query construction or filtering behavior that needs investigation.

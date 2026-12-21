@@ -381,6 +381,10 @@ async function run(ctx) {
   const adminReadGatesPass = adminReadGateResults.every((result) => result.anonymous === 401 && result.regularUser === 403 && result.staleMfa === 403);
   check({ id: 'B74', name: 'Sensitive admin read routes require an authenticated admin with recent MFA', category: 'privilege', severity: 'critical', pass: adminReadGatesPass, detail: adminReadGateResults.map(({ path, anonymous, regularUser, staleMfa }) => `${path}=${anonymous}/${regularUser}/${staleMfa}`).join(', ') });
 
+  const sqlShapedUserSearch = await http('GET', `/admin/users?search=${encodeURIComponent(`${tag}' OR '1'='1`)}`, { token: tokens.adminFreshMfa });
+  const sqlShapedUserRows = sqlShapedUserSearch.json?.data || [];
+  check({ id: 'B75', name: 'Admin user search treats SQL-shaped input as literal text', category: 'injection', severity: 'high', pass: sqlShapedUserSearch.status === 200 && sqlShapedUserRows.length === 0 && sqlShapedUserSearch.json?.pagination?.total === 0, detail: `status ${sqlShapedUserSearch.status}; returned rows ${sqlShapedUserRows.length}; total ${sqlShapedUserSearch.json?.pagination?.total}` });
+
   // A. Authentication & session
   check({ id: 'A1', name: 'Protected route rejects no token', category: 'auth', severity: 'high', pass: (await http('GET', '/wallet')).status === 401 });
   const protectedRouteProbes = [
