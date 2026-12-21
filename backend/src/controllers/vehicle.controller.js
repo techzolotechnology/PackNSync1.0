@@ -3,7 +3,6 @@ import { AppError } from '../utils/AppError.js';
 import {
     assertFullyVerified,
     assertPolicyAccepted,
-    assertVehicleVerified,
 } from '../utils/verificationHelpers.js';
 import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
 import { publicFileUrl } from '../utils/publicUrl.js';
@@ -11,6 +10,59 @@ import { normalizeVehicleType, isTwoWheelerType } from '../utils/vehicleCategori
 import { aircraftInput } from '../utils/aviation.js';
 
 export { normalizeVehicleType, isTwoWheelerType };
+
+const VEHICLE_UPLOAD_NAME = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.jpg$/i;
+
+function apiUploadOrigin(req) {
+    const configured = (process.env.API_PUBLIC_URL || '').replace(/\/api\/?$/i, '').replace(/\/$/, '');
+    if (configured) {
+        try { return new URL(configured).origin; } catch { return null; }
+    }
+    const host = req.get?.('x-forwarded-host') || req.get?.('host');
+    const protocol = (req.get?.('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+    if (!host) return null;
+    try { return new URL(`${protocol}://${host}`).origin; } catch { return null; }
+}
+
+export function validateVehiclePhotoUrls(images, req) {
+    if (!Array.isArray(images) || images.length < 3 || images.length > 10) {
+        throw new AppError('Upload between three and ten vehicle photos using PickAndSync.', 400);
+    }
+    const apiOrigin = apiUploadOrigin(req);
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const validated = images.map((value) => {
+        if (typeof value !== 'string' || value.length > 2048) {
+            throw new AppError('Upload each vehicle photo using PickAndSync.', 400);
+        }
+        let url;
+        try { url = new URL(value); } catch { throw new AppError('Upload each vehicle photo using PickAndSync.', 400); }
+        if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+            throw new AppError('Upload each vehicle photo using PickAndSync.', 400);
+        }
+        if (url.search || url.hash || url.username || url.password) {
+            throw new AppError('Vehicle photo links must not include query parameters or credentials.', 400);
+        }
+        const localUpload = apiOrigin && url.origin === apiOrigin
+            && /^\/uploads\/vehicles\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.jpg$/i.test(url.pathname);
+        const cloudinaryParts = url.pathname.split('/').filter(Boolean);
+        const cloudinaryUpload = cloudName && url.protocol === 'https:' && url.hostname === 'res.cloudinary.com'
+            && cloudinaryParts[0] === cloudName
+            && cloudinaryParts[1] === 'image' && cloudinaryParts[2] === 'upload'
+            && cloudinaryParts.length === 7
+            && /^v\d+$/.test(cloudinaryParts[3])
+            && cloudinaryParts[4] === 'packandsync'
+            && cloudinaryParts[5] === 'vehicles'
+            && VEHICLE_UPLOAD_NAME.test(cloudinaryParts[6]);
+        if (!localUpload && !cloudinaryUpload) {
+            throw new AppError('Upload each vehicle photo using PickAndSync.', 400);
+        }
+        return url.toString();
+    });
+    if (new Set(validated).size !== validated.length) {
+        throw new AppError('Upload three different vehicle photos.', 400);
+    }
+    return validated;
+}
 
 // POST /api/vehicles
 export const registerVehicle = async (req, res) => {
@@ -25,8 +77,7 @@ export const registerVehicle = async (req, res) => {
     if (!Number.isInteger(Number(year)) || Number(year) < 1900 || Number(year) > new Date().getFullYear() + 1) throw new AppError('Enter a valid manufacturing year.', 400);
     const resolvedSeats = seats === undefined ? (isTwoWheelerType(normalizedType) ? 2 : isAircraft ? 4 : 5) : Number(seats);
     if (!Number.isInteger(resolvedSeats) || resolvedSeats < 1 || resolvedSeats > (isTwoWheelerType(normalizedType) ? 2 : 60) || typeof seats === 'boolean') throw new AppError('Enter a valid seat count for this category.', 400);
-    const vehicleImages = Array.isArray(images) ? images.slice(0, 10).map((url) => String(url).slice(0, 500)) : [];
-    if (vehicleImages.length < 3) throw new AppError('Upload at least three vehicle photos before adding it to your fleet.', 400);
+    const vehicleImages = validateVehiclePhotoUrls(images, req);
 
     const existing = await prisma.vehicle.findUnique({ where: { licensePlate } });
     if (existing) throw new AppError('A vehicle with this license plate already exists.', 400);
@@ -125,9 +176,12 @@ export const updateVehicle = async (req, res) => {
     if (fuelType !== undefined) data.fuelType = String(fuelType).slice(0, 30);
     if (transmission !== undefined) data.transmission = String(transmission).slice(0, 30);
     if (images !== undefined) {
-        const nextImages = Array.isArray(images) ? images.slice(0, 10).map((url) => String(url).slice(0, 500)) : [];
-        if (nextImages.length < 3) throw new AppError('Keep at least three vehicle photos on the listing.', 400);
-        data.images = nextImages;
+        const currentImages = Array.isArray(vehicle.images) ? vehicle.images : [];
+        const unchanged = Array.isArray(images) && images.length === currentImages.length
+            && images.every((image, index) => image === currentImages[index]);
+        // Preserve already-approved legacy listings when their photo set is untouched.
+        // Any newly supplied or changed set must use platform-uploaded images.
+        data.images = unchanged ? currentImages : validateVehiclePhotoUrls(images, req);
     }
 
     const updated = await prisma.vehicle.update({

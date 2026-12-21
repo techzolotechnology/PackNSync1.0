@@ -267,6 +267,13 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Attempted the previously approved customer preview APK build. EAS accepted and fingerprinted the 108 MB source archive, then rejected the build because this account has exhausted its free Android build quota for the month; the service reported reset on **1 January 2027**. No build artifact or job was produced, and no paid plan was enabled.
 - Did not start the host build after the customer build hit the account-wide quota. Current-source APK installation and AVD app-flow QA therefore remain open. The Android emulator is still connected; the native local-build fallback remains blocked by Windows `LongPathsEnabled=0` in a non-administrator shell.
 
+## Vehicle-photo provenance guard — 21 December 2026
+
+- Vehicle create and changed-photo updates now accept only unique, bounded photo URLs matching the API's generated `/uploads/vehicles/<uuid>.jpg` route or the configured Cloudinary project's `packandsync/vehicles/<uuid>.jpg` upload path. Arbitrary third-party URLs, malformed values, duplicate URLs, and more than ten photos are rejected before a vehicle write.
+- Unchanged legacy photo sets are preserved during unrelated vehicle edits; replacing a legacy set requires re-uploading through PickAndSync. This avoids breaking existing records while preventing new/replaced arbitrary hotlinks from satisfying the three-photo gate.
+- Focused vehicle photo/access/listing tests passed **34/34**; the full workspace passed **78 files / 487 tests** after the final cleanup; the touched controller and new test lint with **0 warnings/errors**; `git diff --check` passed.
+- URL provenance does not prove that a photo depicts the submitted vehicle or that the uploader owns it. Existing unchanged legacy photos are not retroactively revalidated; human RC and vehicle review remains required.
+
 ## Trip Pakki Hai funnel milestone — 21 December 2026
 
 - Added a privacy-safe `trip_poll_decision_reached` analytics event when an active poll first displays enough Yes votes to meet its target. It fires once per mounted poll view and sends no poll ID, voter name, or budget.
