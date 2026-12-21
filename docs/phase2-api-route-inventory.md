@@ -12,8 +12,8 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | POST | `/api/admin/2fa/setup` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | — | `backend/src/routes/adminSecurity.routes.js:48` |
 | GET | `/api/admin/2fa/status` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | — | `backend/src/routes/adminSecurity.routes.js:35` |
 | POST | `/api/admin/2fa/verify` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | A22 | `backend/src/routes/adminSecurity.routes.js:91` |
-| GET | `/api/admin/ai-chats/:id` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:96` |
-| POST | `/api/admin/ai-chats/search` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:73` |
+| GET | `/api/admin/ai-chats/:id` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/admin.routes.js:96` |
+| POST | `/api/admin/ai-chats/search` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/admin.routes.js:73` |
 | DELETE | `/api/admin/announcements/:id` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:57` |
 | GET | `/api/admin/audit` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:340` |
 | GET | `/api/admin/aviation` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/aviation.routes.js:24` |

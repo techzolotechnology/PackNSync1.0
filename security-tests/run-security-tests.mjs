@@ -282,6 +282,8 @@ async function run(ctx) {
     check({ id: `A${index + 10}`, name: `Unauthenticated request cannot read ${area}`, category: 'auth', severity: area === 'admin operations' || area === 'identity verification' ? 'high' : 'medium', pass: response.status === 401, detail: `status ${response.status}` });
   }
   const privateAdminEvidenceRoutes = [
+    ['POST', '/admin/ai-chats/search', { search: 'synthetic security probe' }],
+    ['GET', '/admin/ai-chats/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'],
     ['GET', '/admin/inspections'],
     ['GET', `/admin/inspections/${fixtures.victimBookingId}`],
     ['GET', `/admin/inspections/${fixtures.victimBookingId}/export`],
@@ -302,7 +304,7 @@ async function run(ctx) {
   const privateAdminEvidenceDenied = privateAdminEvidenceResponses.every((response, index) => response.status === (index % 2 === 0 ? 401 : 403));
   const privateAdminExpectedCount = privateAdminEvidenceRoutes.length * 2;
   const privateAdminPassedCount = privateAdminEvidenceResponses.filter((response, index) => response.status === (index % 2 === 0 ? 401 : 403)).length;
-  check({ id: 'A52', name: 'Private admin inspection and identity evidence rejects anonymous and regular-user access', category: 'auth', severity: 'critical', pass: privateAdminEvidenceDenied, detail: `${privateAdminPassedCount} of ${privateAdminExpectedCount} requests returned their expected 401/403 gate` });
+  check({ id: 'A52', name: 'Private admin inspection, identity, and AI-chat data rejects anonymous and regular-user access', category: 'auth', severity: 'critical', pass: privateAdminEvidenceDenied, detail: `${privateAdminPassedCount} of ${privateAdminExpectedCount} requests returned their expected 401/403 gate` });
   const adminEarningsAsUser = await http('GET', '/admin/earnings', { token: atk });
   check({ id: 'A25', name: 'Regular user cannot read host payout records', category: 'auth', severity: 'critical', pass: adminEarningsAsUser.status === 403, detail: `status ${adminEarningsAsUser.status}` });
   const staleMfaRelease = await http('POST', `/admin/earnings/${fixtures.earningId}/release`, { token: tokens.adminStaleMfa, body: { note: 'synthetic security test' } });
