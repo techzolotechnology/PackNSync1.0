@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **86 / 86 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
+Latest local disposable-PostgreSQL run: **89 / 89 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
 
 ---
 
@@ -53,6 +53,9 @@ Latest local disposable-PostgreSQL run: **86 / 86 passing** on PostgreSQL 18.7 w
 | A19 | Without a token, request saved AI plans. | 401; no saved itinerary data is returned. | medium |
 | A20 | Request an OTP for one existing and one unknown account. | Same status and response body; unknown account receives no message and is not created. | high |
 | A21 | Verify an unknown account, a known account with a wrong code, and a banned account. | Identical 401 response; account existence and banned state are not disclosed. | high |
+| A22 | Race the same current TOTP against MFA verification for synthetic admin accounts. | Each account gets exactly one 200 and one 401; the step is consumed once. | critical |
+| A23 | Race backup-code regeneration with the same TOTP. | Exactly one request succeeds; only one replacement code set is persisted. | critical |
+| A24 | Race MFA disable against backup-code regeneration using the same TOTP. | Exactly one transition succeeds; stored MFA state matches that one winner. | critical |
 
 ## B. Broken access control (IDOR / BOLA)
 

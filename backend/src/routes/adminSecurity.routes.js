@@ -21,12 +21,9 @@ export const adminSecurityRouter = Router();
 /** Consecutive wrong codes per admin (in memory; resets on restart). */
 const failedAttempts = new Map();
 
-function issueMfaSession(res, userId) {
+function createMfaSession(userId) {
     const claims = { mfaAt: Date.now() };
-    const accessToken = signAccessToken(userId, claims);
-    const refreshToken = signRefreshToken(userId, claims);
-    setCookies(res, accessToken, refreshToken);
-    return { accessToken, refreshToken };
+    return { accessToken: signAccessToken(userId, claims), refreshToken: signRefreshToken(userId, claims) };
 }
 
 const mfaVerified = (req) => {
@@ -68,11 +65,13 @@ adminSecurityRouter.post('/enable', authLimiter, async (req, res) => {
     if (step === null) throw new AppError('That code did not match. Check the time on your phone and try the newest code.', 400);
 
     const { codes, hashes } = generateBackupCodes();
-    const session = issueMfaSession(res, user.id);
-    await prisma.user.update({
-        where: { id: user.id },
+    const session = createMfaSession(user.id);
+    const enabled = await prisma.user.updateMany({
+        where: { id: user.id, totpEnabled: false, totpSecret: user.totpSecret, totpLastStep: user.totpLastStep },
         data: { totpEnabled: true, totpLastStep: step, totpBackupCodes: hashes, refreshToken: session.refreshToken },
     });
+    if (!enabled.count) throw new AppError('Two-factor setup changed. Please start again.', 409);
+    setCookies(res, session.accessToken, session.refreshToken);
 
     await logAdminAction(req, { action: 'MFA_ENABLE', targetType: 'USER', targetId: user.id, summary: `${user.name} turned on two-factor` });
     const ctx = requestContext(req);
@@ -122,8 +121,20 @@ adminSecurityRouter.post('/verify', authLimiter, async (req, res) => {
     }
     failedAttempts.delete(user.id);
 
-    const session = issueMfaSession(res, user.id);
-    await prisma.user.update({ where: { id: user.id }, data: { ...update, refreshToken: session.refreshToken } });
+    const session = createMfaSession(user.id);
+    const consumed = await prisma.user.updateMany({
+        where: {
+            id: user.id,
+            totpEnabled: true,
+            totpSecret: user.totpSecret,
+            ...(usedBackup
+                ? { totpBackupCodes: { equals: user.totpBackupCodes } }
+                : { totpLastStep: user.totpLastStep }),
+        },
+        data: { ...update, refreshToken: session.refreshToken },
+    });
+    if (!consumed.count) throw new AppError('Wrong or already-used code.', 401, 'MFA_INVALID');
+    setCookies(res, session.accessToken, session.refreshToken);
 
     sendAdminAlert({
         subject: `Admin sign-in: ${user.name}`,
@@ -152,7 +163,11 @@ adminSecurityRouter.post('/backup-codes', authLimiter, async (req, res) => {
     if (step === null) throw new AppError('Wrong or already-used code.', 401, 'MFA_INVALID');
 
     const { codes, hashes } = generateBackupCodes();
-    await prisma.user.update({ where: { id: user.id }, data: { totpBackupCodes: hashes, totpLastStep: step } });
+    const replaced = await prisma.user.updateMany({
+        where: { id: user.id, totpEnabled: true, totpSecret: user.totpSecret, totpLastStep: user.totpLastStep },
+        data: { totpBackupCodes: hashes, totpLastStep: step },
+    });
+    if (!replaced.count) throw new AppError('Wrong or already-used code.', 401, 'MFA_INVALID');
     await logAdminAction(req, { action: 'MFA_BACKUP_CODES', targetType: 'USER', targetId: user.id, summary: `${user.name} generated new backup codes` });
     res.json({ success: true, data: { backupCodes: codes } });
 });
@@ -164,10 +179,11 @@ adminSecurityRouter.post('/disable', authLimiter, async (req, res) => {
     if (verifyTotp(open(user.totpSecret), req.body?.code, { lastStep: user.totpLastStep }) === null) {
         throw new AppError('Wrong or already-used code.', 401, 'MFA_INVALID');
     }
-    await prisma.user.update({
-        where: { id: user.id },
+    const disabled = await prisma.user.updateMany({
+        where: { id: user.id, totpEnabled: true, totpSecret: user.totpSecret, totpLastStep: user.totpLastStep },
         data: { totpEnabled: false, totpSecret: null, totpBackupCodes: [], totpLastStep: null },
     });
+    if (!disabled.count) throw new AppError('Wrong or already-used code.', 401, 'MFA_INVALID');
     await logAdminAction(req, { action: 'MFA_DISABLE', targetType: 'USER', targetId: user.id, summary: `${user.name} turned off two-factor` });
     const ctx = requestContext(req);
     sendAdminAlert({

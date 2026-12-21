@@ -22,6 +22,8 @@
 import { PrismaClient } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 import jwt from 'jsonwebtoken';
+import { currentStep, generateTotpSecret, totpAt } from '../backend/src/utils/totp.js';
+import { seal } from '../backend/src/utils/secretBox.js';
 import { hasValidSeededAuth, sharePreviewEscapesPayload, walletBalanceUnchanged, writePreservedField } from './securityAssertions.mjs';
 
 const BASE = (process.env.SEC_BASE || 'http://localhost:5077').replace(/\/$/, '');
@@ -91,7 +93,21 @@ async function seed() {
   const attacker = await makeUser({ key: 'attacker', verified: true, balance: 5000 });
   const victim = await makeUser({ key: 'victim', verified: true, balance: 9000 });
   const admin = await makeUser({ key: 'admin', role: 'ADMIN', verified: true });
-  await prisma.user.update({ where: { id: admin.id }, data: { totpEnabled: true, totpSecret: 'sectest-placeholder-not-a-real-secret' } });
+  const adminTotpSecret = generateTotpSecret();
+  await prisma.user.update({ where: { id: admin.id }, data: { totpEnabled: true, totpSecret: seal(adminTotpSecret), totpLastStep: null } });
+  const mfaRaceAdmins = [];
+  for (let index = 0; index < 5; index += 1) {
+    const raceAdmin = await makeUser({ key: `mfa-race-${index}`, role: 'ADMIN' });
+    const secret = generateTotpSecret();
+    await prisma.user.update({ where: { id: raceAdmin.id }, data: { totpEnabled: true, totpSecret: seal(secret), totpLastStep: null } });
+    mfaRaceAdmins.push({ id: raceAdmin.id, code: totpAt(secret, currentStep()) });
+  }
+  const backupRaceAdmin = await makeUser({ key: 'mfa-backup-race', role: 'ADMIN' });
+  const backupRaceSecret = generateTotpSecret();
+  await prisma.user.update({ where: { id: backupRaceAdmin.id }, data: { totpEnabled: true, totpSecret: seal(backupRaceSecret), totpLastStep: null } });
+  const disableRaceAdmin = await makeUser({ key: 'mfa-disable-race', role: 'ADMIN' });
+  const disableRaceSecret = generateTotpSecret();
+  await prisma.user.update({ where: { id: disableRaceAdmin.id }, data: { totpEnabled: true, totpSecret: seal(disableRaceSecret), totpLastStep: null } });
   const settlementPeer = await makeUser({ key: 'settlement-peer' });
   const banned = await makeUser({ key: 'banned', verified: true, banned: true });
   const attackerRefreshToken = jwt.sign({ sub: attacker.id }, JWT_REFRESH_SECRET, { expiresIn: '15m' });
@@ -160,7 +176,7 @@ async function seed() {
       wrongSecret: jwt.sign({ sub: attacker.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
       forgedVictimSub: jwt.sign({ sub: victim.id }, 'the-wrong-secret-value', { expiresIn: '15m' }),
     },
-    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, victimSettlementId: victimSettlement.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, otherMemberExpenseId: otherMemberExpense.id, sharedTripId: sharedTrip.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, victimNotificationId: victimNotification.id, victimPushToken, victimOfferId: victimOffer.id, privateChatCanary, approvedChatCanary },
+    fixtures: { attackerVehicleId: atk.vehicle.id, victimVehicleId: vic.vehicle.id, attackerListingId: atk.listing.id, victimListingId: vic.listing.id, attackerBookingId: attackerBooking.id, attackerPendingBookingId: attackerPendingBooking.id, victimBookingId: victimBooking.id, victimConfirmedBookingId: victimConfirmed.id, victimTripId: trip.id, victimSettlementId: victimSettlement.id, attackerTripId: attackerTrip.id, attackerExpenseId: attackerExpense.id, otherMemberExpenseId: otherMemberExpense.id, sharedTripId: sharedTrip.id, victimPrivateExpenseId: victimPrivateExpense.id, victimTopupOrderId: topupOrderId, victimPendingVerificationId: victimPendingVerification.id, victimReportId: victimReport.id, victimReportCanary, victimSavedPlaceId: victimSavedPlace.id, victimNotificationId: victimNotification.id, victimPushToken, victimOfferId: victimOffer.id, privateChatCanary, approvedChatCanary, mfaRaceAdmins, backupRaceAdmin: { id: backupRaceAdmin.id, code: totpAt(backupRaceSecret, currentStep()) }, disableRaceAdmin: { id: disableRaceAdmin.id, code: totpAt(disableRaceSecret, currentStep()) } },
   };
 }
 
@@ -188,9 +204,14 @@ async function cleanup() {
   await prisma.rentalListing.deleteMany({ where: { id: { in: listingIds } } });
   await prisma.vehicle.deleteMany({ where: { id: { in: vehicleIds } } });
   await prisma.walletTransaction.deleteMany({ where: { walletId: { in: walletIds } } });
-  if (verificationIds.length) {
-    await prisma.adminAuditLog.deleteMany({ where: { targetType: 'VERIFICATION', targetId: { in: verificationIds } } });
-  }
+  await prisma.adminAuditLog.deleteMany({
+    where: {
+      OR: [
+        { targetType: 'USER', targetId: { in: ids } },
+        ...(verificationIds.length ? [{ targetType: 'VERIFICATION', targetId: { in: verificationIds } }] : []),
+      ],
+    },
+  });
   await prisma.verification.deleteMany({ where: { userId: { in: ids } } });
   await prisma.policyAcceptance.deleteMany({ where: { userId: { in: ids } } });
   await prisma.wallet.deleteMany({ where: { userId: { in: ids } } });
@@ -240,6 +261,36 @@ async function run(ctx) {
   const sameOtpVerifyEnvelope = [unknownOtpVerify, knownWrongOtpVerify, bannedOtpVerify]
     .every((response) => response.status === 401 && response.json?.message === 'Invalid or expired OTP.');
   check({ id: 'A21', name: 'OTP verification failures do not reveal account or banned state', category: 'auth', severity: 'high', pass: sameOtpVerifyEnvelope, detail: `unknown, wrong-code and banned responses are identical ${sameOtpVerifyEnvelope}` });
+  const adminTotpRaces = await Promise.all(fixtures.mfaRaceAdmins.map(async ({ id, code }, index) => {
+    const responses = await Promise.all([
+      http('POST', '/admin/2fa/verify', { token: sign(id), clientIp: `198.51.100.${100 + index}`, body: { code } }),
+      http('POST', '/admin/2fa/verify', { token: sign(id), clientIp: `198.51.100.${100 + index}`, body: { code } }),
+    ]);
+    const after = await prisma.user.findUnique({ where: { id }, select: { totpLastStep: true } });
+    return { successes: responses.filter((response) => response.status === 200).length, failures: responses.filter((response) => response.status === 401).length, stepPersisted: Number.isInteger(after?.totpLastStep) };
+  }));
+  const adminTotpRaceSafe = adminTotpRaces.every(({ successes, failures, stepPersisted }) => successes === 1 && failures === 1 && stepPersisted);
+  check({ id: 'A22', name: 'Concurrent reuse of one TOTP allows only one admin MFA verification', category: 'auth', severity: 'critical', pass: adminTotpRaceSafe, detail: `${adminTotpRaces.length} synthetic admin races; each had one success and one rejection: ${adminTotpRaceSafe}` });
+  const backupCodeRace = await Promise.all([
+    http('POST', '/admin/2fa/backup-codes', { token: sign(fixtures.backupRaceAdmin.id), clientIp: '198.51.100.200', body: { code: fixtures.backupRaceAdmin.code } }),
+    http('POST', '/admin/2fa/backup-codes', { token: sign(fixtures.backupRaceAdmin.id), clientIp: '198.51.100.200', body: { code: fixtures.backupRaceAdmin.code } }),
+  ]);
+  const backupCodeSuccesses = backupCodeRace.filter((response) => response.status === 200).length;
+  const backupCodeFailures = backupCodeRace.filter((response) => response.status === 401).length;
+  const backupCodesAfterRace = await prisma.user.findUnique({ where: { id: fixtures.backupRaceAdmin.id }, select: { totpBackupCodes: true, totpLastStep: true } });
+  const backupCodeRaceSafe = backupCodeSuccesses === 1 && backupCodeFailures === 1 && backupCodesAfterRace?.totpBackupCodes.length === 10 && Number.isInteger(backupCodesAfterRace?.totpLastStep);
+  check({ id: 'A23', name: 'Concurrent backup-code regeneration consumes the TOTP once', category: 'auth', severity: 'critical', pass: backupCodeRaceSafe, detail: `successes ${backupCodeSuccesses}, rejections ${backupCodeFailures}, one backup-code set persisted ${backupCodeRaceSafe}` });
+  const disableCodeRace = await Promise.all([
+    http('POST', '/admin/2fa/disable', { token: sign(fixtures.disableRaceAdmin.id), clientIp: '198.51.100.201', body: { code: fixtures.disableRaceAdmin.code } }),
+    http('POST', '/admin/2fa/backup-codes', { token: sign(fixtures.disableRaceAdmin.id), clientIp: '198.51.100.201', body: { code: fixtures.disableRaceAdmin.code } }),
+  ]);
+  const disableRaceSuccesses = disableCodeRace.filter((response) => response.status === 200).length;
+  const disableRaceFailures = disableCodeRace.filter((response) => [400, 401].includes(response.status)).length;
+  const disableRaceAfter = await prisma.user.findUnique({ where: { id: fixtures.disableRaceAdmin.id }, select: { totpEnabled: true, totpSecret: true, totpBackupCodes: true, totpLastStep: true } });
+  const disableStateValid = !disableRaceAfter?.totpEnabled && !disableRaceAfter?.totpSecret && disableRaceAfter?.totpBackupCodes.length === 0 && disableRaceAfter?.totpLastStep === null;
+  const backupStateValid = disableRaceAfter?.totpEnabled && disableRaceAfter?.totpBackupCodes.length === 10 && Number.isInteger(disableRaceAfter?.totpLastStep);
+  const disableRaceSafe = disableRaceSuccesses === 1 && disableRaceFailures === 1 && (disableStateValid || backupStateValid);
+  check({ id: 'A24', name: 'TOTP cannot be replayed across concurrent MFA disable and backup-code rotation', category: 'auth', severity: 'critical', pass: disableRaceSafe, detail: `successes ${disableRaceSuccesses}, rejected transitions ${disableRaceFailures}, persisted state matches one winner ${disableRaceSafe}` });
   let otpSucceeded = false;
   let otpResponsesSafe = [200, 202].includes(otpRequest.status);
   for (let i = 0; i < 7; i += 1) {

@@ -6,12 +6,12 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 
 | Method | Mounted path | Access boundary | Black-box cases | Source |
 |---|---|---|---|---|
-| POST | `/api/admin/2fa/backup-codes` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | — | `backend/src/routes/adminSecurity.routes.js:148` |
-| POST | `/api/admin/2fa/disable` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | — | `backend/src/routes/adminSecurity.routes.js:161` |
-| POST | `/api/admin/2fa/enable` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | — | `backend/src/routes/adminSecurity.routes.js:62` |
-| POST | `/api/admin/2fa/setup` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | — | `backend/src/routes/adminSecurity.routes.js:51` |
-| GET | `/api/admin/2fa/status` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | — | `backend/src/routes/adminSecurity.routes.js:38` |
-| POST | `/api/admin/2fa/verify` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | — | `backend/src/routes/adminSecurity.routes.js:92` |
+| POST | `/api/admin/2fa/backup-codes` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | A23, A24 | `backend/src/routes/adminSecurity.routes.js:159` |
+| POST | `/api/admin/2fa/disable` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | A24 | `backend/src/routes/adminSecurity.routes.js:176` |
+| POST | `/api/admin/2fa/enable` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | — | `backend/src/routes/adminSecurity.routes.js:59` |
+| POST | `/api/admin/2fa/setup` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | — | `backend/src/routes/adminSecurity.routes.js:48` |
+| GET | `/api/admin/2fa/status` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | — | `backend/src/routes/adminSecurity.routes.js:35` |
+| POST | `/api/admin/2fa/verify` | ADMIN; mounted before recent-MFA middleware; route-specific checks apply | A22 | `backend/src/routes/adminSecurity.routes.js:91` |
 | GET | `/api/admin/ai-chats/:id` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:96` |
 | POST | `/api/admin/ai-chats/search` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:73` |
 | DELETE | `/api/admin/announcements/:id` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminContent.routes.js:57` |
