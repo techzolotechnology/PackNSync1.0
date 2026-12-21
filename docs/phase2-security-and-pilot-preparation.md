@@ -467,3 +467,8 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Added A50, which reads the source-derived route inventory generator output and sends anonymous and ordinary-user requests through every `/api/admin/*` method/path declaration. It also sends an admin-without-MFA request through every non-2FA admin declaration. The route harness uses controlled middleware doubles, so it proves gate wiring/order, not production JWT/MFA validation or route-specific state effects.
 - Focused admin route suite passed **4/4**; the full workspace suite passed **79 files / 498 tests**; `git diff --check` passed. A50's live disposable-PostgreSQL run is pending CI; local PostgreSQL is unavailable in this environment.
 - Phase 2 remains open: endpoint-specific authorization/state coverage, credentialed browser/CORS checks, owned-staging ZAP, APK static analysis, and a consented real-group pilot are not all proven. Phase 1 privacy/legal and production integration gates also remain open.
+
+## Admin user-search input bounds — 21 December 2026
+
+- Hardened `GET /api/admin/users`: search now accepts only a scalar string and is capped at 80 characters; page and limit must be safe positive integers and are bounded to 10,000 and 100. SQL-shaped input remains a literal Prisma `contains` value rather than an ORM object.
+- Added A51 for SQL-shaped search, extreme pagination, and repeated/non-numeric query values. Focused admin route suite passed **5/5**. Full suite and CI for this follow-up are pending; no production data was used.

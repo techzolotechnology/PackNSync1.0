@@ -256,4 +256,12 @@ outside `/api/admin/2fa/*`, an admin without an MFA session must also return
 production JWT/MFA verification, route-specific effects, and authorized admin
 success remain covered by separate tests and are not claimed by A50.
 
+### A51 — Admin user-search input boundary (21 December 2026)
+
+`GET /api/admin/users` receives a SQL-shaped search string, extreme numeric
+pagination, repeated search parameters, and non-numeric pagination. The route
+must retain search as a bounded literal Prisma `contains` value and clamp/fall
+back pagination to safe positive limits. The test mocks Prisma; a disposable
+PostgreSQL payload probe remains a stronger separate check.
+
 - Concurrent KYC decision race — 21 December 2026: added B17 after five approval-versus-withdrawal races exposed a P2025/500 response from the losing admin approval. Approval and rejection now use conditional updateMany claims inside the existing transaction and return 409 if another action has already changed the pending row. Controller tests verify that a losing review does not write an audit, alter a vehicle, or delete evidence. Focused controller tests passed 19/19; workspace Vitest passed 414/414. On the disposable PostgreSQL 18.7 database with all 39 migrations, the expanded suite passed 48/48 twice; all ten races returned exactly one success and one conflict. Cleanup verified zero synthetic users, verification rows, and polls. No production service or data was used. This closes only this race condition; the broader Phase 2 matrix and virtual-device QA remain open.

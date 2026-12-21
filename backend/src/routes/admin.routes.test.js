@@ -5,11 +5,18 @@ import express from 'express';
 import request from 'supertest';
 import { fileURLToPath } from 'node:url';
 
-const { chatFindUnique, authState } = vi.hoisted(() => ({
+const { chatFindUnique, adminUserFindMany, adminUserCount, authState } = vi.hoisted(() => ({
     chatFindUnique: vi.fn(),
+    adminUserFindMany: vi.fn().mockResolvedValue([]),
+    adminUserCount: vi.fn().mockResolvedValue(0),
     authState: { authenticated: true, role: 'ADMIN', mfa: true },
 }));
-vi.mock('../utils/prisma.js', () => ({ prisma: { exploreAiChat: { findUnique: chatFindUnique } } }));
+vi.mock('../utils/prisma.js', () => ({
+    prisma: {
+        exploreAiChat: { findUnique: chatFindUnique },
+        user: { findMany: adminUserFindMany, count: adminUserCount },
+    },
+}));
 vi.mock('../middleware/auth.middleware.js', () => ({
     authenticate: (req, _res, next) => {
         if (!authState.authenticated) return next(Object.assign(new Error('Not authenticated.'), { statusCode: 401 }));
@@ -112,5 +119,26 @@ describe('direct admin route identifier validation', () => {
         authState.mfa = false;
         const protectedRoutes = adminRoutes.filter(({ path }) => !path.startsWith('/api/admin/2fa/'));
         for (const { method, path } of protectedRoutes) await request(app)[method](path).expect(403);
+    });
+
+    it('keeps SQL-shaped admin search input literal and bounds malformed or excessive pagination', async () => {
+        const payload = "' OR 1=1 --";
+        const response = await request(app).get('/api/admin/users')
+            .query({ search: payload, page: '999999999999', limit: '500' }).expect(200);
+
+        const expectedWhere = {
+            OR: [
+                { name: { contains: payload, mode: 'insensitive' } },
+                { email: { contains: payload, mode: 'insensitive' } },
+                { phoneNumber: { contains: payload, mode: 'insensitive' } },
+            ],
+        };
+        expect(adminUserFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: expectedWhere, skip: 999900, take: 100 }));
+        expect(adminUserCount).toHaveBeenCalledWith({ where: expectedWhere });
+        expect(response.body.pagination).toEqual({ page: 10000, total: 0 });
+
+        adminUserFindMany.mockClear();
+        await request(app).get('/api/admin/users?search=one&search=two&page=bad&limit=NaN').expect(200);
+        expect(adminUserFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: {}, skip: 0, take: 20 }));
     });
 });

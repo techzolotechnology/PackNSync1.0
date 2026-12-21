@@ -47,6 +47,12 @@ const BOOKING_STATUSES = ['PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'PAID
 const TRIP_STATUSES = ['DRAFT', 'OPEN', 'FULL', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
 const MEMBER_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'LEFT'];
 
+function boundedQueryInteger(value, fallback, max) {
+    if (typeof value !== 'string' || !/^\d+$/.test(value)) return fallback;
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) ? Math.min(max, Math.max(1, parsed)) : fallback;
+}
+
 adminRouter.use(authenticate, authorize('ADMIN'));
 
 // Two-factor enrollment/verification is reachable without a 2FA session;
@@ -197,8 +203,10 @@ adminRouter.get('/stats', async (_req, res) => {
 
 // GET /api/admin/users
 adminRouter.get('/users', async (req, res) => {
-    const { page = 1, limit = 20, search } = req.query;
-    const skip = (Number(page) - 1) * Number(limit);
+    const page = boundedQueryInteger(req.query.page, 1, 10000);
+    const limit = boundedQueryInteger(req.query.limit, 20, 100);
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 80) : '';
+    const skip = (page - 1) * limit;
 
     const where = search
         ? {
@@ -226,12 +234,12 @@ adminRouter.get('/users', async (req, res) => {
             },
             orderBy: { createdAt: 'desc' },
             skip,
-            take: Number(limit),
+            take: limit,
         }),
         prisma.user.count({ where }),
     ]);
 
-    res.json({ success: true, data: users, pagination: { page: Number(page), total } });
+    res.json({ success: true, data: users, pagination: { page, total } });
 });
 
 // PUT /api/admin/users/:id/role
