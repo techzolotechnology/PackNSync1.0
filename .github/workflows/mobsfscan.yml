@@ -1,0 +1,54 @@
+name: MobSF source scan
+
+on:
+  push:
+    branches: [main, master, 'codex/**']
+    paths:
+      - 'apps/mobile/**'
+      - 'apps/host-mobile/**'
+      - '.github/workflows/mobsfscan.yml'
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'apps/mobile/**'
+      - 'apps/host-mobile/**'
+      - '.github/workflows/mobsfscan.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobsfscan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: MobSF source scan · ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: customer
+            paths: apps/mobile/app.json apps/mobile/App.js apps/mobile/src
+          - app: host
+            paths: apps/host-mobile/app.json apps/host-mobile/App.js apps/host-mobile/src
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Scan app source with MobSF
+        uses: MobSF/mobsfscan@27ff864318c5e3bf122295ad2553b441a948a3e3 # pinned source revision
+        with:
+          args: ${{ matrix.paths }} --json --output mobsfscan-${{ matrix.app }}.json
+
+      - name: Upload scan report
+        if: always() && hashFiles(format('mobsfscan-{0}.json', matrix.app)) != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobsfscan-${{ matrix.app }}-${{ github.sha }}
+          path: mobsfscan-${{ matrix.app }}.json
+          if-no-files-found: error
+          retention-days: 7
