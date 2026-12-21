@@ -287,6 +287,9 @@ async function run(ctx) {
   const staleMfaHold = await http('POST', `/admin/earnings/${fixtures.holdEarningId}/hold`, { token: tokens.adminStaleMfa, body: { note: 'synthetic hold test' } });
   const holdAfterStaleMfa = await prisma.hostEarning.findUnique({ where: { id: fixtures.holdEarningId }, select: { status: true } });
   check({ id: 'A29', name: 'Stale admin MFA cannot hold a host earning', category: 'auth', severity: 'critical', pass: staleMfaHold.status === 403 && holdAfterStaleMfa?.status === 'PENDING', detail: `status ${staleMfaHold.status}; status unchanged ${holdAfterStaleMfa?.status === 'PENDING'}` });
+  const objectHoldNote = await http('POST', `/admin/earnings/${fixtures.holdEarningId}/hold`, { token: tokens.adminFreshMfa, body: { note: { text: 'synthetic dispute review' } } });
+  const holdAfterObjectNote = await prisma.hostEarning.findUnique({ where: { id: fixtures.holdEarningId }, select: { status: true, note: true } });
+  check({ id: 'A41', name: 'Admin hold rejects object-valued notes without changing the earning', category: 'input', severity: 'medium', pass: objectHoldNote.status === 400 && holdAfterObjectNote?.status === 'PENDING' && holdAfterObjectNote.note === null, detail: `status ${objectHoldNote.status}; no state or note mutation ${holdAfterObjectNote?.status === 'PENDING' && holdAfterObjectNote.note === null}` });
   const oversizedHoldNote = 'x'.repeat(1000);
   const freshMfaHold = await http('POST', `/admin/earnings/${fixtures.holdEarningId}/hold`, { token: tokens.adminFreshMfa, body: { note: oversizedHoldNote } });
   const holdAfterAdmin = await prisma.hostEarning.findUnique({ where: { id: fixtures.holdEarningId }, select: { status: true, note: true } });
@@ -322,6 +325,9 @@ async function run(ctx) {
   const staleRecheckAll = await http('POST', '/admin/wallet/topups/recheck-all', { token: tokens.adminStaleMfa });
   const topupAfterStaleRecheckAll = await prisma.walletTransaction.findUnique({ where: { id: fixtures.stuckTopupId }, select: { status: true } });
   check({ id: 'A40', name: 'Stale admin MFA cannot trigger bulk provider top-up reconciliation', category: 'auth', severity: 'critical', pass: staleRecheckAll.status === 403 && topupAfterStaleRecheckAll?.status === 'PENDING', detail: `status ${staleRecheckAll.status}; top-up stays pending ${topupAfterStaleRecheckAll?.status === 'PENDING'}` });
+  const sqlShapedTopupId = await http('POST', '/admin/wallet/topups/%27%20OR%20%271%27%3D%271--/recheck', { token: tokens.adminFreshMfa });
+  const topupAfterSqlPath = await prisma.walletTransaction.findUnique({ where: { id: fixtures.stuckTopupId }, select: { status: true } });
+  check({ id: 'A42', name: 'SQL-shaped top-up URL identifier is rejected before provider reconciliation', category: 'injection', severity: 'high', pass: sqlShapedTopupId.status === 404 && topupAfterSqlPath?.status === 'PENDING', detail: `status ${sqlShapedTopupId.status}; synthetic transaction remains pending ${topupAfterSqlPath?.status === 'PENDING'}` });
   const noneToken = `${Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url')}.${Buffer.from(JSON.stringify({ sub: users.victim.id })).toString('base64url')}.`;
   check({ id: 'A2', name: 'JWT alg=none forgery rejected', category: 'auth', severity: 'critical', pass: (await http('GET', '/wallet', { token: noneToken })).status === 401 });
   check({ id: 'A3', name: 'JWT signed with wrong secret rejected', category: 'auth', severity: 'critical', pass: (await http('GET', '/wallet', { token: tokens.wrongSecret })).status === 401 });

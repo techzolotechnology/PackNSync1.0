@@ -77,7 +77,7 @@ adminMoneyRouter.post('/earnings/:id/release', async (req, res) => {
 
 // POST /api/admin/earnings/:id/hold { note } — freeze while a dispute is checked
 adminMoneyRouter.post('/earnings/:id/hold', async (req, res) => {
-    const note = String(req.body?.note || '').trim();
+    const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
     if (note.length < 3) throw new AppError('Say why the earning is on hold.', 400);
     const held = await prisma.hostEarning.updateMany({
         where: { id: req.params.id, status: 'PENDING' },

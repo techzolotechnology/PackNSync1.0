@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **105 / 105 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A40 cover admin earnings access, hold/release/sweep authorization and idempotency, top-up queue/recheck authorization, and bounded hold reasons; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
+Latest local disposable-PostgreSQL run: **107 / 107 passing** on PostgreSQL 18.7 with all 39 migrations applied. A20–A21 cover OTP account-enumeration responses; A22–A24 cover concurrent TOTP replay, backup-code rotation and MFA disable boundaries; A25–A42 cover admin earnings access, hold/release/sweep authorization and idempotency, top-up queue/recheck authorization, bounded hold reasons and malformed/SQL-shaped admin-money inputs; B30–B32 cover expense ownership and mass assignment; B33–B34 cover admin report authorization; B35–B40 cover settlement membership, sender/recipient transition permissions, duplicate UPI references, and a concurrent submit/cancel race. After cleanup, all 63 Prisma models were counted; only the baseline `AppSetting` row remained. No real or production data was used.
 
 ---
 
@@ -72,6 +72,8 @@ Latest local disposable-PostgreSQL run: **105 / 105 passing** on PostgreSQL 18.7
 | A38 | Trigger one top-up provider recheck with stale admin MFA. | 403; no provider reconciliation occurs and transaction stays pending. | critical |
 | A39 | Trigger bulk top-up reconciliation as a normal user. | 403; no provider reconciliation occurs and transaction stays pending. | critical |
 | A40 | Trigger bulk top-up reconciliation with stale admin MFA. | 403; no provider reconciliation occurs and transaction stays pending. | critical |
+| A41 | Send an object instead of a string as the admin hold reason. | 400; earning status and note remain unchanged. | medium |
+| A42 | Use a SQL-shaped top-up ID in the admin recheck URL. | 404 before provider reconciliation; synthetic transaction remains unchanged. | high |
 
 ## B. Broken access control (IDOR / BOLA)
 

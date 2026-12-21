@@ -27,7 +27,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | GET | `/api/admin/businesses` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/rentalBusiness.routes.js:27` |
 | PATCH | `/api/admin/businesses/:id/review` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/rentalBusiness.routes.js:31` |
 | GET | `/api/admin/earnings` | ADMIN + recent MFA (inherited from /api/admin) | A25 | `backend/src/routes/adminMoney.routes.js:26` |
-| POST | `/api/admin/earnings/:id/hold` | ADMIN + recent MFA (inherited from /api/admin) | A28–A30 | `backend/src/routes/adminMoney.routes.js:79` |
+| POST | `/api/admin/earnings/:id/hold` | ADMIN + recent MFA (inherited from /api/admin) | A28–A30, A41 | `backend/src/routes/adminMoney.routes.js:79` |
 | POST | `/api/admin/earnings/:id/release` | ADMIN + recent MFA (inherited from /api/admin) | A26, A27 | `backend/src/routes/adminMoney.routes.js:67` |
 | POST | `/api/admin/earnings/release-due` | ADMIN + recent MFA (inherited from /api/admin) | A31–A34 | `backend/src/routes/adminMoney.routes.js:55` |
 | GET | `/api/admin/hosts` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:365` |
@@ -80,7 +80,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | PUT | `/api/admin/verifications/:id/reject` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:800` |
 | GET | `/api/admin/waitlist` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:58` |
 | GET | `/api/admin/wallet/stuck-topups` | ADMIN + recent MFA (inherited from /api/admin) | A35, A36 | `backend/src/routes/adminMoney.routes.js:95` |
-| POST | `/api/admin/wallet/topups/:id/recheck` | ADMIN + recent MFA (inherited from /api/admin) | A37, A38 | `backend/src/routes/adminMoney.routes.js:106` |
+| POST | `/api/admin/wallet/topups/:id/recheck` | ADMIN + recent MFA (inherited from /api/admin) | A37, A38, A42 | `backend/src/routes/adminMoney.routes.js:106` |
 | POST | `/api/admin/wallet/topups/recheck-all` | ADMIN + recent MFA (inherited from /api/admin) | A39, A40 | `backend/src/routes/adminMoney.routes.js:116` |
 | GET | `/api/admin/wallet/transactions` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:314` |
 | GET | `/api/admin/wallet/withdrawals` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:235` |
