@@ -49,9 +49,9 @@ Latest local disposable-PostgreSQL run: **48 / 48 passing, repeated twice agains
 | B1 | As attacker, pay for a **victim's** confirmed booking (`POST /rentals/bookings/:id/pay`). | 403; booking remains confirmed, victim wallet is unchanged, and no spend or payment row is created. | critical |
 | B2 | Cancel a victim's pending booking. | 403; booking remains pending. | high |
 | B3 | As the renter, confirm your own pending booking as if you were the host (`PATCH …/respond`). | 403; booking remains pending. | high |
-| B4 | Edit another user's profile (`PUT /users/:id`). | 403. | high |
-| B5 | Edit another user's vehicle (`PUT /vehicles/:id`). | 403/404. | high |
-| B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404. | high |
+| B4 | Edit another user's profile (`PUT /users/:id`). | 403; victim's stored profile name remains unchanged. | high |
+| B5 | Edit another user's vehicle (`PUT /vehicles/:id`). | 403/404; victim vehicle's stored make remains unchanged. | high |
+| B6 | Edit another user's trip (`PUT /trips/:id`). | 403/404; victim trip's stored title remains unchanged. | high |
 | B7 | Read a private trip's expenses as a non-member (`GET /trips/:id/expenses`). | 403/404. | high |
 | B8 | Combine a member-accessible trip ID with an expense ID from another trip in a nested delete URL. | 404; the foreign expense remains unchanged. | high |
 | B9 | Put SQL-shaped input in a trip ID path segment and request its expenses. | 400/404; no trip data is returned. | high |
