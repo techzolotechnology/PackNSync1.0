@@ -159,6 +159,29 @@ describe('Trip Pakki Hai', () => {
         expect(prisma.tripPollVote.upsert).not.toHaveBeenCalled();
     });
 
+    it('rejects a vote when the deadline passes while waiting for the poll lock', async () => {
+        const pollId = '00000000-0000-0000-0000-000000000000';
+        prisma.tripPoll.findUnique.mockResolvedValue({ ...plan, id: pollId, votes: [] });
+        const upsert = vi.fn();
+        prisma.$transaction.mockImplementation((work) => work({
+            $queryRaw: vi.fn().mockResolvedValue([{ deadline: new Date(Date.now() - 1000) }]),
+            tripPollVote: {
+                findUnique: vi.fn().mockResolvedValue(null),
+                count: vi.fn().mockResolvedValue(0),
+                upsert,
+            },
+        }));
+
+        const response = await request(app).post(`/polls/${pollId}`).send({
+            secret: 'f'.repeat(64),
+            vote: { name: 'Late voter', choice: 'Yes', dates: [date(4)], budget: 5000 },
+        });
+
+        expect(response.status).toBe(409);
+        expect(response.body.message).toBe('Voting has closed.');
+        expect(upsert).not.toHaveBeenCalled();
+    });
+
     it('stores only a hash of a guest browser key and marks poll responses private', async () => {
         const pollId = '00000000-0000-0000-0000-000000000000';
         const secret = 'd'.repeat(64);
@@ -167,7 +190,7 @@ describe('Trip Pakki Hai', () => {
         prisma.tripPoll.findUnique.mockResolvedValue(poll);
         prisma.$transaction.mockImplementation((work) =>
             work({
-                $queryRaw: vi.fn(),
+                $queryRaw: vi.fn().mockResolvedValue([{ deadline: new Date(plan.deadline) }]),
                 tripPollVote: {
                     findUnique: vi.fn().mockResolvedValue(null),
                     count: vi.fn().mockResolvedValue(0),
@@ -198,7 +221,7 @@ describe('Trip Pakki Hai', () => {
         const upsert = vi.fn();
         prisma.tripPoll.findUnique.mockResolvedValue(poll);
         prisma.$transaction.mockImplementation((work) => work({
-            $queryRaw: vi.fn(),
+            $queryRaw: vi.fn().mockResolvedValue([{ deadline: new Date(plan.deadline) }]),
             tripPollVote: {
                 findUnique: vi.fn().mockResolvedValue(null),
                 count: vi.fn().mockResolvedValue(30),
@@ -216,7 +239,7 @@ describe('Trip Pakki Hai', () => {
         prisma.tripPoll.findUnique.mockReset().mockResolvedValue(poll);
         const editUpsert = vi.fn();
         prisma.$transaction.mockImplementation((work) => work({
-            $queryRaw: vi.fn(),
+            $queryRaw: vi.fn().mockResolvedValue([{ deadline: new Date(plan.deadline) }]),
             tripPollVote: {
                 findUnique: vi.fn().mockResolvedValue({ pollId, key: createHash('sha256').update(pollId + secret).digest('hex') }),
                 count: vi.fn(),

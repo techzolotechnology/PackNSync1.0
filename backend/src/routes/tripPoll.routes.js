@@ -130,8 +130,9 @@ tripPollRouter.post('/:id', voteLimiter, optionalAuth, async (req, res) => {
         };
         try {
             await prisma.$transaction(async (tx) => {
-                await tx.$queryRaw`SELECT id FROM "TripPoll" WHERE id = ${pollId} FOR UPDATE`;
-                if (poll.deadline <= new Date()) throw new AppError('Voting has closed.', 409);
+                const [lockedPoll] = await tx.$queryRaw`SELECT "deadline" FROM "TripPoll" WHERE "id" = ${pollId} FOR UPDATE`;
+                if (!lockedPoll) throw new AppError('This invitation is invalid or expired.', 404);
+                if (lockedPoll.deadline <= new Date()) throw new AppError('Voting has closed.', 409);
                 const exists = await tx.tripPollVote.findUnique({ where: { pollId_key: { pollId, key } } });
                 if (!exists && (await tx.tripPollVote.count({ where: { pollId } })) >= 30)
                     throw new AppError('This poll is full.', 409);
