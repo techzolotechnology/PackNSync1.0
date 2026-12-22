@@ -72,6 +72,7 @@ describe('direct admin route identifier validation', () => {
         const cases = [
             ['delete', '/api/admin/users/not-a-uuid', 'Resource not found.'],
             ['delete', '/api/admin/users/%27%20OR%201%3D1--', 'Resource not found.'],
+            ['delete', '/api/admin/users/%2e%2e%2fusers', 'Resource not found.'],
             ['get', '/api/admin/users/not-a-uuid/detail', 'Resource not found.'],
             ['post', '/api/admin/earnings/not-a-uuid/release', 'Resource not found.'],
             ['get', '/api/admin/reports/not-a-uuid', 'Report not found.'],
