@@ -612,3 +612,8 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 
 - Added B83 against a fresh-run synthetic fixture on the disposable migration-applied PostgreSQL database. The organizer issued an invite; a caller joined using it while forging account/status fields; cross-trip invite reuse failed; the caller's leave changed only their row; non-organizer deletion was denied; and a SQL-shaped trip URL returned 404.
 - The full black-box security runner passed **168/168**. Post-run counts showed zero users, trips and trip-member rows. PostgreSQL/API were stopped. Inventory is **139/251 mapped** (**112 unmapped**); Phase 2 remains incomplete.
+
+## Detailed admin user-record access probe — 22 December 2026
+
+- Added B84 for `GET /api/admin/users/:id/detail`: anonymous, regular-user, and stale-MFA access were denied without a response `data` object; a SQL-shaped user ID returned 404; a fresh-MFA admin received the intended synthetic account. The assertion does not print the synthetic phone canary or returned PII.
+- Against the local loopback API and migration-applied disposable PostgreSQL 17.12 database, the black-box suite passed **169/169** with zero failures. No production target or customer data was used. Route inventory now maps **140/251 declarations** (**111 unmapped**). Phase 2 remains incomplete.

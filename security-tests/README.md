@@ -9,7 +9,7 @@ rate limiting, CORS, headers) at a
 - **Catalogue of cases:** [`SECURITY_TEST_CASES.md`](./SECURITY_TEST_CASES.md)
 - **Runner:** [`run-security-tests.mjs`](./run-security-tests.mjs)
 
-Latest local disposable-PostgreSQL run: **168/168** security cases passed. B81 covers itinerary ownership and cross-trip tampering; B82 covers place-board ownership, forged vote identity, HTML comment rejection, outsider denial and cross-trip deletion; B83 covers trip invite/join/leave/delete ownership. The source inventory maps **139/251** declared routes; **112 remain unmapped**. This is partial evidence, not a security certification.
+Latest local disposable-PostgreSQL run: **169/169** security cases passed. B81 covers itinerary ownership and cross-trip tampering; B82 covers place-board ownership, forged vote identity, HTML comment rejection, outsider denial and cross-trip deletion; B83 covers trip invite/join/leave/delete ownership; B84 checks detailed admin user-record MFA/PII gates. The source inventory maps **140/251** declared routes; **111 remain unmapped**. This is partial evidence, not a security certification.
 
 ## ⚠️ Safety
 

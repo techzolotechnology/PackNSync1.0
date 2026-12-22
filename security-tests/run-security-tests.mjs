@@ -386,6 +386,16 @@ async function run(ctx) {
   const sqlShapedUserRows = sqlShapedUserSearch.json?.data || [];
   check({ id: 'B75', name: 'Admin user search treats SQL-shaped input as literal text', category: 'injection', severity: 'high', pass: sqlShapedUserSearch.status === 200 && sqlShapedUserRows.length === 0 && sqlShapedUserSearch.json?.pagination?.total === 0, detail: `status ${sqlShapedUserSearch.status}; returned rows ${sqlShapedUserRows.length}; total ${sqlShapedUserSearch.json?.pagination?.total}` });
 
+  const userDetailPath = `/admin/users/${users.victim.id}/detail`;
+  const userDetailAnonymous = await http('GET', userDetailPath);
+  const userDetailAsUser = await http('GET', userDetailPath, { token: atk });
+  const userDetailStaleMfa = await http('GET', userDetailPath, { token: tokens.adminStaleMfa });
+  const sqlShapedUserDetailId = await http('GET', '/admin/users/%27%20OR%201%3D1--/detail', { token: tokens.adminFreshMfa });
+  const userDetailFreshAdmin = await http('GET', userDetailPath, { token: tokens.adminFreshMfa });
+  const userDetailData = userDetailFreshAdmin.json?.data;
+  const userDetailGatePass = userDetailAnonymous.status === 401 && userDetailAsUser.status === 403 && userDetailStaleMfa.status === 403 && !userDetailAnonymous.json?.data && !userDetailAsUser.json?.data && !userDetailStaleMfa.json?.data && sqlShapedUserDetailId.status === 404 && userDetailFreshAdmin.status === 200 && userDetailData?.user?.id === users.victim.id && userDetailData?.user?.phoneNumber === fixtures.victimPhoneCanary;
+  check({ id: 'B84', name: 'Detailed user PII and account records require admin with fresh MFA', category: 'privilege', severity: 'critical', pass: userDetailGatePass, detail: `anonymous/user/stale-MFA/SQL-ID/fresh-admin statuses ${userDetailAnonymous.status}/${userDetailAsUser.status}/${userDetailStaleMfa.status}/${sqlShapedUserDetailId.status}/${userDetailFreshAdmin.status}; denied responses contain no detail and authorized synthetic record matched ${userDetailGatePass}` });
+
   const premiumPriceBeforeUnauthorizedMutation = await prisma.appSetting.findUnique({ where: { key: 'premium_banner_price_inr' } });
   const premiumPriceMutationBody = { price: 987654 };
   const premiumPriceAnonymousMutation = await http('PUT', '/admin/pricing/premium-banner', { body: premiumPriceMutationBody });

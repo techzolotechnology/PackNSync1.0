@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **168 / 168 passing** on a loopback PostgreSQL 17.12 instance with the current Prisma schema applied. B80 verifies trip budget-readiness boundaries; B81 probes itinerary access and writes; B82 probes place-board access, ownership, voting, comments, HTML rejection and cross-trip URL tampering; B83 probes trip invite, join, leave and deletion identity/ownership boundaries. The inventory maps **139/251** route declarations; **112 remain unmapped**. This is partial coverage, not a security certification. The run used the current migration-applied disposable database. Earlier historical CI runs include [50882930039](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50882930039) (B62 upload MIME spoof) and [50878367831](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50878367831) (A52 private admin evidence routes and B59 pending-member trip access).
+Latest local disposable-PostgreSQL run: **169 / 169 passing** on a loopback PostgreSQL 17.12 instance with the current Prisma migrations applied. B80 verifies trip budget-readiness boundaries; B81 probes itinerary access and writes; B82 probes place-board access, ownership, voting, comments, HTML rejection and cross-trip URL tampering; B83 probes trip invite, join, leave and deletion identity/ownership boundaries; B84 probes detailed admin user-record access and fresh MFA. The inventory maps **140/251** route declarations; **111 remain unmapped**. This is partial coverage, not a security certification. Earlier historical CI runs include [50882930039](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50882930039) (B62 upload MIME spoof) and [50878367831](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50878367831) (A52 private admin evidence routes and B59 pending-member trip access).
 
 ---
 
@@ -416,3 +416,7 @@ The disposable-PostgreSQL HTTP runner creates a synthetic place idea as an appro
 ### B83 — Trip invite, join, leave and deletion ownership
 
 The disposable-PostgreSQL HTTP runner creates an invite as the synthetic trip organizer. A different synthetic account joins through that invite while sending forged `userId` and membership status; database read-back must show only the caller was approved. Reusing the invite against another trip is rejected. A leave request carrying forged owner/trip fields must mark only the caller LEFT, while the organizer stays approved. A non-organizer's trip deletion and a SQL-shaped trip ID are denied. All records are synthetic and cleaned up.
+
+### B84 — Detailed admin user record requires fresh MFA
+
+The disposable-PostgreSQL HTTP runner requests one synthetic user's detailed account record anonymously, as a regular account, and with an admin token whose MFA claim is stale. Each request must be denied without returning a `data` object. A SQL-shaped user ID is rejected. A fresh-MFA admin can read the intended synthetic account and its synthetic phone canary. The assertion logs only HTTP statuses and pass/fail booleans, never the canary value or returned PII. Latest local run: B84 passed as part of **169/169** total assertions.
