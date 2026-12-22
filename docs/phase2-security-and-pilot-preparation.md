@@ -596,6 +596,15 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Added B82 against the disposable local API/PostgreSQL database. An approved member created a place idea while forging `tripId` and `authorId`; DB read-back confirmed the server used the URL trip and authenticated author. Vote identity fields were ignored, an HTML-tag comment returned 400, a non-member vote returned 403, and a cross-trip delete returned 404.
 - The complete black-box suite passed **167/167**. Cleanup read-back found zero synthetic users and zero B82 place ideas. API and PostgreSQL were stopped. Route inventory now maps **135/251** declarations (**116 unmapped**). This remains targeted evidence, not full coverage or certification.
 
+## Current-branch Pixel 7 AVD retest and expired-trip regression — 22 December 2026
+
+- Found a public guest Trips screen listing an `OPEN` trip whose dates had already ended. Source tracing showed discovery filtered status but not end date, and `requestToJoin` did not reject ended trips.
+- Updated open-trip discovery to apply the existing India-market day boundary and made join requests for ended trips return 400 before invite or membership checks. Added focused regressions for both query filters and the no-membership-write rejection path. `npx vitest run backend/src/controllers/trip.controller.test.js --configLoader runner` passed **19/19**; `git diff --check` passed.
+- Pushed source as `25efd8f` on `codex/phase2-admin-route-gates-20261221`. GitHub CI run **50992426801** completed successfully: install/lint/build, owned PostgreSQL/HTTP inspections, and both Android QA APK builds.
+- Installed the current-branch customer and host QA APKs on the clean Pixel 7 AVD `pns-pixel7-phaseqa` (Android 16/API 36). Both launch; the customer offer popup and guest Trips screen render, and the host offer popup/sign-in screen render. Sampled logcat showed no app fatal or React Native JS error. No OTP, private account, KYC document, payment, or admin flow was exercised.
+- The AVD's guest Trips screen still receives the old expired trip from the live API because this feature branch has not been deployed. Unit/regression tests verify branch behavior; a live retest after an authorized backend deployment is still required. Do not treat this as a production fix yet.
+- Phase 1 remains open. This Android activity addresses one live-data defect and confirms current-source launch only. The broader role/URL-tampering matrix, an explicitly authorized isolated-staging ZAP/MobSF pass, and a consented group pilot remain Phase 2 gates.
+
 ## Phase 1 share and migration refresh — 22 December 2026
 
 - Ran the read-only live share-link checker using a public trip selected from the public trips endpoint; all **8/8** assertions passed. No trip ID or trip details were retained. This verifies the current live redirects, browser fallback and served association metadata, but cannot prove Android OS handoff into the Play-signed application.
