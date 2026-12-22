@@ -1,10 +1,13 @@
+import 'express-async-errors';
 import { describe, it, expect, vi } from 'vitest';
-import { parsePoll, summary, remindPolls } from './tripPoll.routes.js';
+import express from 'express';
+import request from 'supertest';
+import { parsePoll, summary, remindPolls, tripPollRouter } from './tripPoll.routes.js';
 import { prisma } from '../utils/prisma.js';
 
 vi.mock('../utils/prisma.js', () => ({
     prisma: {
-        tripPoll: { deleteMany: vi.fn() },
+        tripPoll: { create: vi.fn(), deleteMany: vi.fn(), findUnique: vi.fn() },
         user: { findUnique: vi.fn() },
         tripPollVote: { findMany: vi.fn(), updateMany: vi.fn() },
     },
@@ -76,5 +79,23 @@ describe('Trip Pakki Hai', () => {
         expect(prisma.tripPollVote.updateMany).toHaveBeenLastCalledWith(
             expect.objectContaining({ data: { reminderUser: 'user' } }),
         );
+    });
+
+    it('keeps SQL-looking poll text as data and rejects a tampered poll URL before database access', async () => {
+        const app = express();
+        app.use(express.json());
+        app.use('/', tripPollRouter);
+        app.use((error, _req, res, _next) => res.status(error.statusCode || 500).json({ message: error.message }));
+
+        const title = "Weekend' OR 1=1 --";
+        prisma.tripPoll.create.mockResolvedValue({ id: '00000000-0000-4000-8000-000000000001' });
+        await request(app).post('/').send({ ...plan, title }).expect(201);
+        expect(prisma.tripPoll.create).toHaveBeenCalledWith({ data: expect.objectContaining({ title }) });
+
+        await request(app)
+            .post('/not-a-uuid%27%20OR%201%3D1--')
+            .send({ secret: 'a'.repeat(64) })
+            .expect(400);
+        expect(prisma.tripPoll.findUnique).not.toHaveBeenCalled();
     });
 });

@@ -26,6 +26,8 @@ afterEach(() => {
 });
 
 beforeEach(() => {
+    getReusableExplorePlan.mockClear();
+    storeReusableExplorePlan.mockClear();
     getReusableExplorePlan.mockResolvedValue(null);
     storeReusableExplorePlan.mockResolvedValue(undefined);
 });
