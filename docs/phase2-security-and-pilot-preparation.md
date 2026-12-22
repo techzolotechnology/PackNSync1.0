@@ -523,3 +523,8 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - EAS CLI was repaired and authenticated as the project owner, but both approved preview APK build submissions were rejected because the account has exhausted this month’s free Android build quota (the CLI reported reset on 1 January 2027). No paid plan was selected. Consequently, no current-commit APK was installed on the AVD and no current-commit native startup smoke test is claimed.
 - The current route inventory generator maps **124 of 251** method/path declarations to endpoint-specific black-box cases; **127** declarations remain unmapped. This count is a source-derived inventory, not proof that mapped routes cover all roles or attack variants.
 - Phase 2 remains open: finish obtaining and testing both current-branch QA APKs on the virtual device, broaden route/role and input-tampering coverage, perform ZAP/MobSF only against an explicitly owned isolated staging target, and run the consented Trip Pakki Hai group pilot. No production security scan or Play submission was performed.
+
+## Admin account deletion URL-ID regression — 22 December 2026
+
+- Added route-level checks for malformed and SQL-shaped IDs on `DELETE /api/admin/users/:id`. Both return 404 before the destructive handler is reached; the route parameter guard is shared with the other admin resource IDs.
+- Backend suite passed **71 files / 469 tests** and `git diff --check` passed. This is parser/dispatch evidence only; it does not test fresh-MFA enforcement, self/admin deletion policy, cleanup completeness, or successful deletion state effects against PostgreSQL. The endpoint remains unmapped in the black-box inventory.
