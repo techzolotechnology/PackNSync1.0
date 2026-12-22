@@ -176,7 +176,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | GET | `/api/reports/options` | Signed-in user (router-level authenticate) | — | `backend/src/routes/report.routes.js:57` |
 | POST | `/api/rides/auth/otp/send` | Signed-in user | — | `backend/src/routes/ride.routes.js:31` |
 | POST | `/api/rides/auth/otp/verify` | Signed-in user | — | `backend/src/routes/ride.routes.js:32` |
-| GET | `/api/rides/auth/uber/callback` | Public; verify route-specific policy in source | — | `backend/src/routes/ride.routes.js:30` |
+| GET | `/api/rides/auth/uber/callback` | Public; verify route-specific policy in source | B85 | `backend/src/routes/ride.routes.js:30` |
 | POST | `/api/rides/book` | Signed-in user | — | `backend/src/routes/ride.routes.js:22` |
 | GET | `/api/rides/compare` | Signed-in user | — | `backend/src/routes/ride.routes.js:21` |
 | POST | `/api/rides/link-account` | Signed-in user | — | `backend/src/routes/ride.routes.js:27` |

@@ -1,9 +1,10 @@
 import axios from 'axios';
-import crypto from 'crypto';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { assertPolicyAccepted } from '../utils/verificationHelpers.js';
 import { sendRideBookingMail } from '../utils/bookingEmail.js';
+import { createUberOAuthState, verifyUberOAuthState } from '../utils/uberOAuthState.js';
+import { sendUberOAuthCallbackPage } from '../utils/uberOAuthCallbackPage.js';
 
 const UBER_AUTH_URL = 'https://login.uber.com/oauth/v2/authorize';
 const UBER_TOKEN_URL = 'https://auth.uber.com/oauth/v2/token';
@@ -239,8 +240,7 @@ export const linkAccount = async (req, res) => {
         throw new AppError('UBER_REDIRECT_URI is missing in backend/.env', 500);
     }
 
-    const stateNonce = crypto.randomBytes(16).toString('hex');
-    const state = Buffer.from(JSON.stringify({ userId: req.user.id, stateNonce })).toString('base64url');
+    const state = createUberOAuthState(req.user.id);
     const query = new URLSearchParams({
         client_id: process.env.UBER_CLIENT_ID,
         response_type: 'code',
@@ -256,27 +256,31 @@ export const linkAccount = async (req, res) => {
     });
 };
 
-const uberFailPage = (reason) => `<html><body><script>
-window.opener?.postMessage({ type: 'UBER_FAILED', reason: ${JSON.stringify(reason)} }, '*');
-window.close();
-</script><p>Uber connection failed: ${reason}</p></body></html>`;
-
 // GET /api/rides/auth/uber/callback
 export const handleUberCallback = async (req, res) => {
     const { code, state, error, error_description: errorDescription } = req.query;
+    let userId;
 
-    if (error) {
-        const reason = errorDescription || error;
-        console.error('Uber OAuth error:', reason);
-        return res.send(uberFailPage(reason));
+    try {
+        userId = verifyUberOAuthState(state).userId;
+    } catch {
+        return sendUberOAuthCallbackPage(res, {
+            type: 'UBER_FAILED',
+            reason: 'This Uber authorization link is invalid or expired. Start again from PickAndSync.',
+            status: 400,
+        });
     }
 
-    if (!code || !state) {
-        return res.send(uberFailPage('Missing authorization code from Uber.'));
+    if (error) {
+        const reason = String(errorDescription || error).slice(0, 240);
+        return sendUberOAuthCallbackPage(res, { type: 'UBER_FAILED', reason, status: 400 });
+    }
+
+    if (typeof code !== 'string' || !code || typeof state !== 'string') {
+        return sendUberOAuthCallbackPage(res, { type: 'UBER_FAILED', reason: 'Missing authorization code from Uber.', status: 400 });
     }
 
     try {
-        const parsedState = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
         const redirectUri = process.env.UBER_REDIRECT_URI?.trim();
         const params = new URLSearchParams({
             client_id: process.env.UBER_CLIENT_ID,
@@ -292,7 +296,7 @@ export const handleUberCallback = async (req, res) => {
         const { access_token, refresh_token, expires_in } = tokenRes.data;
 
         await prisma.linkedAccount.upsert({
-            where: { userId_provider: { userId: parsedState.userId, provider: 'UBER' } },
+            where: { userId_provider: { userId, provider: 'UBER' } },
             update: {
                 accessToken: access_token,
                 refreshToken: refresh_token,
@@ -300,7 +304,7 @@ export const handleUberCallback = async (req, res) => {
                 isConnected: true,
             },
             create: {
-                userId: parsedState.userId,
+                userId,
                 provider: 'UBER',
                 accessToken: access_token,
                 refreshToken: refresh_token,
@@ -309,14 +313,14 @@ export const handleUberCallback = async (req, res) => {
             },
         });
 
-        res.send('<html><body><script>window.opener?.postMessage({ type: "UBER_CONNECTED" }, "*"); window.close();</script>Uber connected. You can close this tab.</body></html>');
+        return sendUberOAuthCallbackPage(res, { type: 'UBER_CONNECTED' });
     } catch (err) {
         const reason = err.response?.data?.error_description
             || err.response?.data?.error
             || err.message
             || 'Token exchange failed';
-        console.error('Uber Token Exchange Error:', err.response?.data || err.message);
-        res.send(uberFailPage(reason));
+        console.error('Uber token exchange failed:', String(reason).slice(0, 160));
+        return sendUberOAuthCallbackPage(res, { type: 'UBER_FAILED', reason: String(reason).slice(0, 240), status: 400 });
     }
 };
 

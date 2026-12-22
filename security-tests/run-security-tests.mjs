@@ -25,6 +25,7 @@ import jwt from 'jsonwebtoken';
 import { currentStep, generateTotpSecret, totpAt } from '../backend/src/utils/totp.js';
 import { seal } from '../backend/src/utils/secretBox.js';
 import { hasValidSeededAuth, sharePreviewEscapesPayload, walletBalanceUnchanged, writePreservedField } from './securityAssertions.mjs';
+import { createUberOAuthState } from '../backend/src/utils/uberOAuthState.js';
 
 const BASE = (process.env.SEC_BASE || 'http://localhost:5077').replace(/\/$/, '');
 const API = `${BASE}/api`;
@@ -395,6 +396,19 @@ async function run(ctx) {
   const userDetailData = userDetailFreshAdmin.json?.data;
   const userDetailGatePass = userDetailAnonymous.status === 401 && userDetailAsUser.status === 403 && userDetailStaleMfa.status === 403 && !userDetailAnonymous.json?.data && !userDetailAsUser.json?.data && !userDetailStaleMfa.json?.data && sqlShapedUserDetailId.status === 404 && userDetailFreshAdmin.status === 200 && userDetailData?.user?.id === users.victim.id && userDetailData?.user?.phoneNumber === fixtures.victimPhoneCanary;
   check({ id: 'B84', name: 'Detailed user PII and account records require admin with fresh MFA', category: 'privilege', severity: 'critical', pass: userDetailGatePass, detail: `anonymous/user/stale-MFA/SQL-ID/fresh-admin statuses ${userDetailAnonymous.status}/${userDetailAsUser.status}/${userDetailStaleMfa.status}/${sqlShapedUserDetailId.status}/${userDetailFreshAdmin.status}; denied responses contain no detail and authorized synthetic record matched ${userDetailGatePass}` });
+
+  const forgedUberState = Buffer.from(JSON.stringify({ userId: users.victim.id })).toString('base64url');
+  const forgedUberCallback = await http('GET', `/rides/auth/uber/callback?code=synthetic-code&state=${encodeURIComponent(forgedUberState)}`);
+  const signedUberState = createUberOAuthState(users.attacker.id, JWT_SECRET);
+  const injectedUberReason = '</script><img src=x onerror=alert(1)>&"';
+  const safeUberCallback = await http('GET', `/rides/auth/uber/callback?error=access_denied&state=${encodeURIComponent(signedUberState)}&error_description=${encodeURIComponent(injectedUberReason)}`);
+  const safeUberCsp = safeUberCallback.headers?.get('content-security-policy') || '';
+  const safeUberHtml = safeUberCallback.text || '';
+  const safeUberNonce = safeUberHtml.match(/<script nonce="([^"]+)">/)?.[1];
+  const globalCspResponse = await http('GET', '/rides/providers');
+  const globalCsp = globalCspResponse.headers?.get('content-security-policy') || '';
+  const uberCallbackSafe = forgedUberCallback.status === 400 && !forgedUberCallback.text?.includes(users.victim.id) && safeUberCallback.status === 400 && !safeUberHtml.includes('<img src=x') && safeUberHtml.includes('&lt;/script&gt;') && safeUberHtml.includes('\\u003c/script\\u003e') && !!safeUberNonce && safeUberCsp.includes(`script-src 'nonce-${safeUberNonce}'`) && !safeUberCsp.includes('unsafe-inline') && safeUberCallback.headers?.get('cache-control')?.includes('no-store') && globalCspResponse.status === 200 && globalCsp.includes("style-src 'self'") && !globalCsp.includes('unsafe-inline') && !globalCsp.includes('https:');
+  check({ id: 'B85', name: 'Uber OAuth callback rejects forged state and safely encodes provider errors', category: 'injection', severity: 'high', pass: uberCallbackSafe, detail: `forged-state/provider-error/global-policy statuses ${forgedUberCallback.status}/${safeUberCallback.status}/${globalCspResponse.status}; script payload escaped and both CSP policies are scoped ${uberCallbackSafe}` });
 
   const premiumPriceBeforeUnauthorizedMutation = await prisma.appSetting.findUnique({ where: { key: 'premium_banner_price_inr' } });
   const premiumPriceMutationBody = { price: 987654 };

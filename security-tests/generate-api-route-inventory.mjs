@@ -110,6 +110,7 @@ const exactCases = new Map([
     ['POST /api/trips/:id/messages/read', 'B78'],
     ['GET /api/admin/users', 'B74, B75'],
     ['GET /api/admin/users/:id/detail', 'B84'],
+    ['GET /api/rides/auth/uber/callback', 'B85'],
     ['PUT /api/admin/pricing/premium-banner', 'B79'],
     ['GET /api/admin/trips', 'B74'],
     ['GET /api/admin/hosts', 'B74'],
