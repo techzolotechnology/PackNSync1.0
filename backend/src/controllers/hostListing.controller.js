@@ -2,6 +2,7 @@ import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { assertFullyVerified, assertPolicyAccepted, assertVehicleVerified } from '../utils/verificationHelpers.js';
 import { assertRoadVehicle } from '../utils/vehicleCategories.js';
+import { lockVehicleVerification } from '../utils/vehicleVerificationLock.js';
 
 // Private fleet data, including paused listings. Never accept a hostId from the client.
 export const getHostListings = async (req, res) => {
@@ -52,15 +53,18 @@ export function listingChanges(body, listing) {
 export const updateHostListing = async (req, res) => {
     const updated = await prisma.$transaction(async (tx) => {
         // Same lock as booking creation: a listing cannot change halfway through a booking.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${req.params.id}))`;
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${req.params.id}))`;
         const listing = await tx.rentalListing.findUnique({ where: { id: req.params.id }, include: { vehicle: true } });
         if (!listing || listing.hostId !== req.user.id) throw new AppError('Listing not found in your fleet.', 404);
         assertRoadVehicle(listing.vehicle);
         const data = listingChanges(req.body, listing);
         if (data.isActive === true) {
+            await lockVehicleVerification(tx, listing.vehicleId);
+            const vehicle = await tx.vehicle.findUnique({ where: { id: listing.vehicleId } });
+            assertRoadVehicle(vehicle);
             await assertFullyVerified(req.user.id);
             await assertPolicyAccepted(req.user.id, 'LISTING_TERMS');
-            await assertVehicleVerified(listing.vehicle);
+            await assertVehicleVerified(vehicle);
             if (new Date(data.availableTo ?? listing.availableTo) <= new Date()) throw new AppError('Extend availability before publishing this listing.', 400);
         }
         if (data.availableFrom || data.availableTo) {

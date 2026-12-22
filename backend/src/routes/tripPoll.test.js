@@ -85,7 +85,9 @@ describe('Trip Pakki Hai', () => {
         const app = express();
         app.use(express.json());
         app.use('/', tripPollRouter);
-        app.use((error, _req, res, _next) => res.status(error.statusCode || 500).json({ message: error.message }));
+        app.use((error, _req, res, next) =>
+            error ? res.status(error.statusCode || 500).json({ message: error.message }) : next(),
+        );
 
         const title = "Weekend' OR 1=1 --";
         prisma.tripPoll.create.mockResolvedValue({ id: '00000000-0000-4000-8000-000000000001' });
@@ -96,6 +98,43 @@ describe('Trip Pakki Hai', () => {
             .post('/not-a-uuid%27%20OR%201%3D1--')
             .send({ secret: 'a'.repeat(64) })
             .expect(400);
+        await request(app)
+            .post('/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
+            .send({ secret: 'a'.repeat(64) })
+            .expect(400);
         expect(prisma.tripPoll.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('stores SQL-shaped voter names as ordinary vote data', async () => {
+        const app = express();
+        app.use(express.json());
+        app.use('/', tripPollRouter);
+        app.use((error, _req, res, next) =>
+            error ? res.status(error.statusCode || 500).json({ message: error.message }) : next(),
+        );
+
+        const pollId = '00000000-0000-4000-8000-000000000001';
+        const poll = { ...parsePoll(plan), id: pollId, votes: [] };
+        const tx = {
+            $queryRaw: vi.fn(),
+            tripPollVote: {
+                findUnique: vi.fn().mockResolvedValue(null),
+                count: vi.fn().mockResolvedValue(0),
+                upsert: vi.fn().mockResolvedValue({}),
+            },
+        };
+        prisma.$transaction = vi.fn((work) => work(tx));
+        prisma.tripPoll.findUnique.mockResolvedValueOnce(poll).mockResolvedValueOnce({ ...poll, votes: [] });
+        const name = "A' OR 1=1 --";
+
+        await request(app).post(`/${pollId}`).send({
+            secret: 'a'.repeat(64),
+            vote: { name, dates: [poll.dates[0]], budget: 4000, choice: 'Yes' },
+        }).expect(200);
+
+        expect(tx.tripPollVote.upsert).toHaveBeenCalledWith(expect.objectContaining({
+            create: expect.objectContaining({ name }),
+            update: expect.objectContaining({ name }),
+        }));
     });
 });

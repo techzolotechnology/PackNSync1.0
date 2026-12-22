@@ -27,6 +27,20 @@ test('people are redirected to the trip page without calling the API', () => wit
     },
 ));
 
+test('app shares launch the Android customer app with a website fallback', async () => {
+    const res = await worker.fetch(get('/a/t/trip-42?invite=ABC23', PHONE), env, ctx);
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('location'), 'intent://go.pickandsync.com/a/t/trip-42?invite=ABC23#Intent;scheme=https;package=com.packandsync.app;S.browser_fallback_url=https%3A%2F%2Fpickandsync.com%2Ftrips%2Ftrip-42%3Finvite%3DABC23;end');
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+});
+
+test('app shares stay on the website for non-Android devices', async () => {
+    const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
+    const res = await worker.fetch(get('/a/t/trip-42?invite=ABC23', iphone), env, ctx);
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('location'), 'https://pickandsync.com/trips/trip-42?invite=ABC23');
+});
+
 test('preview bots get the API preview page', () => withFetch(
     () => new Response('<meta property="og:title" content="Coorg weekend" />', { status: 200 }),
     async (calls) => {

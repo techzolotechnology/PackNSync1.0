@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../utils/prisma.js';
 import { bookRental, cancelBooking, getMyEarnings, respondToBooking } from './rental.controller.js';
 vi.mock('../utils/prisma.js', () => ({ prisma: {
-    $transaction: vi.fn(), $executeRaw: vi.fn(),
+    $transaction: vi.fn(), $queryRaw: vi.fn(),
+    vehicle: { findUnique: vi.fn() },
     rentalBooking: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
     rentalListing: { findUnique: vi.fn() },
     rentalBusinessProfile: { findUnique: vi.fn() },
@@ -11,11 +12,12 @@ vi.mock('../utils/prisma.js', () => ({ prisma: {
 vi.mock('../utils/verificationHelpers.js', () => ({ assertFullyVerified: vi.fn(), assertDriverVerified: vi.fn(), assertPolicyAccepted: vi.fn(), assertVehicleVerified: vi.fn() }));
 vi.mock('../utils/notify.js', () => ({ notifyUser: vi.fn() }));
 vi.mock('../utils/bookingEmail.js', () => ({ sendRentalBookingRequestMail: vi.fn(), sendRentalBookingDecisionMail: vi.fn() }));
-const listing = { id: 'listing', hostId: 'host', vehicle: { make: 'Hyundai', model: 'i20', type: 'CAR' }, pricePerDay: 2000, isActive: true, availableFrom: new Date('2030-01-01'), availableTo: new Date('2030-12-31') };
+const listing = { id: 'listing', hostId: 'host', vehicleId: 'vehicle', vehicle: { id: 'vehicle', make: 'Hyundai', model: 'i20', type: 'CAR' }, pricePerDay: 2000, isActive: true, availableFrom: new Date('2030-01-01'), availableTo: new Date('2030-12-31') };
 beforeEach(() => {
     vi.clearAllMocks();
     prisma.$transaction.mockImplementation((fn) => fn(prisma));
     prisma.rentalListing.findUnique.mockResolvedValue(listing);
+    prisma.vehicle.findUnique.mockResolvedValue(listing.vehicle);
     prisma.rentalBusinessProfile.findUnique.mockResolvedValue(null);
 });
 describe('host booking concurrency', () => {

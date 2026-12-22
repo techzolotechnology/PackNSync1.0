@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, AppState, BackHandler, KeyboardAvoidingView, Linking, Platform, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
@@ -10,6 +10,7 @@ import { loadRefreshToken, saveRefreshToken } from './src/session';
 import { addNotificationResponseListener, registerForPush } from './src/push';
 import { AccountScreen, BookingsScreen, GuestSplitterScreen, HomeScreen, RentalsScreen, TripsScreen, WalletScreen } from './src/screens';
 import { colors, createLayout } from './src/theme';
+import { readAppLink } from './src/utils/appLinks.mjs';
 
 const screens = {
   Home: HomeScreen,
@@ -22,14 +23,6 @@ const screens = {
 };
 const signedInScreens = ['Bookings', 'Wallet', 'Account'];
 
-// The website sends people back after a top-up with packandsync://wallet?order_id=...
-function readAppLink(url) {
-  const match = /^packandsync:\/\/([a-z]+)\/?(?:\?(.*))?$/i.exec(String(url || ''));
-  if (!match) return null;
-  const orderId = /(?:^|&)order_id=([^&#]+)/.exec(match[2] || '');
-  return { screen: match[1].toLowerCase(), orderId: orderId ? decodeURIComponent(orderId[1]) : null };
-}
-
 export default function App() {
   const { width, height } = useWindowDimensions();
   const layout = useMemo(() => createLayout(width, height), [width, height]);
@@ -39,6 +32,7 @@ export default function App() {
   const [booted, setBooted] = useState(false);
   const finishBoot = useCallback(() => setBooted(true), []);
   const [deepLinkOrderId, setDeepLinkOrderId] = useState(null);
+  const [deepLinkTrip, setDeepLinkTrip] = useState(null);
   const [splitDraft, setSplitDraft] = useState(null);
   const tabRef = useRef('Home');
   const history = useRef([]);
@@ -69,6 +63,7 @@ export default function App() {
 
   // Android back goes to the previous screen, then leaves the app.
   useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', goBack);
     return () => sub.remove();
   }, [goBack]);
@@ -106,14 +101,22 @@ export default function App() {
   useEffect(() => {
     const open = (url) => {
       const link = readAppLink(url);
-      if (link?.screen !== 'wallet') return;
-      setTab('Wallet');
-      if (link.orderId) setDeepLinkOrderId(link.orderId);
+      if (link?.screen === 'trips' && link.tripId) {
+        setDeepLinkTrip({ tripId: link.tripId, inviteCode: link.inviteCode });
+        setTab('Trips');
+      } else if (link?.screen === 'wallet') {
+        setTab('Wallet');
+        if (link.orderId) setDeepLinkOrderId(link.orderId);
+      }
     };
     Linking.getInitialURL().then(open).catch(() => {});
     const sub = Linking.addEventListener('url', ({ url }) => open(url));
     return () => sub.remove();
   }, [setTab]);
+
+  useEffect(() => {
+    if (user && deepLinkTrip) setTab('Trips');
+  }, [user, deepLinkTrip, setTab]);
 
   // Each screen opens with a short fade and lift.
   const enter = useRef(new Animated.Value(1)).current;
@@ -154,6 +157,7 @@ export default function App() {
   useEffect(() => addNotificationResponseListener((nextTab) => setTab(nextTab)), [setTab]);
 
   const clearDeepLink = useCallback(() => setDeepLinkOrderId(null), []);
+  const clearDeepLinkTrip = useCallback(() => setDeepLinkTrip(null), []);
   const Screen = screens[tab];
   const navigationTab = tab === 'Split' ? history.current.at(-1) ?? 'Home' : tab;
   const waitingForSession = restoring && !user && signedInScreens.includes(tab);
@@ -193,6 +197,8 @@ export default function App() {
                   layout={layout}
                   deepLinkOrderId={deepLinkOrderId}
                   clearDeepLink={clearDeepLink}
+                  deepLinkTrip={deepLinkTrip}
+                  clearDeepLinkTrip={clearDeepLinkTrip}
                   registerRefresh={registerRefresh}
                   {...(tab === 'Split' && { splitDraft, setSplitDraft, goBack })}
                 />

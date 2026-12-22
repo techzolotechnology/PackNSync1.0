@@ -4,6 +4,7 @@ import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import {
     assertFullyVerified,
+    assertDriverVerified,
     assertPolicyAccepted,
     assertVehicleVerified,
 } from '../utils/verificationHelpers.js';
@@ -22,6 +23,8 @@ import { bestDiscountFor, describeDiscount } from '../utils/offers.js';
 import { createEarningForBooking } from '../utils/hostEarnings.js';
 import { listingChanges } from './hostListing.controller.js';
 import { assertRoadVehicle, ROAD_TYPES } from '../utils/vehicleCategories.js';
+import { lockVehicleVerification } from '../utils/vehicleVerificationLock.js';
+import { publicVehicleSelect } from '../utils/publicVehicle.js';
 
 // GET /api/rentals/suggestions — cars matched to trip dates / destination / seats
 export const getCarSuggestions = async (req, res) => {
@@ -51,25 +54,27 @@ export const createListing = async (req, res) => {
     const checked = listingChanges({ pricePerDay, location, description: description ?? '', availableFrom, availableTo }, {});
 
     // Verify vehicle ownership
-    const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId } });
-    if (!vehicle) throw new AppError('Vehicle not found.', 404);
-    if (vehicle.ownerId !== req.user.id) throw new AppError('Only the vehicle owner can create a listing.', 403);
-    assertRoadVehicle(vehicle);
-    await assertVehicleVerified(vehicle);
-
-    const listing = await prisma.rentalListing.create({
-        data: {
-            vehicleId,
-            hostId: req.user.id,
-            pricePerDay: checked.pricePerDay,
-            country: market.country,
-            currency: market.currency,
-            location: checked.location,
-            description: checked.description,
-            availableFrom: checked.availableFrom,
-            availableTo: checked.availableTo,
-        },
-        include: { vehicle: true },
+    const listing = await prisma.$transaction(async (tx) => {
+        await lockVehicleVerification(tx, vehicleId);
+        const vehicle = await tx.vehicle.findUnique({ where: { id: vehicleId } });
+        if (!vehicle) throw new AppError('Vehicle not found.', 404);
+        if (vehicle.ownerId !== req.user.id) throw new AppError('Only the vehicle owner can create a listing.', 403);
+        assertRoadVehicle(vehicle);
+        await assertVehicleVerified(vehicle);
+        return tx.rentalListing.create({
+            data: {
+                vehicleId,
+                hostId: req.user.id,
+                pricePerDay: checked.pricePerDay,
+                country: market.country,
+                currency: market.currency,
+                location: checked.location,
+                description: checked.description,
+                availableFrom: checked.availableFrom,
+                availableTo: checked.availableTo,
+            },
+            include: { vehicle: true },
+        });
     });
 
     res.status(201).json({ success: true, data: listing });
@@ -144,7 +149,7 @@ export const getListings = async (req, res) => {
     const listings = await prisma.rentalListing.findMany({
         where,
         include: {
-            vehicle: true,
+            vehicle: { select: publicVehicleSelect },
             host: { select: { id: true, name: true, avatarUrl: true, businessProfile: { select: publicBusinessSelect } } },
         },
         orderBy: { pricePerDay: 'asc' },
@@ -184,7 +189,7 @@ export const getListingById = async (req, res) => {
     const listing = await prisma.rentalListing.findUnique({
         where: { id: req.params.id },
         include: {
-            vehicle: true,
+            vehicle: { select: publicVehicleSelect },
             host: { select: { id: true, name: true, avatarUrl: true, bio: true, businessProfile: { select: publicBusinessSelect } } },
         },
     });
@@ -196,6 +201,7 @@ export const getListingById = async (req, res) => {
 // POST /api/rentals/bookings
 export const bookRental = async (req, res) => {
     await assertFullyVerified(req.user.id);
+    await assertDriverVerified(req.user.id);
     await assertPolicyAccepted(req.user.id, 'RENTAL_TERMS');
 
     const { listingId, startDate, endDate } = req.body;
@@ -233,16 +239,20 @@ export const bookRental = async (req, res) => {
     // Serialize bookings per listing with a transaction-scoped advisory lock so
     // two simultaneous requests cannot both pass the overlap check.
     const booking = await prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${listingId}))`;
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${listingId}))`;
 
         // A host may have paused or edited this listing while the request waited for the lock.
-        const currentListing = await tx.rentalListing.findUnique({ where: { id: listingId } });
+        const currentListing = await tx.rentalListing.findUnique({ where: { id: listingId }, include: { vehicle: true } });
         if (!currentListing || !currentListing.isActive
             || currentListing.pricePerDay !== listing.pricePerDay
             || +new Date(currentListing.availableFrom) !== +new Date(listing.availableFrom)
             || +new Date(currentListing.availableTo) !== +new Date(listing.availableTo)) {
             throw new AppError('This listing changed. Refresh it and request your dates again.', 409);
         }
+        await lockVehicleVerification(tx, currentListing.vehicleId);
+        const currentVehicle = await tx.vehicle.findUnique({ where: { id: currentListing.vehicleId } });
+        assertRoadVehicle(currentVehicle);
+        await assertVehicleVerified(currentVehicle);
 
         const overlappingBooking = await tx.rentalBooking.findFirst({
             where: {

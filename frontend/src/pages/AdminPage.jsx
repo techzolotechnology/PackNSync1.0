@@ -24,7 +24,7 @@ import AdminPremiumBannerPricing from '../components/admin/AdminPremiumBannerPri
 import AdminSearch from '../components/admin/AdminSearch.jsx';
 import { ListingEditor, TripChatModeration } from '../components/admin/AdminModeration.jsx';
 import { downloadCsv } from '../utils/csv.js';
-import { hasViewableDocument, openAdminDocument } from '../utils/adminDocs.js';
+import { hasViewableDocument, openAdminDocument, openAdminVerificationAsset } from '../utils/adminDocs.js';
 import './AdminPage.css';
 import './AdminOps.css';
 
@@ -537,11 +537,9 @@ export default function AdminPage() {
                                                         </td>
                                                         <td>
                                                             {v.documentType}
-                                                            {hasViewableDocument(v.documentUrl) && (
-                                                                <><br /><button type="button" className="adm-link-btn" onClick={() => openAdminDocument(v.documentUrl)}>View photo</button></>
-                                                            )}
+                                                            {v.assets?.map((asset) => <span key={asset.side}><br /><button type="button" className="adm-link-btn" onClick={() => openAdminVerificationAsset(v.id, asset.side)}>View {asset.side.toLowerCase().replace('_', ' ')}</button></span>)}
                                                         </td>
-                                                        <td>{v.documentNumber || v.digiLockerId || '—'}</td>
+                                                        <td>{v.documentType === 'RC' ? v.documentNumber || '—' : '—'}</td>
                                                         <td>
                                                             <span className={`badge ${statusBadgeClass(v.status)}`}>{v.status}</span>
                                                             {v.rejectionReason && <><br /><small>{v.rejectionReason}</small></>}

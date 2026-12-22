@@ -16,6 +16,7 @@
 const PREVIEW_BOT = /whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|telegrambot|slackbot|slack-imgproxy|linkedinbot|discordbot|pinterest|skypeuripreview|redditbot|applebot|googlebot|google-inspectiontool|bingbot|embedly|iframely|vkshare|snapchat|viber|line\/|kakaotalk|zalo|mastodon|bitlybot/i;
 
 const TRIP_PATH = /^\/t\/([A-Za-z0-9-]{1,64})\/?$/;
+const APP_TRIP_PATH = /^\/a\/t\/([A-Za-z0-9-]{1,64})\/?$/;
 const PREVIEW_TIMEOUT_MS = 8000;
 const PREVIEW_CACHE_SECONDS = 300;
 
@@ -94,7 +95,8 @@ export default {
     async fetch(request, env, ctx) {
         const { site, api } = settings(env);
         const url = new URL(request.url);
-        const match = url.pathname.match(TRIP_PATH);
+        const appMatch = url.pathname.match(APP_TRIP_PATH);
+        const match = appMatch || url.pathname.match(TRIP_PATH);
         if (!match) return Response.redirect(`${site}/`, 302);
 
         const tripId = match[1];
@@ -103,6 +105,11 @@ export default {
         const target = `${site}/trips/${tripId}${query}`;
 
         if (!isLinkPreviewBot(request.headers.get('user-agent'))) {
+            if (appMatch && /android/i.test(request.headers.get('user-agent') || '')) {
+                const fallback = encodeURIComponent(target);
+                const intent = `intent://go.pickandsync.com/a/t/${tripId}${query}#Intent;scheme=https;package=com.packandsync.app;S.browser_fallback_url=${fallback};end`;
+                return new Response(null, { status: 302, headers: { location: intent, 'cache-control': 'no-store' } });
+            }
             return new Response(null, {
                 status: 302,
                 headers: { location: target, 'cache-control': 'no-store' },

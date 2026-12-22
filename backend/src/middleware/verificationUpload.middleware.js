@@ -15,7 +15,7 @@ export const verificationUpload = multer({
         destination: (_req, _file, done) => done(null, VERIFICATION_UPLOAD_DIR),
         filename: (_req, _file, done) => done(null, `${Date.now()}_${randomBytes(16).toString('hex')}.jpg`),
     }),
-    limits: { fileSize: 6 * 1024 * 1024 },
+    limits: { fileSize: 6 * 1024 * 1024, files: 10 },
     fileFilter: (_req, file, done) => {
         if (MIME_EXT[file.mimetype]) return done(null, true);
         done(Object.assign(new Error('Upload a JPG, PNG, or WEBP document image.'), { statusCode: 400 }));

@@ -30,7 +30,7 @@ export default function AuthScreen({ onSignedIn }) {
       onSignedIn(result.user);
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
-  return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 24, paddingTop: 42, flexGrow: 1, justifyContent: 'center', maxWidth: 520, width: '100%', alignSelf: 'center' }}>
+  return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 24, paddingTop: 42, flexGrow: 1, justifyContent: 'center', maxWidth: 520, width: '100%', alignSelf: 'center' }}>
     <Row style={{ marginBottom: 35 }}><Logo size={49} /><View><Label>PickAndSync</Label><Body>HOST APP</Body></View></Row>
     <BadgeHeading />
     <Title style={{ fontSize: 40, lineHeight: 45, marginTop: 17 }}>Your keys.{'\n'}Your business.</Title>

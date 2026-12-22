@@ -1,5 +1,7 @@
 import { prisma } from './prisma.js';
 import { AppError } from './AppError.js';
+import { flushVerificationAssetCleanup, queueVerificationAssetCleanup } from './verificationAssetCleanup.js';
+import { legacyRcStorageKey, legacyVerificationStorageKey } from './verificationAssets.js';
 
 /**
  * Delete a user and every row that references them without ON DELETE CASCADE.
@@ -38,7 +40,20 @@ export async function deleteUserAccount(userId) {
         throw new AppError('Cancel or complete your active rental bookings before deleting the account.', 400);
     }
 
-    await prisma.$transaction(async (tx) => {
+    const verificationStorageKeys = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "users" WHERE id = ${userId} FOR UPDATE`;
+        const [verificationAssets, legacyVerifications, legacyVehicles] = await Promise.all([
+            tx.verificationAsset.findMany({ where: { verification: { userId } }, select: { storageKey: true } }),
+            tx.verification.findMany({ where: { userId }, select: { documentUrl: true } }),
+            tx.vehicle.findMany({ where: { ownerId: userId }, select: { rcUrl: true } }),
+        ]);
+        const verificationStorageKeys = [
+            ...verificationAssets.map((asset) => asset.storageKey),
+            ...legacyVerifications.map((record) => legacyVerificationStorageKey(record.documentUrl)),
+            ...legacyVehicles.map((vehicle) => legacyRcStorageKey(vehicle.rcUrl)),
+        ].filter(Boolean);
+        await queueVerificationAssetCleanup(tx, verificationStorageKeys.map((storageKey) => ({ storageKey })));
+
         await tx.charterInquiry.deleteMany({ where: { OR: [{ requesterId: userId }, { aircraft: { vehicle: { ownerId: userId } } }] } });
         // Bookings on this user's listings, and bookings they made as a renter.
         await tx.rentalBooking.deleteMany({
@@ -62,5 +77,15 @@ export async function deleteUserAccount(userId) {
         // Everything else (trips, memberships, vehicles, listings, wallet,
         // notifications, verifications, …) cascades from the user row.
         await tx.user.delete({ where: { id: userId } });
+        return verificationStorageKeys;
     });
+
+    if (verificationStorageKeys.length) {
+        try {
+            const cleanup = await flushVerificationAssetCleanup(verificationStorageKeys);
+            if (cleanup.retrying) console.error('[KYC] Deleted-account files remain queued for cleanup.');
+        } catch {
+            console.error('[KYC] Deleted-account files remain queued for cleanup.');
+        }
+    }
 }

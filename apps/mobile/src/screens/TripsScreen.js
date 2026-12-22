@@ -9,6 +9,7 @@ import { isValidDateRange, shortDate, today, tomorrow } from '../utils/dates';
 import { errorFeedback, successFeedback } from '../utils/haptics';
 import { trackAppEvent } from '../utils/growthAnalytics';
 import TripExpensesScreen from './TripExpensesScreen';
+import TripInviteScreen from './TripInviteScreen';
 
 const defaultForm = {
   title: '',
@@ -37,7 +38,7 @@ function Meta({ icon, children }) {
   );
 }
 
-export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
+export default function TripsScreen({ user, setTab, layout, registerRefresh, deepLinkTrip, clearDeepLinkTrip }) {
   const [mode, setMode] = useState('discover');
   const [form, setForm] = useState(defaultForm);
   const [trips, setTrips] = useState([]);
@@ -161,11 +162,11 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
       let text = `Check out this trip to ${trip.destination} on PickAndSync:`;
       if (isMine(trip)) {
         const res = await api.post(`/trips/${trip.id}/invite`, {});
-        url = res.data?.shareUrl || res.data?.url || url;
+        url = res.data?.appShareUrl || res.data?.shareUrl || res.data?.url || url;
         text = `Join my trip "${trip.title}" to ${trip.destination} on PickAndSync — tap to join:`;
       } else {
         const res = await api.get(`/trips/${trip.id}`).catch(() => null);
-        url = res?.data?.shareUrl || url;
+        url = res?.data?.appShareUrl || res?.data?.shareUrl || url;
       }
       await Share.share({ message: `${text} ${url}`, title: trip.title });
     } catch (error) {
@@ -258,6 +259,18 @@ export default function TripsScreen({ user, setTab, layout, registerRefresh }) {
 
   if (expenseTrip && user) return (
     <TripExpensesScreen key={`${user.id}/${expenseTrip.id}`} trip={expenseTrip} user={user} layout={layout} onBack={closeExpenses} registerRefresh={registerRefresh} />
+  );
+
+  if (deepLinkTrip?.tripId) return (
+    <TripInviteScreen
+      key={`${deepLinkTrip.tripId}/${deepLinkTrip.inviteCode || ''}`}
+      tripId={deepLinkTrip.tripId}
+      inviteCode={deepLinkTrip.inviteCode}
+      user={user}
+      layout={layout}
+      setTab={setTab}
+      onClose={clearDeepLinkTrip}
+    />
   );
 
   return (

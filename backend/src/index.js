@@ -43,6 +43,7 @@ import { prepareWebsiteGrowth } from './utils/prepareWebsiteGrowth.js';
 import { prepareExploreAiChat } from './utils/prepareExploreAiChat.js';
 import { prepareTravelBlog } from './utils/prepareTravelBlog.js';
 import { prepareOfferClaims } from './utils/prepareOfferClaims.js';
+import { flushVerificationAssetCleanup } from './utils/verificationAssetCleanup.js';
 import { reconcileHostRefreshMigration } from './utils/reconcileHostRefreshMigration.js';
 import { releaseDueEarnings } from './utils/hostEarnings.js';
 import { expireDuePromoGrants, remindExpiringPromoGrants } from './utils/promoGrants.js';
@@ -275,6 +276,13 @@ async function runSweeps() {
         if (premium.reminded) console.log('[sweep] premium reminders', premium);
     } catch (err) {
         console.error('[sweep] premium reminders failed:', err.message || err);
+    }
+    try {
+        const cleanup = await flushVerificationAssetCleanup();
+        if (cleanup.deleted) console.log(`[sweep] removed ${cleanup.deleted} expired private verification file(s)`);
+        if (cleanup.retrying) console.warn(`[sweep] ${cleanup.retrying} private verification file cleanup(s) will retry`);
+    } catch (err) {
+        console.error('[sweep] private verification cleanup failed:', err.code || err.name);
     }
 }
 if (process.env.NODE_ENV !== 'test' && process.env.DISABLE_SWEEPS !== 'true') {

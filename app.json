@@ -1,0 +1,7 @@
+{
+  "expo": {
+    "android": {
+      "package": "com.kartikgauttam.packandsync"
+    }
+  }
+}

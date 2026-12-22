@@ -2,12 +2,13 @@ import { prisma } from './prisma.js';
 import { AppError } from './AppError.js';
 
 export const POLICY_VERSIONS = {
+    KYC_DOCUMENTS: '2.0',
     RIDE_TERMS: '1.0',
     RENTAL_TERMS: '1.0',
     LISTING_TERMS: '1.0',
 };
 
-const REQUIRED_KYC = ['DL', 'AADHAAR'];
+const REQUIRED_ACCOUNT_KYC = ['AADHAAR', 'PAN'];
 
 export const latestVerificationsByType = (verifications = []) => {
     const latestByType = {};
@@ -22,11 +23,13 @@ export const latestVerificationsByType = (verifications = []) => {
 
 export const buildVerificationState = (verifications = [], policies = []) => {
     const latestByType = latestVerificationsByType(verifications);
-    const isFullyVerified = REQUIRED_KYC.every((type) => latestByType[type]?.status === 'VERIFIED');
-    // A KYC document may be pending emergency review or processing with Cashfree.
-    const hasPendingKyc = REQUIRED_KYC.some((type) => ['PENDING', 'PROCESSING'].includes(latestByType[type]?.status));
-    const hasMissingKyc = REQUIRED_KYC.some((type) => !latestByType[type]);
-    const hasRejectedKyc = REQUIRED_KYC.some((type) => latestByType[type]?.status === 'REJECTED');
+    const accountDocumentsVerified = REQUIRED_ACCOUNT_KYC.every((type) => latestByType[type]?.status === 'VERIFIED');
+    const isFullyVerified = accountDocumentsVerified;
+    const isDriverVerified = latestByType.DL?.status === 'VERIFIED';
+    const relevantDocuments = [...REQUIRED_ACCOUNT_KYC, 'DL', 'RC'];
+    const hasPendingKyc = relevantDocuments.some((type) => ['PENDING', 'PROCESSING'].includes(latestByType[type]?.status));
+    const hasMissingKyc = REQUIRED_ACCOUNT_KYC.some((type) => !latestByType[type]);
+    const hasRejectedKyc = relevantDocuments.some((type) => latestByType[type]?.status === 'REJECTED');
     const policiesAccepted = {};
     for (const policy of policies) {
         policiesAccepted[policy.policyType] = policy;
@@ -36,8 +39,10 @@ export const buildVerificationState = (verifications = [], policies = []) => {
         verifications: Object.values(latestByType),
         latestByType,
         isFullyVerified,
+        isDriverVerified,
         hasPendingKyc,
         hasMissingKyc,
+        hasMissingDriverLicense: !isDriverVerified,
         hasRejectedKyc,
         policiesAccepted,
         policies,
@@ -61,6 +66,14 @@ export const assertFullyVerified = async (userId) => {
     const state = await getUserVerificationState(userId);
     if (!state.isFullyVerified) {
         throw new AppError('Identity verification required. Complete KYC at /verify.', 403);
+    }
+    return state;
+};
+
+export const assertDriverVerified = async (userId) => {
+    const state = await getUserVerificationState(userId);
+    if (!state.isDriverVerified) {
+        throw new AppError('Driving licence verification is required to book a self-drive vehicle.', 403);
     }
     return state;
 };

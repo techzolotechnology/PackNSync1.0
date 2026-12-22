@@ -34,6 +34,16 @@ export const tripMediaImportLimiter = rateLimit({
     message: limitMessage('You have reached the hourly travel-inspiration import limit. Try again later.'),
 });
 
+/** Keep repeated private-document uploads bounded per signed-in account. */
+export const verificationUploadLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 12,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => `verification:${req.user.id}`,
+    message: limitMessage('Too many verification uploads. Please try again later.'),
+});
+
 /** Guest planner previews are kept tighter because generation may call paid providers. */
 export const guestPlannerLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,

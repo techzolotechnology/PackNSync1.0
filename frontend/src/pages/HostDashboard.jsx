@@ -68,10 +68,8 @@ export default function HostDashboard() {
     const [termsLoading, setTermsLoading] = useState(false);
     const [formData, setFormData] = useState(initialVehicleForm);
     const [vehicleImages, setVehicleImages] = useState([]);
-    const [rcFile, setRcFile] = useState(null);
     const [uploadingImage, setUploadingImage] = useState(false);
     const [savingVehicle, setSavingVehicle] = useState(false);
-    const [rcUploadTarget, setRcUploadTarget] = useState(null);
     const [listingForm, setListingForm] = useState(initialListingForm);
     const [message, setMessage] = useState('');
     const [earnings, setEarnings] = useState(null);
@@ -146,53 +144,27 @@ export default function HostDashboard() {
         setShowAddForm(false);
         setFormData(initialVehicleForm);
         setVehicleImages([]);
-        setRcFile(null);
     };
 
     const handleAddVehicle = async (e) => {
         e.preventDefault();
-        if (!rcFile) {
-            toast.error('Upload a clear photo of the vehicle RC.');
-            return;
-        }
         await requireListingCompliance(async () => {
             setMessage('');
             setSavingVehicle(true);
             try {
                 const plate = String(formData.licensePlate || '').trim().toUpperCase();
-                await vehiclesApi.create({ ...formData, licensePlate: plate, images: vehicleImages });
-                const rcRes = await verificationsApi.uploadRcOcr(plate, rcFile);
-                toast.success(rcRes.data.message || 'Vehicle added and RC submitted for review.');
+                const response = await vehiclesApi.create({ ...formData, licensePlate: plate, images: vehicleImages });
+                const vehicleId = response.data.data?.id;
+                toast.success('Vehicle saved. Submit its RC front and back plus vehicle photos for review.');
                 resetAddForm();
-                fetchDashboard();
+                await fetchDashboard();
+                if (vehicleId) navigate(`/verify?vehicleId=${encodeURIComponent(vehicleId)}`);
             } catch (err) {
                 setMessage(err.response?.data?.message || 'Failed to add vehicle.');
             } finally {
                 setSavingVehicle(false);
             }
         });
-    };
-
-    const handleUploadRc = async (e) => {
-        e.preventDefault();
-        if (!rcUploadTarget) return;
-        if (!rcFile) {
-            toast.error('Choose a clear photo of the RC.');
-            return;
-        }
-        setSavingVehicle(true);
-        setMessage('');
-        try {
-            const res = await verificationsApi.uploadRcOcr(rcUploadTarget.licensePlate, rcFile);
-            toast.success(res.data.message || 'RC submitted for review.');
-            setRcUploadTarget(null);
-            setRcFile(null);
-            fetchDashboard();
-        } catch (err) {
-            setMessage(err.response?.data?.message || 'RC upload failed.');
-        } finally {
-            setSavingVehicle(false);
-        }
     };
 
     const rcLabel = (vehicle) => {
@@ -225,8 +197,7 @@ export default function HostDashboard() {
         if (!vehicle.isVerified) {
             if (!vehicle.rcUrl) {
                 toast.error('Upload the vehicle RC first.');
-                setRcUploadTarget(vehicle);
-                setRcFile(null);
+                navigate(`/verify?vehicleId=${encodeURIComponent(vehicle.id)}`);
                 return;
             }
             toast.error('Wait for admin to approve this vehicle RC before listing.');
@@ -366,7 +337,7 @@ export default function HostDashboard() {
                                                 <button
                                                     type="button"
                                                     className="host-v-action"
-                                                    onClick={() => { setRcUploadTarget(vehicle); setRcFile(null); }}
+                                                    onClick={() => navigate(`/verify?vehicleId=${encodeURIComponent(vehicle.id)}`)}
                                                 >
                                                     Upload RC
                                                 </button>
@@ -501,58 +472,12 @@ export default function HostDashboard() {
                                     ))}
                                 </div>
                             )}
-                            <label className="vehicle-photo-label">
-                                RC photo (required)
-                                <input
-                                    type="file"
-                                    accept="image/jpeg,image/png,image/webp"
-                                    required
-                                    disabled={savingVehicle}
-                                    onChange={(e) => setRcFile(e.target.files?.[0] || null)}
-                                />
-                            </label>
-                            {rcFile && <p className="host-file-name">{rcFile.name}</p>}
-                            <p className="host-form-hint">We scan the RC against the plate and send it to admin for approval before listing.</p>
+                            <p className="host-form-hint">After saving, submit the RC front and back and at least three vehicle photos for private review.</p>
                             <div className="modal-btns">
                                 <button type="submit" className="save-btn" disabled={savingVehicle}>
                                     {savingVehicle ? 'Saving…' : `Save ${typeLabel(formData.type).toLowerCase()}`}
                                 </button>
                                 <button type="button" className="cancel-btn" disabled={savingVehicle} onClick={resetAddForm}>Cancel</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-
-            {rcUploadTarget && (
-                <div className="modal-overlay">
-                    <div className="modal-content">
-                        <h3>Upload RC — {rcUploadTarget.make} {rcUploadTarget.model}</h3>
-                        <p className="host-form-hint">Plate: {rcUploadTarget.licensePlate}. Use a clear photo of the registration certificate.</p>
-                        <form onSubmit={handleUploadRc}>
-                            <label className="vehicle-photo-label">
-                                RC photo
-                                <input
-                                    type="file"
-                                    accept="image/jpeg,image/png,image/webp"
-                                    required
-                                    disabled={savingVehicle}
-                                    onChange={(e) => setRcFile(e.target.files?.[0] || null)}
-                                />
-                            </label>
-                            {rcFile && <p className="host-file-name">{rcFile.name}</p>}
-                            <div className="modal-btns">
-                                <button type="submit" className="save-btn" disabled={savingVehicle}>
-                                    {savingVehicle ? 'Uploading…' : 'Submit RC'}
-                                </button>
-                                <button
-                                    type="button"
-                                    className="cancel-btn"
-                                    disabled={savingVehicle}
-                                    onClick={() => { setRcUploadTarget(null); setRcFile(null); }}
-                                >
-                                    Cancel
-                                </button>
                             </div>
                         </form>
                     </div>

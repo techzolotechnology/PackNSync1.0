@@ -5,6 +5,7 @@ import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { optionalAuth } from '../middleware/auth.middleware.js';
 import { sendMail } from '../utils/mailer.js';
+import { isCanonicalUuid } from '../utils/identifiers.js';
 
 export const tripPollRouter = Router();
 const day = 86400000;
@@ -94,7 +95,7 @@ tripPollRouter.post('/', rateLimit({ windowMs: 3600000, max: 20 }), async (req, 
 
 tripPollRouter.post('/:id', optionalAuth, async (req, res) => {
     const { secret, vote } = req.body || {};
-    if (typeof secret !== 'string' || !/^[a-f0-9]{64}$/.test(secret) || !/^[a-f0-9-]{36}$/.test(req.params.id))
+    if (typeof secret !== 'string' || !/^[a-f0-9]{64}$/.test(secret) || !isCanonicalUuid(req.params.id))
         throw new AppError('Invalid invitation or browser key.', 400);
     const pollId = req.params.id;
     const key = createHash('sha256')

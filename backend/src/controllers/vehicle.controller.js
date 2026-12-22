@@ -3,12 +3,12 @@ import { AppError } from '../utils/AppError.js';
 import {
     assertFullyVerified,
     assertPolicyAccepted,
-    assertVehicleVerified,
 } from '../utils/verificationHelpers.js';
 import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
 import { publicFileUrl } from '../utils/publicUrl.js';
 import { normalizeVehicleType, isTwoWheelerType } from '../utils/vehicleCategories.js';
 import { aircraftInput } from '../utils/aviation.js';
+import { publicVehicleSelect } from '../utils/publicVehicle.js';
 
 export { normalizeVehicleType, isTwoWheelerType };
 
@@ -17,7 +17,7 @@ export const registerVehicle = async (req, res) => {
     await assertFullyVerified(req.user.id);
     await assertPolicyAccepted(req.user.id, 'LISTING_TERMS');
 
-    const { make, model, year, type, licensePlate, seats, fuelType, transmission, images, rcUrl } = req.body;
+    const { make, model, year, type, licensePlate, seats, fuelType, transmission, images } = req.body;
     const normalizedType = normalizeVehicleType(type);
     const isAircraft = normalizedType === 'HELICOPTER';
     const aircraft = isAircraft ? aircraftInput(req.body.aircraft) : null;
@@ -41,7 +41,6 @@ export const registerVehicle = async (req, res) => {
             fuelType: isAircraft ? 'Aviation fuel' : fuelType,
             transmission: isAircraft ? 'Operator flown' : transmission,
             images: images || [],
-            rcUrl,
             ...(aircraft ? { aircraftHosting: { create: aircraft } } : {}),
         },
     });
@@ -85,7 +84,7 @@ export const getMyVehicles = async (req, res) => {
 export const getVehicleById = async (req, res) => {
     const vehicle = await prisma.vehicle.findUnique({
         where: { id: req.params.id },
-        include: { owner: { select: { id: true, name: true, avatarUrl: true } } },
+        select: { ...publicVehicleSelect, owner: { select: { id: true, name: true, avatarUrl: true } } },
     });
     if (!vehicle) throw new AppError('Vehicle not found.', 404);
     res.json({ success: true, data: vehicle });

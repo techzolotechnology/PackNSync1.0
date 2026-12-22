@@ -3,6 +3,8 @@ import path from 'path';
 import fs from 'fs';
 import { RC_UPLOAD_DIR } from '../middleware/rcUpload.middleware.js';
 import { VERIFICATION_UPLOAD_DIR } from '../middleware/verificationUpload.middleware.js';
+import { verificationAssetDownloadUrl } from '../utils/verificationAssets.js';
+import { isCanonicalUuid } from '../utils/identifiers.js';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { authenticate, authorize } from '../middleware/auth.middleware.js';
@@ -774,6 +776,36 @@ adminRouter.get('/verification-files/:filename', async (req, res) => {
     if (!filename || !fs.existsSync(filePath)) throw new AppError('File not found.', 404);
     res.set('Cache-Control', 'private, no-store');
     res.sendFile(filePath);
+});
+
+// GET /api/admin/verifications/:id/assets/:side — MFA-gated, short-lived private download
+adminRouter.get('/verifications/:id/assets/:side', async (req, res) => {
+    const { id, side } = req.params;
+    if (!isCanonicalUuid(id) || !/^(FRONT|BACK|VEHICLE_[1-8])$/.test(side)) {
+        throw new AppError('Document not found.', 404);
+    }
+    const asset = await prisma.verificationAsset.findFirst({ where: { verificationId: id, side } });
+    if (!asset) throw new AppError('Document not found.', 404);
+    await logAdminAction(req, {
+        action: 'KYC_ASSET_VIEW', targetType: 'VERIFICATION', targetId: id,
+        summary: `Viewed private KYC ${side.toLowerCase().replace('_', ' ')} image.`,
+    });
+
+    const localPrefix = 'local-verification:';
+    if (asset.storageKey.startsWith(localPrefix)) {
+        const filename = asset.storageKey.slice(localPrefix.length);
+        if (!/^\d+_[a-f0-9]{32}\.jpg$/.test(filename)) throw new AppError('Document not found.', 404);
+        const filePath = path.join(VERIFICATION_UPLOAD_DIR, filename);
+        if (!fs.existsSync(filePath)) throw new AppError('Document file is unavailable.', 404);
+        res.set('Cache-Control', 'private, no-store');
+        res.type('image/jpeg');
+        return res.sendFile(filePath);
+    }
+
+    const url = verificationAssetDownloadUrl(asset.storageKey);
+    if (!url) throw new AppError('Private document storage is unavailable.', 503);
+    res.set('Cache-Control', 'private, no-store');
+    res.redirect(302, url);
 });
 
 // KYC + vehicles

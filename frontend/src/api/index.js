@@ -288,22 +288,15 @@ export const waitlistApi = {
 export const verificationsApi = {
     getStatus: () => api.get('/verifications/status'),
     getPolicyStatus: () => api.get('/verifications/policies/status'),
-    submit: (documentType, file, emergencyToken) => {
+    submitDocuments: (documentType, front, back, vehicleId, vehiclePhotos = []) => {
         const form = new FormData();
         form.append('documentType', documentType);
-        form.append('emergencyToken', emergencyToken);
-        form.append('document', file);
-        return api.post('/verifications/submit', form, { timeout: 45000 });
-    },
-    connectDigiLocker: () => api.post('/verifications/digilocker/connect'),
-    syncCashfreeDigiLockerStatus: (verificationId) => api.post('/verifications/cashfree/digilocker/status', { verificationId }),
-    verifyDrivingLicenseWithCashfree: (licenseNumber, dateOfBirth) => api.post('/verifications/cashfree/driving-license', { licenseNumber, dateOfBirth }),
-    submitRc: (licensePlate) => api.post('/verifications/digilocker/rc', { licensePlate }),
-    uploadRcOcr: (licensePlate, file) => {
-        const form = new FormData();
-        form.append('licensePlate', licensePlate);
-        form.append('rcImage', file);
-        return api.post('/verifications/rc/upload', form, { timeout: 120000 });
+        form.append('consent', 'true');
+        form.append('front', front);
+        form.append('back', back);
+        if (vehicleId) form.append('vehicleId', vehicleId);
+        vehiclePhotos.forEach((file) => form.append('vehiclePhotos', file));
+        return api.post('/verifications/documents', form, { timeout: 120000 });
     },
     acceptPolicy: (policyType) => api.post('/verifications/policies/accept', { policyType }),
 };
@@ -346,6 +339,7 @@ export const adminApi = {
     getAudit: (params) => api.get('/admin/audit', { params }),
     /** RC photos are admin-only files; fetch with auth and open as a blob. */
     getRcFile: (path) => api.get(path.replace(/^\/api/, ''), { responseType: 'blob' }),
+    getVerificationAsset: (id, side) => api.get(`/admin/verifications/${encodeURIComponent(id)}/assets/${encodeURIComponent(side)}`, { responseType: 'blob' }),
     // Two-factor (Google Authenticator)
     mfaStatus: () => api.get('/admin/2fa/status'),
     mfaSetup: () => api.post('/admin/2fa/setup'),

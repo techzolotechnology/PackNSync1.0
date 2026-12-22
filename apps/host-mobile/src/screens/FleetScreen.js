@@ -18,7 +18,6 @@ export default function FleetScreen({ navigate }) {
   const [search, setSearch] = useState('');
   const [editor, setEditor] = useState(null);
   const [listing, setListing] = useState(null);
-  const [rcVehicle, setRcVehicle] = useState(null);
   const [aircraft, setAircraft] = useState(null);
   const [notice, setNotice] = useState('');
   const isVerified = resources.verification?.data?.isFullyVerified;
@@ -42,13 +41,12 @@ export default function FleetScreen({ navigate }) {
           <Row style={{ justifyContent: 'space-between' }}><Label>{money(l.pricePerDay, l.currency)} / day</Label><Badge tone={l.isActive ? 'green' : 'gray'}>{l.isActive ? 'Live' : 'Paused'}</Badge></Row>
           <Body>{l.location} · {shortDate(l.availableFrom)} – {shortDate(l.availableTo)}</Body><Row><Text style={{ color: c.blue, fontWeight: '700', fontSize: 12 }}>Manage listing</Text><Icon name="arrow-forward" size={15} color={c.blue} /></Row>
         </Pressable>)}
-        {v.type === 'HELICOPTER' ? <Button icon="airplane-outline" onPress={() => setAircraft(v)}>Charter setup</Button> : <Row style={{ flexWrap: 'wrap' }}><Button secondary icon="create-outline" onPress={() => setEditor(v)}>Edit vehicle</Button>{!v.isVerified && <Button secondary icon="document-text-outline" onPress={() => setRcVehicle(v)}>Upload RC</Button>}{v.isVerified && resources.listings?.loaded && !listings.some((l) => l.vehicleId === v.id) && <Button icon="add" onPress={() => setListing({ vehicle: v })}>New listing</Button>}</Row>}
+        {v.type === 'HELICOPTER' ? <Button icon="airplane-outline" onPress={() => setAircraft(v)}>Charter setup</Button> : <Row style={{ flexWrap: 'wrap' }}><Button secondary icon="create-outline" onPress={() => setEditor(v)}>Edit vehicle</Button>{!v.isVerified && <WebsiteButton path={`/verify?vehicleId=${encodeURIComponent(v.id)}`}>Submit RC & vehicle photos</WebsiteButton>}{v.isVerified && resources.listings?.loaded && !listings.some((l) => l.vehicleId === v.id) && <Button icon="add" onPress={() => setListing({ vehicle: v })}>New listing</Button>}</Row>}
       </View>
     </Card>)}
     {!visible.length && !resources.vehicles?.error && <Empty title={search || filter !== 'all' || category !== 'all' ? 'No matching vehicles' : 'Your fleet starts here'} text="Choose a category, add vehicle details and complete its verification before publishing." action="Add a vehicle" onAction={() => setEditor({})} />}
     {editor && <VehicleEditor key={editor.id || 'new'} vehicle={editor} onClose={() => setEditor(null)} onDone={async () => { setEditor(null); setNotice('Vehicle saved. Check its RC status before publishing.'); await refresh(); }} />}
     {listing && <ListingEditor {...listing} onClose={() => setListing(null)} onDone={async () => { setListing(null); setNotice('Listing saved. Existing reservations retain their agreed price and dates.'); await refresh(); }} />}
-    {rcVehicle && <RcEditor vehicle={rcVehicle} onClose={() => setRcVehicle(null)} onDone={async (message) => { setRcVehicle(null); setNotice(message); await refresh(); }} />}
     {aircraft && <AircraftSetup vehicle={vehicles.find((v) => v.id === aircraft.id) || aircraft} onClose={() => setAircraft(null)} onChanged={refresh} />}
   </View>;
 }
@@ -103,27 +101,6 @@ function VehicleEditor({ vehicle, onClose, onDone }) {
     {needsTerms && <Compliance checked={accepted} setChecked={setAccepted} />}
     <Button icon="checkmark" busy={busy} disabled={needsTerms && !accepted} onPress={save}>Save {category.label.toLowerCase()}</Button>
     {!vehicle.id && <Body>{isAircraft ? 'After saving, open Charter setup to upload aircraft and operator documents.' : 'After saving, upload the RC from your fleet card. The vehicle stays unlisted until it is approved.'}</Body>}
-  </Sheet>;
-}
-function RcEditor({ vehicle, onClose, onDone }) {
-  const [asset, setAsset] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const choose = async (camera) => { try { const selected = await choosePhoto(camera, true); if (selected) setAsset(selected); setError(''); } catch (err) { setError(err.message); } };
-  const submit = async () => {
-    setBusy(true); setError('');
-    try { const result = await upload('/verifications/rc/upload', 'rcImage', asset, { licensePlate: vehicle.licensePlate }); await onDone(result.message || 'RC submitted for review.'); }
-    catch (err) { setError(err.message); } finally { setBusy(false); }
-  };
-  return <Sheet visible title="Registration certificate" onClose={() => { if (!busy) onClose(); }}>
-    <Title style={{ fontSize: 21 }}>{vehicleName(vehicle)}</Title><Body>{vehicle.licensePlate}</Body>
-    <Notice>Upload a clear, readable RC photo. Your approval status comes from the verification service; uploading alone does not mean approval.</Notice>
-    {error ? <Notice error>{error}</Notice> : null}
-    {asset && <Image source={{ uri: asset.uri }} resizeMode="contain" style={{ width: '100%', height: 240, borderRadius: 12 }} />}
-    <Button secondary disabled={busy} icon="images-outline" onPress={() => choose(false)}>Choose RC photo</Button>
-    {Platform.OS !== 'web' && <Button secondary disabled={busy} icon="camera-outline" onPress={() => choose(true)}>Photograph RC</Button>}
-    <Body>JPG, PNG or WEBP · Up to 8 MB. PDF is not supported.</Body>
-    <Button disabled={!asset} busy={busy} onPress={submit}>Submit RC for verification</Button>
   </Sheet>;
 }
 function ListingEditor({ vehicle, listing, onClose, onDone }) {

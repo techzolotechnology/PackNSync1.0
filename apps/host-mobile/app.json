@@ -2,7 +2,7 @@
   "expo": {
     "name": "PickAndSync Host",
     "slug": "pickandsync-host",
-    "version": "1.2.0",
+    "version": "1.2.2",
     "orientation": "default",
     "scheme": "pickandsynchost",
     "icon": "./assets/icon.png",
@@ -12,7 +12,7 @@
     ],
     "android": {
       "package": "com.pickandsync.host",
-      "versionCode": 12,
+      "versionCode": 20,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#007bff"
@@ -48,7 +48,8 @@
           "backgroundColor": "#f4f7fb"
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "../../plugins/withAndroidBackupDisabled.js"
     ],
     "extra": {
       "eas": {

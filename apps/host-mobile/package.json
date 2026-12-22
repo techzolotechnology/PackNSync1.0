@@ -16,6 +16,7 @@
     "lint": "eslint App.js src --ext .js,.jsx --ignore-pattern '*.test.js'"
   },
   "dependencies": {
+    "@babel/runtime": "^7.29.20",
     "@expo/metro-runtime": "~58.0.19",
     "@expo/vector-icons": "^15.0.2",
     "expo": "~58.1.3",

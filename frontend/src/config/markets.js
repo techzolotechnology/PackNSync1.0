@@ -1,8 +1,8 @@
 /**
  * Countries PickAndSync can operate rentals in, and money formatting.
  *
- * Only India is live today: payments (Cashfree), KYC (Aadhaar/DL) and the
- * wallet are India-only. To open a new market, flip `rentalsLive` here AND add
+ * Only India is live today: payments (Cashfree), document verification
+ * (Aadhaar/PAN/DL) and the wallet are India-only. To open a new market, flip `rentalsLive` here AND add
  * the country to RENTAL_COUNTRIES on the backend (see backend/src/utils/markets.js),
  * then add a payment provider and KYC flow for that country.
  */

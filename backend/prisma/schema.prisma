@@ -944,8 +944,37 @@ model Verification {
   createdAt       DateTime @default(now())
 
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assets          VerificationAsset[]
 
   @@map("verifications")
+}
+
+model VerificationAsset {
+  id             String       @id @default(uuid())
+  verificationId String
+  side           String
+  storageKey     String
+  mimeType       String
+  byteSize       Int
+  createdAt      DateTime     @default(now())
+
+  verification   Verification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+
+  @@unique([verificationId, side])
+  @@index([verificationId])
+  @@map("verification_assets")
+}
+
+model VerificationAssetCleanup {
+  id            String   @id @default(uuid())
+  storageKey    String   @unique
+  attempts      Int      @default(0)
+  nextAttemptAt DateTime @default(now())
+  lastAttemptAt DateTime?
+  createdAt     DateTime @default(now())
+
+  @@index([nextAttemptAt])
+  @@map("verification_asset_cleanup")
 }
 
 model PolicyAcceptance {

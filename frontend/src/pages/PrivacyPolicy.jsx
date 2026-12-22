@@ -9,7 +9,7 @@ const PrivacyPolicy = () => {
                     <span className="privacy-eyebrow">Your data, explained</span>
                     <h1>Privacy Policy</h1>
                     <p className="privacy-summary">A clear overview of what PickAndSync collects, why we use it, and the choices available to you.</p>
-                    <p className="last-updated">Last updated November 24, 2026</p>
+                    <p className="last-updated">Last updated December 22, 2026</p>
                     <nav className="privacy-nav" aria-label="Legal documents">
                         <Link to="/terms">General Terms</Link>
                         <Link to="/terms/ride">Ride</Link>
@@ -40,7 +40,8 @@ const PrivacyPolicy = () => {
                             <li><strong>Website usage:</strong> We count actions such as trip creation and rental searches by broad traffic source and page category to improve the website. These counts exclude account identifiers, full links, and the names and amounts entered in the expense splitter. We honor Global Privacy Control and Do Not Track for these counts.</li>
                             <li><strong>AI chat and trip drafts:</strong> With your consent, we save the name and mobile number you enter, your messages and the assistant’s replies for authorised support and review. Guest chats are also saved when you refresh or start a new chat. A browser cookie helps enforce guest message limits. Your contact fields are kept separate from prompts sent to our AI provider for place search and trip drafting. Please keep sensitive information out of chat messages and trip drafts.</li>
                             <li><strong>Travel Data:</strong> Trip details, itineraries, and preferences you share in travel groups.</li>
-                            <li><strong>Payment Data:</strong> Payments and wallet top-ups are processed by <strong>Cashfree</strong>. PickAndSync does not store your full card number or card security code.</li>
+                            <li><strong>Verification Documents:</strong> If you choose to request verification, we collect the front and back images of your Aadhaar card and PAN card. Drivers also submit both sides of a driving licence. Vehicle hosts submit both sides of the vehicle RC and at least three vehicle photos. These files are stored privately for authorized review and are deleted after a review decision; if deletion fails, they remain access-restricted until cleanup is retried. Verification status is retained to operate the service. You can contact privacy@packandsync.com with questions or deletion requests.</li>
+                            <li><strong>Payment Data:</strong> Payments and wallet top-ups are processed by <strong>Cashfree</strong>. Cashfree is not used to verify identity or vehicle documents. PickAndSync does not store your full card number or card security code.</li>
                             <li><strong>Social Media Login:</strong> We may provide you with the option to register with us using your existing social media account details, like your Google account.</li>
                         </ul>
                     </section>
@@ -63,7 +64,7 @@ const PrivacyPolicy = () => {
                         <p>We only share information with your consent, to comply with laws, to provide you with services, to protect your rights, or to fulfill business obligations.</p>
                         <ul>
                             <li><strong>Ride Service Providers:</strong> When you connect your Uber, Ola, or Rapido accounts, we share necessary authentication tokens to fetch prices and book rides on your behalf.</li>
-                            <li><strong>Service Providers:</strong> We may share your data with third-party vendors, service providers, contractors or agents who perform services for us or on our behalf.</li>
+                            <li><strong>Service Providers:</strong> We may share necessary data with third-party vendors, service providers, contractors or agents who perform services for us or on our behalf, including private file storage used for document review.</li>
                         </ul>
                     </section>
 

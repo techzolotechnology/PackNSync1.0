@@ -7,7 +7,8 @@ import { assertFullyVerified, assertPolicyAccepted, assertVehicleVerified } from
 import { getHostListings, listingChanges, updateHostListing } from './hostListing.controller.js';
 
 vi.mock('../utils/prisma.js', () => ({ prisma: {
-    $transaction: vi.fn(), $executeRaw: vi.fn(),
+    $transaction: vi.fn(), $queryRaw: vi.fn(),
+    vehicle: { findUnique: vi.fn() },
     rentalListing: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
     rentalBooking: { findFirst: vi.fn() },
 } }));
@@ -19,6 +20,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     prisma.$transaction.mockImplementation((fn) => fn(prisma));
     prisma.rentalListing.findUnique.mockResolvedValue(listing);
+    prisma.vehicle.findUnique.mockResolvedValue(listing.vehicle);
     prisma.rentalBooking.findFirst.mockResolvedValue(null);
     prisma.rentalListing.update.mockResolvedValue(listing);
 });
@@ -60,7 +62,7 @@ describe('host listing management', () => {
         const location = "Bengaluru'; DROP TABLE users; --";
         await updateHostListing({ user: { id: 'host' }, params: { id: 'listing' }, body: { location, pricePerDay: '1900.12' } }, res());
         expect(prisma.rentalListing.update).toHaveBeenCalledWith(expect.objectContaining({ data: { location, pricePerDay: 1900.12 } }));
-        expect(prisma.$executeRaw).toHaveBeenCalledOnce();
+        expect(prisma.$queryRaw).toHaveBeenCalledOnce();
     });
 });
 

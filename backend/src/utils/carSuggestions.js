@@ -1,4 +1,5 @@
 import { publicBusinessSelect } from './rentalBusiness.js';
+import { publicVehicleSelect } from './publicVehicle.js';
 const BLOCKING_BOOKING = ['PENDING', 'CONFIRMED', 'ACTIVE', 'PAID'];
 // PENDING/CONFIRMED are primary; ACTIVE/PAID kept if used later
 
@@ -8,8 +9,6 @@ const tokenize = (value = '') =>
         .split(/[^a-z0-9]+/i)
         .map((t) => t.trim())
         .filter((t) => t.length > 2);
-
-const overlaps = (aStart, aEnd, bStart, bEnd) => aStart < bEnd && aEnd > bStart;
 
 export const scoreCarForTrip = (listing, { destination, seats, start, end }) => {
     let score = 0;
@@ -89,7 +88,7 @@ export const findSuggestedCars = async (prisma, {
             ...(excludeHostId ? { hostId: { not: excludeHostId } } : {}),
         },
         include: {
-            vehicle: true,
+            vehicle: { select: publicVehicleSelect },
             host: { select: { id: true, name: true, avatarUrl: true, businessProfile: { select: publicBusinessSelect } } },
             bookings: {
                 where: {
@@ -107,7 +106,8 @@ export const findSuggestedCars = async (prisma, {
 
     const ranked = open
         .map((listing) => {
-            const { bookings: _b, ...rest } = listing;
+            const rest = { ...listing };
+            delete rest.bookings;
             const { score, reasons } = scoreCarForTrip(rest, {
                 destination,
                 seats,

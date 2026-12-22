@@ -33,3 +33,17 @@ export async function openAdminDocument(url) {
         toast.error('Document file not found. It may have been lost in a server redeploy — ask the user to re-upload.');
     }
 }
+
+export async function openAdminVerificationAsset(verificationId, side) {
+    const tab = window.open('', '_blank');
+    try {
+        const res = await adminApi.getVerificationAsset(verificationId, side);
+        const objectUrl = URL.createObjectURL(res.data);
+        if (tab) tab.location.href = objectUrl;
+        else window.location.assign(objectUrl);
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    } catch {
+        tab?.close();
+        toast.error('Private document unavailable. Refresh the review queue or ask the user to resubmit.');
+    }
+}
