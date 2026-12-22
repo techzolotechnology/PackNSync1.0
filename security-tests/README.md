@@ -9,6 +9,8 @@ rate limiting, CORS, headers) at a
 - **Catalogue of cases:** [`SECURITY_TEST_CASES.md`](./SECURITY_TEST_CASES.md)
 - **Runner:** [`run-security-tests.mjs`](./run-security-tests.mjs)
 
+Latest local disposable-PostgreSQL run: **166/166** security cases passed. B81 covers itinerary read access, organizer-only writes, forged IDs, cross-trip nested URL tampering, and SQL-shaped trip IDs. The source inventory maps **130/251** declared routes; **121 remain unmapped**. This is partial evidence, not a security certification, and the run used `prisma db push` rather than the migration chain.
+
 ## ⚠️ Safety
 
 Run **only** against a local or staging server backed by a **throwaway
@@ -48,7 +50,7 @@ Case E3 sends a Cashfree-shaped webhook with no signature and asserts HTTP 401
 plus an unchanged wallet. It verifies the signature gate only; it does not
 exercise a validly signed webhook or prove provider-side order rechecking.
 
-The latest local disposable-PostgreSQL run passed **165/165 black-box API assertions** against a loopback API and PostgreSQL 17.12 schema, including new B80 trip budget-readiness ownership and URL-tampering checks. Synthetic users, trips, polls, votes, expenses, settlements, announcements, and chat-read rows were verified absent after cleanup; both local processes were stopped. The current source-derived inventory maps **126 of 251** route declarations to endpoint-specific black-box cases; **125 remain unmapped**. This passing subset is not a security certification. Dated run evidence and limitations are tracked in [`SECURITY_TEST_CASES.md`](./SECURITY_TEST_CASES.md) and [`../docs/phase2-security-and-pilot-preparation.md`](../docs/phase2-security-and-pilot-preparation.md).
+The latest black-box results, route coverage count, cleanup evidence, and limitations are recorded at the top of [`SECURITY_TEST_CASES.md`](./SECURITY_TEST_CASES.md) and in [`../docs/phase2-security-and-pilot-preparation.md`](../docs/phase2-security-and-pilot-preparation.md).
 It does not cover every role/route, browser or native-app behavior,
 infrastructure configuration, or replace an independent penetration test.
 Never point it at production.

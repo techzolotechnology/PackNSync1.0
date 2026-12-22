@@ -206,10 +206,10 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | PATCH | `/api/trips/:id/expenses/settlements/:settlementId` | Signed-in user | B31, B35–B40 | `backend/src/routes/expense.routes.js:230` |
 | PUT | `/api/trips/:id/expenses/upi` | Signed-in user | — | `backend/src/routes/expense.routes.js:162` |
 | POST | `/api/trips/:id/invite` | Signed-in user | B60 | `backend/src/routes/trip.routes.js:32` |
-| GET | `/api/trips/:id/itinerary` | Guest or signed-in user | — | `backend/src/routes/itinerary.routes.js:67` |
-| POST | `/api/trips/:id/itinerary` | Signed-in user | — | `backend/src/routes/itinerary.routes.js:90` |
-| DELETE | `/api/trips/:id/itinerary/:itemId` | Signed-in user | — | `backend/src/routes/itinerary.routes.js:112` |
-| PUT | `/api/trips/:id/itinerary/:itemId` | Signed-in user | — | `backend/src/routes/itinerary.routes.js:100` |
+| GET | `/api/trips/:id/itinerary` | Guest or signed-in user | B81 | `backend/src/routes/itinerary.routes.js:67` |
+| POST | `/api/trips/:id/itinerary` | Signed-in user | B81 | `backend/src/routes/itinerary.routes.js:90` |
+| DELETE | `/api/trips/:id/itinerary/:itemId` | Signed-in user | B81 | `backend/src/routes/itinerary.routes.js:112` |
+| PUT | `/api/trips/:id/itinerary/:itemId` | Signed-in user | B81 | `backend/src/routes/itinerary.routes.js:100` |
 | POST | `/api/trips/:id/join` | Signed-in user | — | `backend/src/routes/trip.routes.js:29` |
 | POST | `/api/trips/:id/leave` | Signed-in user | — | `backend/src/routes/trip.routes.js:33` |
 | PUT | `/api/trips/:id/members/:userId` | Signed-in user | B59 | `backend/src/routes/trip.routes.js:34` |
