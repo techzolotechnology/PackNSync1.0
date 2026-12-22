@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import OfferPopup from '../shared/OfferPopup';
 import { api, setSessionEndHandler } from './src/api';
 import { HostData, useHost } from './src/data';
 import { Body, Button, c, Icon, IconButton, Label, Logo, Notice, Row, Title } from './src/ui';
@@ -15,11 +16,11 @@ import AccountScreen from './src/screens/AccountScreen';
 import InboxScreen from './src/screens/InboxScreen';
 
 const tabs = [
-  { key: 'Home', label: 'Home', icon: 'grid-outline', selected: 'grid' },
-  { key: 'Fleet', label: 'Fleet', icon: 'car-sport-outline', selected: 'car-sport' },
-  { key: 'Bookings', label: 'Bookings', icon: 'file-tray-full-outline', selected: 'file-tray-full' },
-  { key: 'Calendar', label: 'Calendar', icon: 'calendar-outline', selected: 'calendar' },
-  { key: 'Earnings', label: 'Earnings', icon: 'wallet-outline', selected: 'wallet' },
+  { key: 'Home', label: 'Home', icon: '3d-home' },
+  { key: 'Fleet', label: 'Fleet', icon: '3d-car' },
+  { key: 'Bookings', label: 'Bookings', icon: '3d-trips' },
+  { key: 'Calendar', label: 'Calendar', icon: '3d-bookings' },
+  { key: 'Earnings', label: 'Earnings', icon: '3d-wallet' },
 ];
 const CharterBookings = () => <BookingsScreen initialMode="charters" />;
 const components = { Home: DashboardScreen, Fleet: FleetScreen, Bookings: BookingsScreen, Charters: CharterBookings, Calendar: CalendarScreen, Earnings: EarningsScreen, Account: AccountScreen, Inbox: InboxScreen };
@@ -40,10 +41,18 @@ export default function App() {
   const signOut = async () => { setUser(null); setRestoreError(''); await api.signOut(); };
   return <SafeAreaProvider><SafeAreaView style={styles.safe}><StatusBar style="dark" />
     {booting ? <View style={styles.center}><Logo size={66} /><Title style={{ fontSize: 23, marginTop: 13 }}>PickAndSync Host</Title><ActivityIndicator style={{ marginTop: 20 }} color={c.blue} accessibilityLabel="Restoring your session" /></View> : restoreError ? <View style={[styles.center, { padding: 25 }]}><Logo size={60} /><Title style={{ marginVertical: 20 }}>Let’s reconnect.</Title><Notice error>{restoreError}</Notice><Button onPress={restore}>Retry saved sign-in</Button><Button secondary style={{ marginTop: 12 }} onPress={signOut}>Use another account</Button></View> : user ? <HostData key={user.id}><HostShell user={user} updateUser={setUser} onSignOut={signOut} /></HostData> : <AuthScreen onSignedIn={setUser} />}
+    <OfferPopup api={api} ready={!booting && !restoreError} userId={user?.id} />
   </SafeAreaView></SafeAreaProvider>;
 }
 
 function HostShell({ user, updateUser, onSignOut }) {
+  const { width, height, fontScale } = useWindowDimensions();
+  const layout = useMemo(() => {
+    const largeText = fontScale >= 1.2;
+    const compact = width < 360;
+    const tablet = width >= 700 && !largeText;
+    return { width, height, fontScale, compact, tablet, largeText, stackCards: compact || largeText, gutter: compact ? 12 : tablet ? 28 : 18, contentMaxWidth: 920, headingSize: compact ? 26 : tablet ? 36 : 30, cardColumns: tablet ? 2 : 1 };
+  }, [width, height, fontScale]);
   const { resources, loading, refresh } = useHost();
   const [tab, setTab] = useState('Home');
   const scroll = useRef(null);
@@ -75,9 +84,9 @@ function HostShell({ user, updateUser, onSignOut }) {
     <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={loading && !initial} onRefresh={refresh} tintColor={c.blue} />} onScroll={(event) => { positions.current[tab] = event.nativeEvent.contentOffset.y; }} scrollEventThrottle={100}>
       {['Account', 'Inbox'].includes(tab) && <Pressable accessibilityRole="button" onPress={() => navigate('Home')} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, marginBottom: 8 }}><Icon name="arrow-back" size={18} color={c.blue} /><Text style={{ color: c.blue, fontWeight: '700' }}>Host dashboard</Text></Pressable>}
       {failures.length > 0 && <Notice error action="Try again" onAction={refresh}>{failures.length === 1 ? resources[failures[0]].error : 'Some account information could not load.'} {failures.some((key) => resources[key]?.loaded) ? 'Previously loaded information may be out of date.' : ''}</Notice>}
-      {initial ? <View style={{ minHeight: 350, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={c.blue} size="large" /><Body style={{ marginTop: 15 }}>Loading your host dashboard…</Body></View> : <Screen key={tab} user={user} updateUser={updateUser} navigate={navigate} onSignOut={onSignOut} />}
+      {initial ? <View style={{ minHeight: 350, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={c.blue} size="large" /><Body style={{ marginTop: 15 }}>Loading your host dashboard…</Body></View> : <Screen key={tab} user={user} updateUser={updateUser} navigate={navigate} onSignOut={onSignOut} layout={layout} />}
     </ScrollView>
-    <View style={styles.nav}>{tabs.map((item) => <Pressable key={item.key} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: item.key === activeTab }} onPress={() => navigate(item.key)} style={styles.navItem}><View style={[styles.navIcon, item.key === activeTab && { backgroundColor: c.pale }]}><Icon name={item.key === activeTab ? item.selected : item.icon} size={22} color={item.key === activeTab ? c.blue : c.muted} />{item.key === 'Bookings' && pending > 0 && <View style={styles.navDot} />}</View><Text style={{ color: item.key === activeTab ? c.blue : c.muted, fontSize: 10, fontWeight: item.key === activeTab ? '800' : '500' }}>{item.label}</Text></Pressable>)}</View>
+    <View style={styles.nav}>{tabs.map((item) => <Pressable key={item.key} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: item.key === activeTab }} onPress={() => navigate(item.key)} style={styles.navItem}><View style={[styles.navIcon, item.key === activeTab && { backgroundColor: c.pale }]}><Icon name={item.icon} size={item.key === activeTab ? 31 : 27} color={item.key === activeTab ? c.blue : c.muted} />{item.key === 'Bookings' && pending > 0 && <View style={styles.navDot} />}</View><Text style={{ color: item.key === activeTab ? c.blue : c.muted, fontSize: 10, fontWeight: item.key === activeTab ? '800' : '500' }}>{item.label}</Text></Pressable>)}</View>
   </KeyboardAvoidingView>;
 }
 const styles = StyleSheet.create({

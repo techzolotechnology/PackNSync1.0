@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { api } from '../api';
 import { useHost } from '../data';
-import { Badge, Body, Button, c, Card, Field, Icon, Label, Notice, Row, Section, Sheet, Title, WebsiteButton } from '../ui';
+import { Badge, Body, Button, c, Card, DetailSummary, Field, Icon, Label, Notice, PageIntro, Row, Section, Sheet, Title, WebsiteButton } from '../ui';
 
-export default function AccountScreen({ user, updateUser, onSignOut }) {
+export default function AccountScreen({ user, updateUser, onSignOut, layout }) {
   const { resources, refresh } = useHost();
   const verification = resources.verification?.data;
   const [name, setName] = useState(user.name || '');
@@ -23,8 +23,9 @@ export default function AccountScreen({ user, updateUser, onSignOut }) {
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
   return <View>
-    <Section title="Your host account" />
-    <Card><Row><View style={{ width: 57, height: 57, borderRadius: 19, backgroundColor: c.pale, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontWeight: '800', fontSize: 23, color: c.blue }}>{user.name?.slice(0, 1).toUpperCase() || 'H'}</Text></View><View style={{ flex: 1 }}><Title style={{ fontSize: 23 }}>{user.name}</Title><Body>{user.email}</Body></View></Row><Body style={{ marginTop: 15 }}>One PickAndSync identity across the website, guest app and host app.</Body></Card>
+    <PageIntro title="Host account" icon="3d-identity" layout={layout} />
+    <DetailSummary icon="person-outline" title={user.name || 'Your profile'} detail={user.email} />
+    <Body style={{ marginBottom: 15 }}>One PickAndSync identity across the website, guest app and host app.</Body>
     <Section title="Verification" />
     <Card>
       <Row style={{ justifyContent: 'space-between', marginBottom: 14 }}><Icon name="shield-checkmark-outline" color={c.green} /><Badge tone={verification?.isFullyVerified ? 'green' : 'amber'}>{verification?.isFullyVerified ? 'Identity verified' : 'Action needed'}</Badge></Row>
