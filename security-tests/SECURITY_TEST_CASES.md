@@ -391,3 +391,7 @@ The disposable-PostgreSQL HTTP runner sends forged `userId`, `tripId`, and
 Database read-back must show a row for the authenticated organizer and no row
 for the forged user. An unrelated user is denied and a SQL-shaped trip ID gets
 404. The test uses only disposable synthetic records.
+
+### B79 — Premium banner pricing requires an administrator with fresh MFA
+
+Send a synthetic valid price to the mutation route anonymously, as a regular user, and with an administrator token whose MFA is stale. Expected statuses are 401, 403, and 403, and the disposable database's existing price setting (including its update timestamp, or its absence) remains unchanged.

@@ -385,6 +385,15 @@ async function run(ctx) {
   const sqlShapedUserRows = sqlShapedUserSearch.json?.data || [];
   check({ id: 'B75', name: 'Admin user search treats SQL-shaped input as literal text', category: 'injection', severity: 'high', pass: sqlShapedUserSearch.status === 200 && sqlShapedUserRows.length === 0 && sqlShapedUserSearch.json?.pagination?.total === 0, detail: `status ${sqlShapedUserSearch.status}; returned rows ${sqlShapedUserRows.length}; total ${sqlShapedUserSearch.json?.pagination?.total}` });
 
+  const premiumPriceBeforeUnauthorizedMutation = await prisma.appSetting.findUnique({ where: { key: 'premium_banner_price_inr' } });
+  const premiumPriceMutationBody = { price: 987654 };
+  const premiumPriceAnonymousMutation = await http('PUT', '/admin/pricing/premium-banner', { body: premiumPriceMutationBody });
+  const premiumPriceUserMutation = await http('PUT', '/admin/pricing/premium-banner', { token: atk, body: premiumPriceMutationBody });
+  const premiumPriceStaleMfaMutation = await http('PUT', '/admin/pricing/premium-banner', { token: tokens.adminStaleMfa, body: premiumPriceMutationBody });
+  const premiumPriceAfterUnauthorizedMutation = await prisma.appSetting.findUnique({ where: { key: 'premium_banner_price_inr' } });
+  const premiumPriceUnchanged = JSON.stringify(premiumPriceBeforeUnauthorizedMutation) === JSON.stringify(premiumPriceAfterUnauthorizedMutation);
+  check({ id: 'B79', name: 'Premium banner pricing mutation requires admin authorization with fresh MFA', category: 'privilege', severity: 'critical', pass: premiumPriceAnonymousMutation.status === 401 && premiumPriceUserMutation.status === 403 && premiumPriceStaleMfaMutation.status === 403 && premiumPriceUnchanged, detail: `anonymous/user/stale-MFA statuses ${premiumPriceAnonymousMutation.status}/${premiumPriceUserMutation.status}/${premiumPriceStaleMfaMutation.status}; setting unchanged ${premiumPriceUnchanged}` });
+
   const privateTripOwnerDetail = await http('GET', `/trips/${fixtures.victimTripId}`, { token: vic });
   const privateTripPendingDetail = await http('GET', `/trips/${fixtures.victimTripId}`, { token: atk });
   const outsiderToken = sign(users.expenseOwner.id);
