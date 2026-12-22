@@ -528,3 +528,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 
 - Added route-level checks for malformed and SQL-shaped IDs on `DELETE /api/admin/users/:id`. Both return 404 before the destructive handler is reached; the route parameter guard is shared with the other admin resource IDs.
 - Backend suite passed **71 files / 469 tests** and `git diff --check` passed. This is parser/dispatch evidence only; it does not test fresh-MFA enforcement, self/admin deletion policy, cleanup completeness, or successful deletion state effects against PostgreSQL. The endpoint remains unmapped in the black-box inventory.
+
+## Encoded path traversal and current-source workspace check — 22 December 2026
+
+- Added a regression for an encoded traversal-shaped value sent to `DELETE /api/admin/users/:id`; the request is rejected by the route ID guard before the destructive handler. The test is in commit `87e3d9fa5f2dc36cf3d98bead1c9a8fae6aa407b` on `codex/phase2-admin-route-gates-20261221`.
+- Backend Vitest passed **71 files / 469 tests**. The full workspace passed **80 files / 515 tests**; Prisma client generation and the frontend/backend production build succeeded; `git diff --check` passed. Vite emitted the existing mixed static/dynamic import chunk warning.
+- This remains mocked route-dispatch evidence, not a database-backed deletion, authorization, or file-system traversal test. GitHub Actions for this exact commit was not independently verified in this check. Phase 2 still needs endpoint-specific role/side-effect tests, broader route coverage, authorized isolated-staging scans, and the consented group pilot; Phase 1 gates remain open.
