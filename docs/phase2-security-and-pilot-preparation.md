@@ -601,3 +601,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Ran the read-only live share-link checker using a public trip selected from the public trips endpoint; all **8/8** assertions passed. No trip ID or trip details were retained. This verifies the current live redirects, browser fallback and served association metadata, but cannot prove Android OS handoff into the Play-signed application.
 - Applied the current **39/39** Prisma migrations to a new, empty, disposable local PostgreSQL database. `prisma migrate status` reported the schema up to date. This is fresh-database migration evidence only; it does not validate production credentials, failed-history repair or upgrade behavior on the live database.
 - The private-review/legal and production storage/deletion gates remain open. Phase 1 and Phase 2 are not complete.
+
+## ZAP local API quick scan — 22 December 2026
+
+- Downloaded the official ZAP 2.17.1 Windows cross-platform package from the ZAP GitHub release and verified its SHA-256 against the official GitHub release asset digest before extraction. No system installer or production target was used.
+- Ran ZAP Quick Start active scan against only `GET http://127.0.0.1:5077/api/trips?limit=1`, backed by an empty disposable local PostgreSQL database. ZAP reported **0 High, 0 Medium, 0 Low, 1 Informational** alert (`User Agent Fuzzer`, 12 instances). No synthetic user or trip rows were present afterward. The report is at `D:\pns-phase2-pg17-qa\zap-local-api-report.html`.
+- This is not route-wide DAST: only one unauthenticated GET was discovered/scanned. ZAP also logged that Firefox was unavailable and skipped its browser-dependent DOM-XSS rule. Authenticated routes, uploads, native clients and all other API paths remain outside this scan. Broader local OpenAPI/staging scan and private MobSF checks remain pending; no production probe was made.
