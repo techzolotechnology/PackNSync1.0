@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Modal, Platform, SafeAreaView, StatusBar, Image, ImageBackground, Linking, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Platform, SafeAreaView, StatusBar, Image, ImageBackground, Linking, StyleSheet, Text, View } from 'react-native';
 
 import { WebView } from 'react-native-webview';
 import { WEBSITE_URL } from '../backendConfig';
@@ -45,10 +45,17 @@ function greeting() {
 
 export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
   const [webTool, setWebTool] = useState(null);
+  const [webStatus, setWebStatus] = useState('loading');
+  const [webViewAttempt, setWebViewAttempt] = useState(0);
   const tripPollUrl = WEBSITE_URL + '/tools/trip-pakki-hai/?utm_source=android';
   const itineraryUrl = WEBSITE_URL + '/explore?mode=planner&utm_source=android';
   const activeWebUrl = webTool === 'planner' ? itineraryUrl : tripPollUrl;
   const openLink = url => Linking.openURL(url).catch(() => Alert.alert('Unable to open link', 'Please try again in your browser.'));
+  useEffect(() => {
+    if (!webTool || webStatus !== 'loading') return undefined;
+    const timeout = setTimeout(() => setWebStatus('error'), 20000);
+    return () => clearTimeout(timeout);
+  }, [webTool, webStatus, webViewAttempt]);
   const [wallet, setWallet] = useState(null);
   const [premiumBannerPrice, setPremiumBannerPrice] = useState(null);
   let shortcutColumns = 2;
@@ -105,14 +112,28 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
             >
               Back to Home
             </AppButton>
-            <WebView source={{uri:activeWebUrl}} startInLoadingState setSupportMultipleWindows={false}
+            {webStatus === 'error' ? (
+              <View style={styles.webError}>
+                <Text style={styles.webErrorTitle}>We couldn’t open this page.</Text>
+                <Text style={styles.webErrorText}>Check your connection, then retry or open the page in your browser.</Text>
+                <AppButton onPress={() => { setWebStatus('loading'); setWebViewAttempt((attempt) => attempt + 1); }}>Retry</AppButton>
+                <AppButton onPress={() => openLink(activeWebUrl)}>Open in browser</AppButton>
+              </View>
+            ) : (
+            <WebView key={webViewAttempt} source={{uri:activeWebUrl}} style={{flex:1}} startInLoadingState setSupportMultipleWindows={false}
+              originWhitelist={['https://*']}
               onShouldStartLoadWithRequest={({url}) => {
-                if (url.startsWith(WEBSITE_URL + '/')) return true;
+                if (url.startsWith(WEBSITE_URL + '/') || url === WEBSITE_URL) return true;
                 if (url.startsWith('https://wa.me/') || url.startsWith('https://calendar.google.com/')) openLink(url);
                 return false;
               }}
-              renderError={() => <AppButton onPress={() => openLink(activeWebUrl)}>Open in browser</AppButton>}
+              onLoad={() => setWebStatus((status) => status === 'error' ? status : 'loaded')}
+              onError={() => setWebStatus('error')}
+              onHttpError={() => setWebStatus('error')}
+              onRenderProcessGone={() => setWebStatus('error')}
+              renderLoading={() => <View style={styles.webLoading}><ActivityIndicator size="large" color={colors.blue} /><Text style={styles.webErrorText}>Opening trip planner…</Text></View>}
             />
+            )}
           </SafeAreaView>
         </Modal>
       )}
@@ -183,7 +204,11 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
               const tool = action.tab === 'Planner' ? 'planner' : 'poll';
               const url = tool === 'planner' ? itineraryUrl : tripPollUrl;
               if (Platform.OS === 'web') openLink(url);
-              else setWebTool(tool);
+              else {
+                setWebStatus('loading');
+                setWebViewAttempt((attempt) => attempt + 1);
+                setWebTool(tool);
+              }
               return;
             }
             setTab(action.tab);
@@ -200,6 +225,10 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  webLoading: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.white },
+  webError: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, backgroundColor: colors.white },
+  webErrorTitle: { color: colors.navy, fontSize: 18, fontWeight: '800', textAlign: 'center' },
+  webErrorText: { color: colors.muted, fontSize: 14, textAlign: 'center' },
   hero: { alignItems: 'center', backgroundColor: colors.navy, borderColor: colors.blueBorder, borderRadius: 28, borderWidth: 1, minHeight: 260, justifyContent: 'center', overflow: 'hidden' },
   heroImage: { borderRadius: 28 },
   heroScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5, 23, 43, 0.48)' },
