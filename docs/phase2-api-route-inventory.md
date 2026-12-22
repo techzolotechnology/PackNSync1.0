@@ -44,7 +44,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | GET | `/api/admin/overview` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/adminOps.routes.js:36` |
 | GET | `/api/admin/payments` | ADMIN + recent MFA (inherited from /api/admin) | B63 | `backend/src/routes/admin.routes.js:650` |
 | POST | `/api/admin/payments/:id/refund` | ADMIN + recent MFA (inherited from /api/admin) | B63 | `backend/src/routes/admin.routes.js:666` |
-| PUT | `/api/admin/pricing/premium-banner` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:128` |
+| PUT | `/api/admin/pricing/premium-banner` | ADMIN + recent MFA (inherited from /api/admin) | B79 | `backend/src/routes/admin.routes.js:128` |
 | GET | `/api/admin/rc-files/:filename` | ADMIN + recent MFA (inherited from /api/admin) | A52 | `backend/src/routes/admin.routes.js:786` |
 | GET | `/api/admin/rentals/bookings` | ADMIN + recent MFA (inherited from /api/admin) | B74 | `backend/src/routes/admin.routes.js:572` |
 | PATCH | `/api/admin/rentals/bookings/:id` | ADMIN + recent MFA (inherited from /api/admin) | — | `backend/src/routes/admin.routes.js:593` |
