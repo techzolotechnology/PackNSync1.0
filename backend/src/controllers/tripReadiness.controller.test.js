@@ -59,9 +59,9 @@ describe('trip budget readiness privacy and access', () => {
     expect(prisma.tripBudgetReadiness.upsert).not.toHaveBeenCalled();
   });
 
-  it('upserts an existing response and limits summary counts to approved members', async () => {
+  it('ignores forged ownership fields, upserts only the caller response, and counts approved members', async () => {
     const res = response();
-    await saveTripBudgetReadiness({ params: { id: trip.id }, user, body: { budgetCeiling: 15000 } }, res);
+    await saveTripBudgetReadiness({ params: { id: trip.id }, user, body: { budgetCeiling: 15000, userId: 'victim', tripId: 'other-trip' } }, res);
     expect(prisma.tripBudgetReadiness.upsert).toHaveBeenCalledWith(expect.objectContaining({
       where: { tripId_userId: { tripId: trip.id, userId: user.id } },
       create: { tripId: trip.id, userId: user.id, budgetCeiling: 15000 },

@@ -41,6 +41,7 @@ const tag = `sectest_${Date.now()}`;
 const testClientIpOctet = Math.floor(Math.random() * 254) + 1;
 const testClientIp = `198.51.100.${testClientIpOctet}`;
 const walletPaymentTestIp = `198.51.100.${(testClientIpOctet % 254) + 1}`;
+const randomTestIpv6 = () => `2001:db8:${Array.from({ length: 6 }, () => randomBytes(2).toString('hex')).join(':')}`;
 const sign = (userId, opts = {}) => jwt.sign({ sub: userId, ...opts.claims }, JWT_SECRET, { expiresIn: opts.expiresIn || '15m' });
 const day = 86400000;
 const seededUserIds = [];
@@ -60,7 +61,7 @@ async function http(method, path, { token, body, headers = {}, origin, clientIp 
   if (origin) h.Origin = origin;
   // Give independent security assertions separate limiter buckets. Tests that
   // exercise throttling or same-client behavior pass a stable clientIp.
-  h['X-Forwarded-For'] = clientIp || `2001:db8::${randomBytes(8).toString('hex')}`;
+  h['X-Forwarded-For'] = clientIp || randomTestIpv6();
   const res = await fetch(`${API}${path}`, { method, headers: h, body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)) }).catch((e) => ({ status: 0, _err: e }));
   if (res.status === 0) return res;
   let json = null; const text = await res.text();
@@ -158,7 +159,7 @@ async function seed() {
   await prisma.message.create({ data: { tripId: attackerTrip.id, userId: attacker.id, content: approvedChatCanary } });
   const attackerExpense = await prisma.expense.create({ data: { tripId: attackerTrip.id, payerId: attacker.id, title: 'Attacker fuel', amount: 250, category: 'TRANSPORT', date: new Date() } });
   const expenseOwner = await makeUser({ key: 'expense-owner', verified: true });
-  const sharedTrip = await prisma.trip.create({ data: { title: 'Synthetic shared expense trip', destination: 'Test City', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 5 * day), maxParticipants: 6, status: 'OPEN', isPublic: false, organizerId: expenseOwner.id } });
+  const sharedTrip = await prisma.trip.create({ data: { title: 'Synthetic shared expense trip', destination: 'Test City', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 5 * day), maxParticipants: 6, status: 'OPEN', isPublic: false, budgetEstimate: 12000, organizerId: expenseOwner.id } });
   await prisma.tripMember.createMany({ data: [
     { tripId: sharedTrip.id, userId: expenseOwner.id, status: 'APPROVED' },
     { tripId: sharedTrip.id, userId: attacker.id, status: 'APPROVED' },
@@ -393,6 +394,15 @@ async function run(ctx) {
   const premiumPriceAfterUnauthorizedMutation = await prisma.appSetting.findUnique({ where: { key: 'premium_banner_price_inr' } });
   const premiumPriceUnchanged = JSON.stringify(premiumPriceBeforeUnauthorizedMutation) === JSON.stringify(premiumPriceAfterUnauthorizedMutation);
   check({ id: 'B79', name: 'Premium banner pricing mutation requires admin authorization with fresh MFA', category: 'privilege', severity: 'critical', pass: premiumPriceAnonymousMutation.status === 401 && premiumPriceUserMutation.status === 403 && premiumPriceStaleMfaMutation.status === 403 && premiumPriceUnchanged, detail: `anonymous/user/stale-MFA statuses ${premiumPriceAnonymousMutation.status}/${premiumPriceUserMutation.status}/${premiumPriceStaleMfaMutation.status}; setting unchanged ${premiumPriceUnchanged}` });
+
+  const anonymousReadiness = await http('GET', `/trips/${fixtures.sharedTripId}/budget-readiness`);
+  const memberReadiness = await http('GET', `/trips/${fixtures.sharedTripId}/budget-readiness`, { token: atk });
+  const outsiderReadiness = await http('GET', `/trips/${fixtures.sharedTripId}/budget-readiness`, { token: tokens.victim });
+  const sqlReadinessId = await http('GET', '/trips/%27%20OR%20%271%27%3D%271--/budget-readiness', { token: atk });
+  const forgedReadinessWrite = await http('PUT', `/trips/${fixtures.sharedTripId}/budget-readiness`, { token: atk, body: { budgetCeiling: 15000, userId: users.victim.id, tripId: fixtures.victimTripId } });
+  const memberReadinessRow = await prisma.tripBudgetReadiness.findUnique({ where: { tripId_userId: { tripId: fixtures.sharedTripId, userId: users.attacker.id } }, select: { budgetCeiling: true } });
+  const forgedReadinessRow = await prisma.tripBudgetReadiness.findUnique({ where: { tripId_userId: { tripId: fixtures.sharedTripId, userId: users.victim.id } }, select: { budgetCeiling: true } });
+  check({ id: 'B80', name: 'Trip budget readiness is participant-only, caller-scoped, and rejects SQL-shaped URL IDs', category: 'access-control', severity: 'high', pass: anonymousReadiness.status === 401 && memberReadiness.status === 200 && memberReadiness.json?.data?.yourBudgetCeiling === null && !Object.hasOwn(memberReadiness.json?.data || {}, 'memberBudgets') && outsiderReadiness.status === 403 && sqlReadinessId.status === 404 && forgedReadinessWrite.status === 200 && memberReadinessRow?.budgetCeiling === 15000 && forgedReadinessRow === null, detail: `anonymous/member/outsider/SQL-ID/write statuses ${anonymousReadiness.status}/${memberReadiness.status}/${outsiderReadiness.status}/${sqlReadinessId.status}/${forgedReadinessWrite.status}; response scoped to caller and forged owner row absent ${forgedReadinessRow === null}` });
 
   const privateTripOwnerDetail = await http('GET', `/trips/${fixtures.victimTripId}`, { token: vic });
   const privateTripPendingDetail = await http('GET', `/trips/${fixtures.victimTripId}`, { token: atk });
@@ -1111,7 +1121,7 @@ async function run(ctx) {
   const beforeResponse = await http('GET', '/wallet', { token: vic, clientIp: walletPaymentTestIp });
   const before = beforeResponse.json?.data?.balance;
   const victimTopupBeforeWebhook = await prisma.walletTransaction.findFirst({ where: { referenceId: fixtures.victimTopupOrderId, type: 'TOPUP' }, select: { status: true } });
-  const forgedWebhook = await fetch(`${API}/wallet/webhook/cashfree`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `2001:db8::${randomBytes(8).toString('hex')}` }, body: JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: fixtures.victimTopupOrderId, order_status: 'PAID' } } }) }).catch(() => ({ status: 0 }));
+  const forgedWebhook = await fetch(`${API}/wallet/webhook/cashfree`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': randomTestIpv6() }, body: JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: fixtures.victimTopupOrderId, order_status: 'PAID' } } }) }).catch(() => ({ status: 0 }));
   const afterResponse = await http('GET', '/wallet', { token: vic, clientIp: walletPaymentTestIp });
   const afterBal = afterResponse.json?.data?.balance;
   const victimTopupAfterWebhook = await prisma.walletTransaction.findFirst({ where: { referenceId: fixtures.victimTopupOrderId, type: 'TOPUP' }, select: { status: true } });

@@ -34,6 +34,17 @@ describe('trip route identifier validation', () => {
         expect(handlers.getTripById).not.toHaveBeenCalled();
     });
 
+    it('blocks malformed IDs on both budget-readiness routes before handler access', async () => {
+        const malformedId = encodeURIComponent("' OR 1=1 --");
+        const read = await request(app).get(`/api/trips/${malformedId}/budget-readiness`);
+        const write = await request(app).put(`/api/trips/${malformedId}/budget-readiness`).send({ budgetCeiling: 15000 });
+
+        expect(read.status).toBe(404);
+        expect(write.status).toBe(404);
+        expect(handlers.getTripBudgetReadiness).not.toHaveBeenCalled();
+        expect(handlers.saveTripBudgetReadiness).not.toHaveBeenCalled();
+    });
+
     it('allows a canonical UUID to reach the expected route handler', async () => {
         handlers.getTripById.mockImplementation((_req, res) => res.json({ ok: true }));
         await request(app).get('/api/trips/11aa2222-3333-4444-8555-666677778888').expect(200, { ok: true });

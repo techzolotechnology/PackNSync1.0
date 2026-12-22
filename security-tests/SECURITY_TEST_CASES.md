@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run before the admin evidence additions: **140 / 140 passing** on PostgreSQL 17 UTF-8 with all project migrations applied; see the rental-search follow-up in the Phase 2 preparation ledger. GitHub Actions run [50882930039](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50882930039) passed its PostgreSQL/HTTP job on `ad4a69b`; B62 confirmed that non-image bytes declaring PNG are rejected with 400 without creating verification or cleanup records. Run [50881642520](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50881642520) passed its Install/Lint/Build and PostgreSQL/HTTP jobs on `4e40adf`; B61 verified that a pending member cannot create or delete an organizer announcement and that stored state remains intact. Run [50878367831](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50878367831) passed all four jobs on `991082f`, including A52 (28 / 28 expected anonymous/non-admin 401/403 responses across 14 private admin evidence routes) and B59 (pending member self-approval and organizer-removal attempts rejected without changing trip state). The workspace test suite separately passed 79 files / 504 tests.
+Latest local disposable-PostgreSQL run: **165 / 165 passing** on a loopback PostgreSQL 17.12 instance with the current Prisma schema applied. B80 verifies trip budget-readiness access, forged ownership fields, and malformed URL IDs. The security test inventory maps 126 of 251 route declarations to endpoint-specific black-box cases; 125 remain unmapped, and this suite is not a security certification. This latest run used `prisma db push`, not the project migration chain. Earlier historical CI runs include [50882930039](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50882930039) (B62 upload MIME spoof) and [50878367831](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50878367831) (A52 private admin evidence routes and B59 pending-member trip access).
 
 ---
 
@@ -395,3 +395,12 @@ for the forged user. An unrelated user is denied and a SQL-shaped trip ID gets
 ### B79 — Premium banner pricing requires an administrator with fresh MFA
 
 Send a synthetic valid price to the mutation route anonymously, as a regular user, and with an administrator token whose MFA is stale. Expected statuses are 401, 403, and 403, and the disposable database's existing price setting (including its update timestamp, or its absence) remains unchanged.
+
+### B80 — Trip budget readiness ownership and URL tampering
+
+The disposable-PostgreSQL HTTP runner reads readiness as anonymous, an approved
+member, and a non-member, and sends a SQL-shaped trip ID. It then attempts to
+write a ceiling with forged `userId` and `tripId` fields. The endpoint must
+require authentication and approved membership, reject the malformed URL ID,
+and persist the ceiling only for the authenticated member. The response must
+not disclose another member's individual budget. All records are synthetic.
