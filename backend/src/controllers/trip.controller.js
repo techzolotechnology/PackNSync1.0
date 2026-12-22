@@ -55,7 +55,10 @@ export const getTrips = async (req, res) => {
     const startDate = tripDiscoveryDates(schedule);
     const where = { isPublic: true, ...(startDate && { startDate }) };
     if (destination) where.destination = { contains: destination, mode: 'insensitive' };
-    if (status) where.status = status;
+    if (status) {
+        where.status = status;
+        if (status === 'OPEN') where.endDate = tripDiscoveryDates('upcoming');
+    }
     if (search) {
         where.OR = [
             { title: { contains: search, mode: 'insensitive' } },
@@ -463,6 +466,9 @@ export const requestToJoin = async (req, res) => {
 
     const trip = await prisma.trip.findUnique({ where: { id: req.params.id } });
     if (!trip) throw new AppError('Trip not found.', 404);
+    if (trip.endDate < tripDiscoveryDates('upcoming').gte) {
+        throw new AppError('This trip has already ended.', 400);
+    }
 
     // A valid invite link is the organizer's approval: the friend joins straight
     // away and verifies their ID later (shown as Unverified until then).
