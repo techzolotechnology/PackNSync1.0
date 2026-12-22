@@ -9,7 +9,7 @@ rate limiting, CORS, headers) at a
 - **Catalogue of cases:** [`SECURITY_TEST_CASES.md`](./SECURITY_TEST_CASES.md)
 - **Runner:** [`run-security-tests.mjs`](./run-security-tests.mjs)
 
-Latest local disposable-PostgreSQL run: **166/166** security cases passed. B81 covers itinerary read access, organizer-only writes, forged IDs, cross-trip nested URL tampering, and SQL-shaped trip IDs. The source inventory maps **130/251** declared routes; **121 remain unmapped**. This is partial evidence, not a security certification, and the run used `prisma db push` rather than the migration chain.
+Latest local disposable-PostgreSQL run: **167/167** security cases passed. B81 covers itinerary ownership and cross-trip tampering; B82 covers place-board ownership, forged vote identity, HTML comment rejection, outsider denial, and cross-trip deletion. The source inventory maps **135/251** declared routes; **116 remain unmapped**. This is partial evidence, not a security certification, and the run used `prisma db push` rather than the migration chain.
 
 ## ⚠️ Safety
 

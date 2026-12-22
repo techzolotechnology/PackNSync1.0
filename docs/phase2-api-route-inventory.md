@@ -215,11 +215,11 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | PUT | `/api/trips/:id/members/:userId` | Signed-in user | B59 | `backend/src/routes/trip.routes.js:34` |
 | GET | `/api/trips/:id/messages` | Signed-in user | B18, B19, B77 | `backend/src/routes/trip.routes.js:23` |
 | POST | `/api/trips/:id/messages/read` | Signed-in user | B78 | `backend/src/routes/trip.routes.js:24` |
-| GET | `/api/trips/:id/place-ideas` | Guest or signed-in user | — | `backend/src/routes/itinerary.routes.js:81` |
-| POST | `/api/trips/:id/place-ideas` | Signed-in user | — | `backend/src/routes/itinerary.routes.js:82` |
-| DELETE | `/api/trips/:id/place-ideas/:ideaId` | Signed-in user | — | `backend/src/routes/itinerary.routes.js:83` |
-| POST | `/api/trips/:id/place-ideas/:ideaId/comments` | Signed-in user | — | `backend/src/routes/itinerary.routes.js:85` |
-| PUT | `/api/trips/:id/place-ideas/:ideaId/vote` | Signed-in user | — | `backend/src/routes/itinerary.routes.js:84` |
+| GET | `/api/trips/:id/place-ideas` | Guest or signed-in user | B82 | `backend/src/routes/itinerary.routes.js:81` |
+| POST | `/api/trips/:id/place-ideas` | Signed-in user | B82 | `backend/src/routes/itinerary.routes.js:82` |
+| DELETE | `/api/trips/:id/place-ideas/:ideaId` | Signed-in user | B82 | `backend/src/routes/itinerary.routes.js:83` |
+| POST | `/api/trips/:id/place-ideas/:ideaId/comments` | Signed-in user | B82 | `backend/src/routes/itinerary.routes.js:85` |
+| PUT | `/api/trips/:id/place-ideas/:ideaId/vote` | Signed-in user | B82 | `backend/src/routes/itinerary.routes.js:84` |
 | GET | `/api/trips/:id/saved-media` | Signed-in user | — | `backend/src/routes/itinerary.routes.js:86` |
 | POST | `/api/trips/:id/saved-media/import` | Signed-in user | — | `backend/src/routes/itinerary.routes.js:87` |
 | GET | `/api/trips/chat-unread` | Signed-in user | — | `backend/src/routes/trip.routes.js:21` |
