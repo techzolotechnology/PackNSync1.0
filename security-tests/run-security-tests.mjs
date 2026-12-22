@@ -1047,7 +1047,7 @@ async function run(ctx) {
   const raceVotes = racePollId
     ? await prisma.tripPollVote.count({ where: { pollId: racePollId } })
     : null;
-  check({ id: 'D10', name: 'Trip Pakki Hai rejects a vote after deadline while waiting for the row lock', category: 'access-control', severity: 'high', pass: racePoll.status === 201 && waitObserved && deadlineRaceResponse?.status === 409 && raceVotes === 0, detail: `poll ${racePoll.status}, PostgreSQL lock wait observed ${waitObserved}, vote status ${deadlineRaceResponse?.status ?? 'not sent'}, stored votes ${raceVotes ?? 'unavailable'}` });
+  check({ id: 'D16', name: 'Trip Pakki Hai rejects a vote after deadline while waiting for the row lock', category: 'access-control', severity: 'high', pass: racePoll.status === 201 && waitObserved && deadlineRaceResponse?.status === 409 && raceVotes === 0, detail: `poll ${racePoll.status}, PostgreSQL lock wait observed ${waitObserved}, vote status ${deadlineRaceResponse?.status ?? 'not sent'}, stored votes ${raceVotes ?? 'unavailable'}` });
 
   const forgedPollId = 'attacker-chosen-poll-id';
   const massAssignedPoll = await http('POST', '/trips/polls', { clientIp: testClientIp, body: {

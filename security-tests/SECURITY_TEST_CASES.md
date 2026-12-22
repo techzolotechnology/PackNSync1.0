@@ -180,7 +180,7 @@ Latest local disposable-PostgreSQL run before the admin evidence additions: **14
 | D7 | Request a pending synthetic blog story from the public detail route. | 404; pending story body is absent. | high |
 | D8 | Request the public blog index while a synthetic story is pending. | Index omits the pending story title and body. | high |
 | D9 | Request blog submission history as an author who does not own the pending draft. | 200 with no foreign story, title, or body. | high |
-| D10 | Hold a Trip Pakki Hai poll row lock, wait until the API vote is blocked, expire the poll, then release the lock. | The vote returns 409 and no vote row is written. | high |
+| D16 | Hold a Trip Pakki Hai poll row lock, wait until the API vote is blocked, expire the poll, then release the lock. | The vote returns 409 and no vote row is written. | high |
 | D10 | Submit a user story with `status: PUBLISHED` as an extra field. | 400; no story row is created. | high |
 | D11 | Submit a script tag in the plain-text story body. | 400 before moderation/persistence; no story row is created. | high |
 | D12 | Submit valid text while the moderation provider is unconfigured. | 201 only as a private `PENDING`, `screened=false` draft; it is not published. | high |
