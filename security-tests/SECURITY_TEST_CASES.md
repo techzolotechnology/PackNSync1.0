@@ -13,7 +13,7 @@ against a running server and reports pass (secure) / fail (vulnerable).
   does not change data it should not, or does not leak.
 - **Never run against production.** Payloads and rate-limit floods pollute data.
 
-Latest local disposable-PostgreSQL run: **167 / 167 passing** on a loopback PostgreSQL 17.12 instance with the current Prisma schema applied. B80 verifies trip budget-readiness boundaries; B81 probes itinerary access and writes; B82 probes place-board access, ownership, voting, comments, HTML rejection and cross-trip URL tampering. The inventory maps **135/251** route declarations; **116 remain unmapped**. This is partial coverage, not a security certification. The run used `prisma db push`, not the project migration chain. Earlier historical CI runs include [50882930039](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50882930039) (B62 upload MIME spoof) and [50878367831](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50878367831) (A52 private admin evidence routes and B59 pending-member trip access).
+Latest local disposable-PostgreSQL run: **168 / 168 passing** on a loopback PostgreSQL 17.12 instance with the current Prisma schema applied. B80 verifies trip budget-readiness boundaries; B81 probes itinerary access and writes; B82 probes place-board access, ownership, voting, comments, HTML rejection and cross-trip URL tampering; B83 probes trip invite, join, leave and deletion identity/ownership boundaries. The inventory maps **139/251** route declarations; **112 remain unmapped**. This is partial coverage, not a security certification. The run used the current migration-applied disposable database. Earlier historical CI runs include [50882930039](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50882930039) (B62 upload MIME spoof) and [50878367831](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50878367831) (A52 private admin evidence routes and B59 pending-member trip access).
 
 ---
 
@@ -412,3 +412,7 @@ The disposable-PostgreSQL HTTP runner verifies private itinerary reads by the or
 ### B82 — Trip place-board ownership, votes and comments
 
 The disposable-PostgreSQL HTTP runner creates a synthetic place idea as an approved member while supplying forged `tripId` and `authorId`. It verifies only the authenticated member owns the idea, forged vote identity fields do not create another user's vote, an approved member can comment, HTML tags are rejected, a non-member cannot vote, and a cross-trip delete cannot remove the idea. Database read-back confirms the idea and single valid comment remain intact.
+
+### B83 — Trip invite, join, leave and deletion ownership
+
+The disposable-PostgreSQL HTTP runner creates an invite as the synthetic trip organizer. A different synthetic account joins through that invite while sending forged `userId` and membership status; database read-back must show only the caller was approved. Reusing the invite against another trip is rejected. A leave request carrying forged owner/trip fields must mark only the caller LEFT, while the organizer stays approved. A non-organizer's trip deletion and a SQL-shaped trip ID are denied. All records are synthetic and cleaned up.

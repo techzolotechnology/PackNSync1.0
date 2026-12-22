@@ -189,7 +189,7 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | DELETE | `/api/saved-places/:id` | Signed-in user (router-level authenticate) | B22 | `backend/src/routes/savedPlace.routes.js:11` |
 | GET | `/api/trips` | Guest or signed-in user | — | `backend/src/routes/trip.routes.js:18` |
 | POST | `/api/trips` | Signed-in user | — | `backend/src/routes/trip.routes.js:26` |
-| DELETE | `/api/trips/:id` | Signed-in user | — | `backend/src/routes/trip.routes.js:28` |
+| DELETE | `/api/trips/:id` | Signed-in user | B83 | `backend/src/routes/trip.routes.js:28` |
 | GET | `/api/trips/:id` | Guest or signed-in user | B76 | `backend/src/routes/trip.routes.js:25` |
 | PUT | `/api/trips/:id` | Signed-in user | B6 | `backend/src/routes/trip.routes.js:27` |
 | POST | `/api/trips/:id/announcements` | Signed-in user | B61 | `backend/src/routes/trip.routes.js:35` |
@@ -210,8 +210,8 @@ This inventory is source-derived, not a claim that every endpoint is security-te
 | POST | `/api/trips/:id/itinerary` | Signed-in user | B81 | `backend/src/routes/itinerary.routes.js:90` |
 | DELETE | `/api/trips/:id/itinerary/:itemId` | Signed-in user | B81 | `backend/src/routes/itinerary.routes.js:112` |
 | PUT | `/api/trips/:id/itinerary/:itemId` | Signed-in user | B81 | `backend/src/routes/itinerary.routes.js:100` |
-| POST | `/api/trips/:id/join` | Signed-in user | — | `backend/src/routes/trip.routes.js:29` |
-| POST | `/api/trips/:id/leave` | Signed-in user | — | `backend/src/routes/trip.routes.js:33` |
+| POST | `/api/trips/:id/join` | Signed-in user | B83 | `backend/src/routes/trip.routes.js:29` |
+| POST | `/api/trips/:id/leave` | Signed-in user | B83 | `backend/src/routes/trip.routes.js:33` |
 | PUT | `/api/trips/:id/members/:userId` | Signed-in user | B59 | `backend/src/routes/trip.routes.js:34` |
 | GET | `/api/trips/:id/messages` | Signed-in user | B18, B19, B77 | `backend/src/routes/trip.routes.js:23` |
 | POST | `/api/trips/:id/messages/read` | Signed-in user | B78 | `backend/src/routes/trip.routes.js:24` |

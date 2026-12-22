@@ -607,3 +607,8 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 - Downloaded the official ZAP 2.17.1 Windows cross-platform package from the ZAP GitHub release and verified its SHA-256 against the official GitHub release asset digest before extraction. No system installer or production target was used.
 - Ran ZAP Quick Start active scan against only `GET http://127.0.0.1:5077/api/trips?limit=1`, backed by an empty disposable local PostgreSQL database. ZAP reported **0 High, 0 Medium, 0 Low, 1 Informational** alert (`User Agent Fuzzer`, 12 instances). No synthetic user or trip rows were present afterward. The report is at `D:\pns-phase2-pg17-qa\zap-local-api-report.html`.
 - This is not route-wide DAST: only one unauthenticated GET was discovered/scanned. ZAP also logged that Firefox was unavailable and skipped its browser-dependent DOM-XSS rule. Authenticated routes, uploads, native clients and all other API paths remain outside this scan. Broader local OpenAPI/staging scan and private MobSF checks remain pending; no production probe was made.
+
+## Trip invite and membership ownership probe — 22 December 2026
+
+- Added B83 against a fresh-run synthetic fixture on the disposable migration-applied PostgreSQL database. The organizer issued an invite; a caller joined using it while forging account/status fields; cross-trip invite reuse failed; the caller's leave changed only their row; non-organizer deletion was denied; and a SQL-shaped trip URL returned 404.
+- The full black-box security runner passed **168/168**. Post-run counts showed zero users, trips and trip-member rows. PostgreSQL/API were stopped. Inventory is **139/251 mapped** (**112 unmapped**); Phase 2 remains incomplete.
