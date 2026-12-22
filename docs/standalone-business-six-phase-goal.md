@@ -4,6 +4,8 @@
 
 **Current status:** Phase 1 remains active. The proposed KYC changes are in open draft PR [#72](https://github.com/techzolotechnology/PackNSync1.0/pull/72) and are not live. The separate share Worker is deployed and currently passes its live route checks.
 
+**Read-only/live and migration refresh (22 Dec 2026):** all eight public share-link checks passed again using one public trip ID without retaining it. A fresh disposable PostgreSQL database also applied all 39 current Prisma migrations and reported “Database schema is up to date.” Neither result proves Play-signed Android handoff or production KYC storage/deletion behavior; Phase 1 remains open.
+
 **Latest Android evidence (22 Dec 2026):** GitHub Actions run [50905995707](https://github.com/techzolotechnology/PackNSync1.0/actions/runs/50905995707) passed all four jobs on `e8d23de`. Current-source customer and host QA APKs were installed on virtual device `emulator-5554` (Android 16, `sdk_gphone64_x86_64`); both guest launch screens rendered and sampled logs showed no fatal/native JS errors. See [Phase 2 security checkpoint](./phase2-security-and-pilot-preparation.md) for artifact hashes and exact limitations. These are QA builds, not Play submissions. No OTP/authenticated, KYC-upload, payment, or Play-signed app-link flow was exercised. Phase 1 remains active; legal/privacy review, production KYC/storage gates and Play-signed app-link handoff remain open.
 
 ## Gate 0 — Required product changes

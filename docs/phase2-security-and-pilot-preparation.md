@@ -595,3 +595,9 @@ Phase 2 remains open until the remaining scoped checks pass and the Trip Pakki H
 
 - Added B82 against the disposable local API/PostgreSQL database. An approved member created a place idea while forging `tripId` and `authorId`; DB read-back confirmed the server used the URL trip and authenticated author. Vote identity fields were ignored, an HTML-tag comment returned 400, a non-member vote returned 403, and a cross-trip delete returned 404.
 - The complete black-box suite passed **167/167**. Cleanup read-back found zero synthetic users and zero B82 place ideas. API and PostgreSQL were stopped. Route inventory now maps **135/251** declarations (**116 unmapped**). This remains targeted evidence, not full coverage or certification.
+
+## Phase 1 share and migration refresh — 22 December 2026
+
+- Ran the read-only live share-link checker using a public trip selected from the public trips endpoint; all **8/8** assertions passed. No trip ID or trip details were retained. This verifies the current live redirects, browser fallback and served association metadata, but cannot prove Android OS handoff into the Play-signed application.
+- Applied the current **39/39** Prisma migrations to a new, empty, disposable local PostgreSQL database. `prisma migrate status` reported the schema up to date. This is fresh-database migration evidence only; it does not validate production credentials, failed-history repair or upgrade behavior on the live database.
+- The private-review/legal and production storage/deletion gates remain open. Phase 1 and Phase 2 are not complete.
