@@ -1004,6 +1004,51 @@ async function run(ctx) {
     check({ id: 'D6', name: 'Guest poll keys are hashed and budgets stay private from other invite keys', category: 'privacy', severity: 'high', pass: false, detail: `poll creation status ${createdPoll.status}` });
   }
 
+  const racePoll = await http('POST', '/trips/polls', { body: {
+    ...pollPayload,
+    title: `Deadline lock race ${tag}`,
+  } });
+  const racePollId = racePoll.json?.id;
+  if (racePollId) createdPollIds.push(racePollId);
+  let releasePollLock;
+  let pollLockAcquired;
+  const lockAcquired = new Promise((resolve) => { pollLockAcquired = resolve; });
+  const releaseLock = new Promise((resolve) => { releasePollLock = resolve; });
+  let deadlineRaceResponse;
+  let waitObserved = false;
+  if (racePoll.status === 201 && racePollId) {
+    const lockHolder = prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "TripPoll" WHERE "id" = ${racePollId} FOR UPDATE`;
+      pollLockAcquired();
+      await releaseLock;
+      await tx.tripPoll.update({ where: { id: racePollId }, data: { deadline: new Date(Date.now() - 1000) } });
+    }, { timeout: 10000 });
+    await lockAcquired;
+    const lateVote = http('POST', `/trips/polls/${racePollId}`, { body: {
+      secret: randomBytes(32).toString('hex'),
+      vote: { name: `Late guest ${tag}`, choice: 'Yes', dates: [pollDate], budget: 5000 },
+    } });
+    try {
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const [activity] = await prisma.$queryRaw`SELECT EXISTS (
+          SELECT 1 FROM pg_stat_activity
+          WHERE wait_event_type = 'Lock' AND state = 'active'
+            AND query ILIKE '%TripPoll%FOR UPDATE%'
+        ) AS waiting`;
+        if (activity?.waiting) { waitObserved = true; break; }
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    } finally {
+      releasePollLock();
+    }
+    deadlineRaceResponse = await lateVote;
+    await lockHolder;
+  }
+  const raceVotes = racePollId
+    ? await prisma.tripPollVote.count({ where: { pollId: racePollId } })
+    : null;
+  check({ id: 'D10', name: 'Trip Pakki Hai rejects a vote after deadline while waiting for the row lock', category: 'access-control', severity: 'high', pass: racePoll.status === 201 && waitObserved && deadlineRaceResponse?.status === 409 && raceVotes === 0, detail: `poll ${racePoll.status}, PostgreSQL lock wait observed ${waitObserved}, vote status ${deadlineRaceResponse?.status ?? 'not sent'}, stored votes ${raceVotes ?? 'unavailable'}` });
+
   const forgedPollId = 'attacker-chosen-poll-id';
   const massAssignedPoll = await http('POST', '/trips/polls', { clientIp: testClientIp, body: {
     ...pollPayload,
