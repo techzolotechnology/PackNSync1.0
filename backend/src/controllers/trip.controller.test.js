@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../utils/prisma.js', () => ({
   prisma: {
     trip: { findMany: vi.fn(), findUnique: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn() },
-    tripMember: { findMany: vi.fn() },
+    tripMember: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
     message: { findMany: vi.fn() },
   },
 }));
@@ -18,7 +18,8 @@ vi.mock('../utils/tripInvites.js', () => ({
 }));
 
 import { prisma } from '../utils/prisma.js';
-import { createAnnouncement, createTrip, getMyOrganizedTrips, getTripById, getTripMessages, getTrips, updateTrip } from './trip.controller.js';
+import { createAnnouncement, createTrip, getMyOrganizedTrips, getTripById, getTripMessages, getTrips, requestToJoin, updateTrip } from './trip.controller.js';
+import { tripDiscoveryDates } from '../utils/tripDiscovery.js';
 
 describe('public trip list budget access flags', () => {
   const trips = [
@@ -93,6 +94,36 @@ describe('public trip list budget access flags', () => {
     await getTrips({ query: { page: '3', limit: '50' } }, res);
     expect(prisma.trip.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 100, take: 50 }));
     expect(res.json.mock.calls[0][0].pagination).toMatchObject({ page: 3, limit: 50 });
+  });
+
+  it('filters open public trips to those ending today or later in the India market', async () => {
+    await getTrips({ query: { status: 'OPEN' } }, { json: vi.fn() });
+    const expectedEndDate = tripDiscoveryDates('upcoming');
+    expect(prisma.trip.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ isPublic: true, status: 'OPEN', endDate: expectedEndDate }),
+    }));
+    expect(prisma.trip.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({ isPublic: true, status: 'OPEN', endDate: expectedEndDate }),
+    });
+  });
+});
+
+describe('joining trips', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('rejects a trip that ended before today before checking membership or creating a request', async () => {
+    const today = tripDiscoveryDates('upcoming').gte;
+    prisma.trip.findUnique.mockResolvedValue({
+      id: 'expired-trip', organizerId: 'organizer', status: 'OPEN',
+      endDate: new Date(today.getTime() - 24 * 60 * 60 * 1000),
+    });
+
+    await expect(requestToJoin({
+      params: { id: 'expired-trip' }, body: {}, user: { id: 'traveler' }, app: { get: vi.fn() },
+    }, { json: vi.fn() })).rejects.toMatchObject({ statusCode: 400, message: 'This trip has already ended.' });
+
+    expect(prisma.tripMember.findUnique).not.toHaveBeenCalled();
+    expect(prisma.tripMember.create).not.toHaveBeenCalled();
   });
 });
 
