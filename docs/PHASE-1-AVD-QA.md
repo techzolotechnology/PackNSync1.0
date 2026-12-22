@@ -30,13 +30,16 @@ Date: 2026-12-23
 ## Android share-link association
 
 - The installed customer app declares and the AVD reports verified association for `go.pickandsync.com`; the app's manifest path prefix is `/a/t/`.
-- This AVD's user selection currently marks that domain as disabled. Therefore implicit Android dispatch and website fallback have not been proven on this device. Do not count app-link end-to-end verification as complete based on manifest or domain-association state alone.
+- An explicit Android VIEW intent for a synthetic `/a/t/<id>` link launched `com.packandsync.app` and rendered the Trip Invite screen. The fake ID correctly displayed “Trip not found”; no real trip data was used. Capture: `artifacts/phase1-qa/customer-trip-invite-link.png`.
+- Read-only production Worker checks returned 302 for a website `/t/<id>` link to `https://pickandsync.com/trips/<id>`, and returned an Android `intent://` URL for `/a/t/<id>` with the same website URL encoded as `browser_fallback_url`.
+- The AVD's user selection currently marks the verified domain as disabled, so automatic implicit Android dispatch and fallback through an actual no-app-installed browser flow have not been proven end to end. Do not count the full link requirement complete based on manifest, explicit intent, or Worker response alone.
 
 ## Security / Phase 2 readiness
 
 - Phase 2 test design is recorded in `docs/PHASE-2-READINESS.md`, including SQL injection-shaped inputs, ID/URL tampering, authorization/IDOR, XSS, CSRF, rate limits, payload/resource abuse, and isolated staging-only ZAP checks.
 - Existing backend automated suite was previously recorded at 322 passing tests across 54 files; those tests are not a substitute for authenticated AVD or staging DAST coverage.
 - Rerun on 2026-12-23: `npm test` passed 322 tests across 54 files.
+- Read-only production readiness checks on 2026-12-23: `/health` returned 200 and `/health/ready` returned 200 (`SELECT 1` succeeded through Prisma). Unauthenticated `/api/verifications/status`, `/api/admin/verifications`, and a synthetic admin verification-asset request returned 401; a synthetic non-existent legacy `/uploads/verification` URL returned 404. These checks do not prove migration history or signed-in document review.
 - Do not fuzz or run destructive security probes against production. Phase 2 penetration checks must use local or isolated staging data and accounts.
 
 ## Gate
