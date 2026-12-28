@@ -241,15 +241,25 @@ const tagManager = `<script async src="https://www.googletagmanager.com/gtm.js?i
       function gtag() { dataLayer.push(arguments); }
       gtag('js', new Date());
     </script>`;
+const untrackedHtml = fs.readFileSync(indexPath, 'utf8').replaceAll(tagManager, '');
 const html = replaceTag(
-  fs.readFileSync(indexPath, 'utf8'),
+  untrackedHtml,
   /<meta charset="UTF-8"\s*\/?>/i,
   (charset) => `${charset}\n    ${tagManager}`,
   '',
 );
 
-// Unknown deep links (e.g. /trips/<id>) are served 404.html with default tags.
-fs.writeFileSync(path.join(outDir, '404.html'), html);
+// Dynamic trip links can contain private invite credentials. Do not load the
+// third-party marketing tag in this initial fallback document. The actual
+// authenticated SPA still handles group joining and the first-party anonymous
+// action counts; public static landing pages retain their existing GTM tag.
+const privateSafeFallback = replaceTag(
+  untrackedHtml,
+  /<meta name="robots" content="[^"]*"\s*\/?>/,
+  '<meta name="robots" content="noindex, nofollow" />',
+  '404',
+);
+fs.writeFileSync(path.join(outDir, '404.html'), privateSafeFallback);
 
 const routes = [...new Set([
   ...Object.keys(ROUTE_SEO).filter(Boolean),

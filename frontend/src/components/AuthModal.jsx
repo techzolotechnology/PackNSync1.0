@@ -5,14 +5,10 @@ import { useAuthStore } from '../store/authStore.js';
 import { useAuthUiStore } from '../store/authUiStore.js';
 import { wakeApi } from '../utils/apiResilience.js';
 import { storedReferral } from '../utils/referral.js';
+import { postAuthDestination } from '../utils/authContinuation.js';
+import { trackWebsiteEvent } from '../utils/websiteGrowth.js';
 import OtpCodeInput from './OtpCodeInput.jsx';
 import './AuthModal.css';
-
-function safeNextPath(raw) {
-    if (!raw || typeof raw !== 'string') return null;
-    if (!raw.startsWith('/') || raw.startsWith('//')) return null;
-    return raw;
-}
 
 const RESEND_SECONDS = 60;
 const MAX_RESENDS = 3;
@@ -74,6 +70,7 @@ export default function AuthModal() {
             ...(isRegister && storedReferral() ? { referralCode: storedReferral() } : {}),
         });
         if (result.success) {
+            if (isRegister) trackWebsiteEvent('signup_otp_started');
             setOtpChannel(result.channel || null);
             setResendLeft(RESEND_SECONDS);
             setResendAttempts(0);
@@ -119,16 +116,10 @@ export default function AuthModal() {
         const result = await verifyOtp({ contact: form.contact, otpCode: form.otpCode });
         if (result.success) {
             toast.success(isRegister ? 'Account created!' : 'Welcome back!');
+            if (isRegister) trackWebsiteEvent('signup_verified');
             closeAuth();
-            if (isRegister) {
-                navigate('/premium', { replace: true });
-                return;
-            }
-            // Stay on the page the modal was opened from (e.g. an invited trip);
-            // only the home page moves on to /trips.
-            const next = safeNextPath(params.get('next'));
-            if (next) navigate(next);
-            else if (location.pathname === '/') navigate('/trips');
+            const next = postAuthDestination({ isRegister, pathname: location.pathname, next: params.get('next') });
+            if (next) navigate(next, isRegister ? { replace: true } : undefined);
         } else {
             setError(result.message);
         }

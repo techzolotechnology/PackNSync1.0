@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from './AppError.js';
+import { GROWTH_CAMPAIGN_EVENTS, GROWTH_CAMPAIGN_SOURCES, GROWTH_CAMPAIGN_TARGETS, isCampaignKey } from '../../../shared/websiteGrowth.mjs';
 
 export const EMPTY_WORKSPACE = () => ({ imports: [], campaignImports: [], signals: [], drafts: [] });
 export const BASELINE = { clicks: 28, period: 'About two months', source: 'Founder reported Dec 27, 2026; not an imported measurement' };
@@ -76,7 +77,7 @@ export function parseCampaignImport(csv, start, end, source) {
     const result=rows.slice(1).map(row=>{
         if(row.length!==headers.length)fail('CSV column count mismatch.');
         const campaign=plain(row[idx[0]],60,'campaign');
-        if(!KEY.test(campaign)||seen.has(campaign))fail('Use unique lowercase campaign identifiers.');
+        if(!isCampaignKey(campaign)||seen.has(campaign))fail('Use unique lowercase campaign identifiers.');
         seen.add(campaign);
         return {campaign,sessions:integer(row[idx[1]],'sessions'),signups:integer(row[idx[2]],'signups'),activated:integer(row[idx[3]],'activated users')};
     });
@@ -86,15 +87,14 @@ export function rankQueries(rows) {
     return rows.filter(r=>r.impressions>0).map(r => ({...r, ctr: r.clicks/r.impressions, priority: Math.round(Math.sqrt(r.impressions)*(1-r.clicks/r.impressions)*100)/100}))
         .sort((a,b)=>b.priority-a.priority || b.impressions-a.impressions).slice(0,30);
 }
-const CHANNELS = ['SEO','Community','Referral','Social'];
-const TARGETS = ['/','/trips/','/trips/create/','/tools/trip-cost-splitter/'];
-const KEY = /^[a-z0-9][a-z0-9_-]{1,59}$/;
+const CHANNELS = GROWTH_CAMPAIGN_SOURCES;
+const TARGETS = GROWTH_CAMPAIGN_TARGETS;
 export function normalizeDraft(input) {
     if(!input || typeof input !== 'object' || Array.isArray(input)) fail('Invalid draft.');
     const title=plain(input.title,120,'draft title'), copy=plain(input.copy,2000,'draft copy');
     const channel=plain(input.channel,20,'channel'); if(!CHANNELS.includes(channel)) fail('Unknown channel.');
     if(!TARGETS.includes(input.target)) fail('Select an approved PickAndSync landing page.');
-    const campaign=plain(input.campaign,60,'campaign'); if(!KEY.test(campaign)) fail('Use a lowercase campaign identifier.');
+    const campaign=plain(input.campaign,60,'campaign'); if(!isCampaignKey(campaign)) fail('Use a lowercase campaign identifier.');
     const source=channel.toLowerCase();
     const url = new URL(input.target, 'https://pickandsync.com');
     url.search = new URLSearchParams({utm_source:source,utm_medium:'organic',utm_campaign:campaign}).toString();
@@ -113,6 +113,7 @@ export function generateDrafts(workspace) {
     const suggestions = [
         {title:'Start a weekend group trip',channel:'Community',target:'/trips/create/',campaign:'weekend-trip-planners',copy:'Planning a trip with friends? Start a group trip, agree on the details and share it with your group. Create your plan on PickAndSync.'},
         {title:'Split the travel budget',channel:'SEO',target:'/tools/trip-cost-splitter/',campaign:'group-trip-cost-splitter',copy:'How much will a trip cost per person? Try the group trip cost splitter, then create a plan with friends.'},
+        {title:'Group trip planning checklist',channel:'SEO',target:'/guides/group-trip-planning-checklist-india/',campaign:'group-trip-planning-checklist',copy:'Planning a weekend with friends? Start with a shared checklist: agree on dates, budget, transport and responsibilities before booking. Read the checklist, then create your group trip.'},
         {title:'Invite your travel group',channel:'Referral',target:'/trips/create/',campaign:'invite-your-travel-group',copy:'Bring your own travel group together. Create a trip, choose invite-only if you prefer and share your invitation privately.'},
         ...top.map((q,i)=>({title:'Search opportunity '+(i+1)+': '+q.query.slice(0,85),channel:'SEO',target:'/trips/',campaign:'search-'+recent.end+'-'+(i+1),copy:'Draft a useful group-travel guide that answers this search intent: '+q.query+'. Use verified travel information and an honest trip-planning call to action; review before publication.'}))
     ];
@@ -154,6 +155,21 @@ export function applyGrowthChange(workspace, change) {
     }
     if(JSON.stringify(next).length>1500000) fail('Growth workspace storage limit reached.',409);
     return next;
+}
+// The SQL report is built from anonymous aggregate actions, never user identities.
+export function summarizeCampaignActions(rows) {
+    const campaigns = new Map();
+    for (const row of rows) {
+        if (!isCampaignKey(row.campaign) || !GROWTH_CAMPAIGN_SOURCES.includes(row.source)
+            || !GROWTH_CAMPAIGN_EVENTS.includes(row.event) || !Number.isSafeInteger(row.count) || row.count < 0) continue;
+        const key = row.source + '|' + row.campaign;
+        if (!campaigns.has(key)) campaigns.set(key, { campaign: row.campaign, source: row.source, actions: {} });
+        const actions = campaigns.get(key).actions;
+        actions[row.event] = (actions[row.event] || 0) + row.count;
+    }
+    return [...campaigns.values()].sort((a,b) =>
+        ((b.actions.trip_created||0)+(b.actions.trip_join_completed||0))-((a.actions.trip_created||0)+(a.actions.trip_join_completed||0))
+        || (b.actions.landing||0)-(a.actions.landing||0) || a.campaign.localeCompare(b.campaign));
 }
 export function summarizeGrowth(workspace) {
     const current=workspace.imports.at(-1);

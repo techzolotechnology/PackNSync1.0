@@ -4,7 +4,7 @@ import 'express-async-errors';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { readFileSync } from 'node:fs';
-const fixture=vi.hoisted(()=>({row:null,audits:[],users:{regular:{id:'regular',role:'USER',totpEnabled:true},admin:{id:'admin',role:'ADMIN',totpEnabled:true},unconfigured:{id:'unconfigured',role:'ADMIN',totpEnabled:false}}}));
+const fixture=vi.hoisted(()=>({row:null,audits:[],campaignMissing:false,users:{regular:{id:'regular',role:'USER',totpEnabled:true},admin:{id:'admin',role:'ADMIN',totpEnabled:true},unconfigured:{id:'unconfigured',role:'ADMIN',totpEnabled:false}}}));
 vi.mock('../utils/prisma.js',()=>{
     const db={
       user:{findUnique:async({where})=>fixture.users[where.id]||null},
@@ -14,7 +14,13 @@ vi.mock('../utils/prisma.js',()=>{
         updateMany:async({where,data})=>{if(fixture.row?.version!==where.version)return {count:0};fixture.row={...fixture.row,state:structuredClone(data.state),version:fixture.row.version+1};return {count:1};},
       },
       adminAuditLog:{create:async({data})=>{fixture.audits.push(data);return data;}},
-      $queryRaw:async()=>[{creators:4,members:3,distinct:6}],
+      $queryRaw:async(strings)=>{
+        if(strings.join('').includes('WebsiteCampaignDaily')) {
+            if(fixture.campaignMissing) throw {code:'P2010',meta:{code:'42P01'}};
+            return [{campaign:'test-campaign',source:'Community',event:'trip_created',count:2}];
+        }
+        return [{creators:4,members:3,distinct:6}];
+      },
       $transaction:async(fn)=>fn(db),
     };
     return {prisma:db};
@@ -29,7 +35,7 @@ function auth(id,mfaAt=Date.now()){return 'Bearer '+jwt.sign({sub:id,mfaAt},secr
 const base='/admin/growth-pipeline';
 const send=(payload,token=auth('admin'))=>request(app).post(base+'/change').set('Authorization',token).send(payload);
 const draft={title:'Draft test',copy:'Plan together.',channel:'Community',target:'/trips/create/',campaign:'test-campaign',status:'approved'};
-beforeEach(()=>{process.env.JWT_SECRET=secret;process.env.ADMIN_MFA_REQUIRED='true';fixture.row=null;fixture.audits=[];});
+beforeEach(()=>{process.env.JWT_SECRET=secret;process.env.ADMIN_MFA_REQUIRED='true';fixture.row=null;fixture.audits=[];fixture.campaignMissing=false;});
 describe('Growth marketing API with existing real auth and MFA middleware, mocked DB',()=>{
     test('production mount is after admin role and MFA',()=>{
         const src=readFileSync(new URL('./admin.routes.js',import.meta.url),'utf8');
@@ -50,6 +56,16 @@ describe('Growth marketing API with existing real auth and MFA middleware, mocke
         expect(r.status).toBe(200);expect(r.headers['cache-control']).toBe('no-store');
         expect(r.body.data.activation).toMatchObject({distinct:6,creators:4,members:3,target:100});
         expect(r.body.data.search).toBeNull();expect(r.body.data.version).toBe(0);
+        expect(r.body.data.campaignActionsAvailable).toBe(true);
+        expect(r.body.data.campaignActions).toEqual([{campaign:'test-campaign',source:'Community',actions:{trip_created:2}}]);
+    });
+    test('rolling schema gap leaves activation and workspace available, with explicit reporting status',async()=>{
+        fixture.campaignMissing=true;
+        const r=await request(app).get(base).set('Authorization',auth('admin'));
+        expect(r.status).toBe(200);
+        expect(r.body.data.activation.distinct).toBe(6);
+        expect(r.body.data.campaignActionsAvailable).toBe(false);
+        expect(r.body.data.campaignActions).toEqual([]);
     });
     test('mutations validate payload, audit changes and reject stale modifications',async()=>{
         expect((await send({version:0,action:'publish'})).status).toBe(400);

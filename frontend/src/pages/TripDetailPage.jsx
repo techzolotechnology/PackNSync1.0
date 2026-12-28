@@ -241,7 +241,7 @@ export default function TripDetailPage() {
         setIsJoining(true);
         try {
             const res = await tripsApi.join(id, trip?.viaInvite && inviteCode ? { inviteCode } : {});
-            if (res.data?.approved) trackWebsiteEvent('trip_join_completed');
+            trackWebsiteEvent(res.data?.approved ? 'trip_join_completed' : 'trip_join_requested');
             if (trip?.viaInvite && res.data?.approved) trackWebsiteEvent('invite_accepted');
             const fresh = await refreshTrip();
             if (res.data?.approved) {

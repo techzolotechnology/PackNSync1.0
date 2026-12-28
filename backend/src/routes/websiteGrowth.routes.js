@@ -2,6 +2,7 @@ import { json, Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { parseGrowthEvent } from '../../../shared/websiteGrowth.mjs';
 import { prisma } from '../utils/prisma.js';
+import { recordWebsiteGrowth } from '../utils/websiteGrowthStore.js';
 
 export const websiteGrowthRouter = Router();
 
@@ -14,13 +15,7 @@ websiteGrowthRouter.post(
         const data = parseGrowthEvent(req.body);
         if (!data) return res.sendStatus(400);
 
-        const { event, source, landing, market, vehicle } = data;
-        await prisma.$executeRaw`
-            INSERT INTO "WebsiteGrowthDaily" ("day", "event", "source", "landing", "market", "vehicle", "count")
-            VALUES ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date, ${event}, ${source}, ${landing}, ${market}, ${vehicle}, 1)
-            ON CONFLICT ("day", "event", "source", "landing", "market", "vehicle")
-            DO UPDATE SET "count" = "WebsiteGrowthDaily"."count" + 1
-        `;
+        await recordWebsiteGrowth(prisma, data);
         return res.sendStatus(204);
     },
 );

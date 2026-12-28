@@ -41,7 +41,12 @@ jobs:
         env:
           VITE_API_URL: https://api.pickandsync.com/api
           VITE_SOCKET_URL: https://api.pickandsync.com
-          VITE_BASE: ./
+          VITE_BASE: /
+
+      - name: Validate public growth landing pages and private fallback
+        run: |
+          node scripts/write-spa-fallbacks.mjs frontend/dist
+          node scripts/test-growth-static-output.mjs frontend/dist
 
       - name: Backend syntax check
         run: node --check backend/src/index.js
@@ -51,6 +56,12 @@ jobs:
 
       - name: Backend tests
         run: npm test --workspace=backend
+
+      - name: Growth workspace unit tests
+        run: node --test backend/tests/growthPipeline.unit.node-test.mjs
+
+      - name: Frontend regression tests
+        run: npm test --workspace=frontend -- --run
 
       - name: Host app lint and tests
         run: |
@@ -92,6 +103,8 @@ jobs:
         run: npx prisma db push --schema=backend/prisma/schema.prisma
       - name: Validate trip expense settlement migration
         run: node backend/scripts/test-trip-expense-migration.mjs
+      - name: Validate website campaign migration and rollback
+        run: node backend/scripts/test-website-campaign-growth.mjs
       - name: Inspect decoding and workflow rules
         run: node --test "Damage AI Inspection/test/*.test.mjs"
       - name: Validate deployment migration

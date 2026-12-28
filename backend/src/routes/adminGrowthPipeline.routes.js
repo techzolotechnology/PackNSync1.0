@@ -2,7 +2,8 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
-import { EMPTY_WORKSPACE, applyGrowthChange, summarizeGrowth } from '../utils/growthPipeline.js';
+import { EMPTY_WORKSPACE, applyGrowthChange, summarizeGrowth, summarizeCampaignActions } from '../utils/growthPipeline.js';
+import { readCampaignActions } from '../utils/websiteGrowthStore.js';
 
 // Mount only below the existing admin authentication, role and completed MFA gate.
 export const adminGrowthPipelineRouter = Router();
@@ -32,8 +33,9 @@ async function readActivation() {
     return {...rows[0],start:start.toISOString(),end:end.toISOString(),target:100,definition:'Distinct organisers of non-draft, non-cancelled trips or currently approved non-organiser memberships created in the last 30 days. Membership creation can predate approval; not completed trips.'};
 }
 adminGrowthPipelineRouter.get('/',async(req,res)=>{
-    const [row,activation]=await Promise.all([prisma.growthWorkspace.findUnique({where:{id:KEY}}),readActivation()]);
-    res.json({success:true,data:{version:row?.version??0,...summarizeGrowth(row?.state??EMPTY_WORKSPACE()),activation}});
+    const [row,activation,actions]=await Promise.all([prisma.growthWorkspace.findUnique({where:{id:KEY}}),readActivation(),readCampaignActions(prisma)]);
+    res.json({success:true,data:{version:row?.version??0,...summarizeGrowth(row?.state??EMPTY_WORKSPACE()),activation,
+        campaignActionsAvailable:actions.available,campaignActions:summarizeCampaignActions(actions.rows)}});
 });
 adminGrowthPipelineRouter.post('/change',async(req,res)=>{
     // Existing bearer authentication + MFA is mandatory. Require JSON/non-simple request.
