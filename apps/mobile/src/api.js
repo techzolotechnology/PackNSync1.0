@@ -2,6 +2,7 @@ import { API_BASE_URL } from './backendConfig';
 
 let token = null;
 let refreshToken = null;
+let sessionEpoch = 0;
 const baseUrl = API_BASE_URL;
 
 // The server rotates the refresh token on every refresh; whoever stores it is told here.
@@ -14,14 +15,14 @@ const setRefreshToken = (next) => {
   onRefreshTokenChange(refreshToken);
 };
 
-const request = async (path, options = {}) => {
+const request = async (path, options = {}, sentToken = token) => {
   const url = `${baseUrl}${path}`;
   const res = await fetch(url, {
     method: options.method || 'GET',
-    credentials: 'include',
+    credentials: 'omit',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
+      ...(sentToken ? { Authorization: `Bearer ${sentToken}` } : {})
     },
     body: options.body ? JSON.stringify(options.body) : undefined
   });
@@ -34,43 +35,52 @@ const request = async (path, options = {}) => {
   return json;
 };
 
-// One refresh at a time: the server rotates the token, so a second parallel refresh would fail.
+// A late response from a signed-out or replaced session must never revive or overwrite it.
 let refreshing = null;
+const sessionChanged = () => Object.assign(new Error('Your session changed. Please sign in again.'), { status: 401 });
 const refreshSession = () => {
-  if (!refreshing) refreshing = renewTokens().finally(() => { refreshing = null; });
-  return refreshing;
+  if (refreshing) return refreshing;
+  const epoch = sessionEpoch;
+  const saved = refreshToken;
+  const task = renewTokens(epoch, saved);
+  refreshing = task;
+  void task.finally(() => { if (refreshing === task) refreshing = null; }).catch(() => {});
+  return task;
 };
 
-const renewTokens = async () => {
+const renewTokens = async (epoch, savedRefresh) => {
   try {
-    const refreshed = await request('/auth/refresh', {
-      method: 'POST',
-      body: refreshToken ? { refreshToken } : undefined
-    });
-    if (refreshed.accessToken) token = refreshed.accessToken;
-    if (refreshed.refreshToken) setRefreshToken(refreshed.refreshToken);
+    if (!savedRefresh) throw sessionChanged();
+    const refreshed = await request('/auth/refresh', { method:'POST', body:{refreshToken:savedRefresh} }, null);
+    if (epoch !== sessionEpoch) throw sessionChanged();
+    if (!refreshed.accessToken || !refreshed.refreshToken) throw sessionChanged();
+    token = refreshed.accessToken;
+    setRefreshToken(refreshed.refreshToken);
   } catch (error) {
-    // Offline or a server hiccup: keep the saved session for the next try.
-    if (error.status !== 401 && error.status !== 403) throw error;
-    token = null;
-    setRefreshToken(null);
-    onSessionEnd();
-    const ended = new Error('Your session ended. Please sign in again.');
-    ended.status = 401;
-    throw ended;
+    if (epoch === sessionEpoch && (error.status === 401 || error.status === 403)) {
+      sessionEpoch += 1;
+      token = null;
+      setRefreshToken(null);
+      onSessionEnd();
+    }
+    throw error;
   }
 };
 
 const requestWithRefresh = async (path, options = {}) => {
-  const sentWith = token;
+  const epoch=sessionEpoch;
+  const sentWith=token;
   try {
-    return await request(path, options);
-  } catch (error) {
-    // Refresh only on an expired/invalid access token, and never for auth calls themselves.
-    if (error.status !== 401 || path.startsWith('/auth/') || !refreshToken) throw error;
-    // Skip the refresh if another request already renewed the token meanwhile.
-    if (token === sentWith) await refreshSession();
-    return request(path, options);
+    const result=await request(path,options,sentWith);
+    if(epoch!==sessionEpoch)throw sessionChanged();
+    return result;
+  } catch(error) {
+    if(epoch!==sessionEpoch || error.status!==401 || (path.startsWith('/auth/') && path!=='/auth/me') || !refreshToken)throw error;
+    if(token===sentWith)await refreshSession();
+    if(epoch!==sessionEpoch)throw sessionChanged();
+    const result=await request(path,options);
+    if(epoch!==sessionEpoch)throw sessionChanged();
+    return result;
   }
 };
 
@@ -87,6 +97,7 @@ const withQuery = (path, params) => {
 export const api = {
   authorizationHeaders: () => (token ? { Authorization: `Bearer ${token}` } : {}),
   setToken: (nextToken, nextRefreshToken = null) => {
+    sessionEpoch += 1; refreshing = null;
     token = nextToken;
     setRefreshToken(nextToken ? nextRefreshToken : null);
   },
@@ -94,9 +105,12 @@ export const api = {
   onSessionEnd: (fn) => { onSessionEnd = fn || (() => {}); },
   /** Sign back in from a saved refresh token; resolves with the user. */
   restore: async (savedRefreshToken) => {
+    const epoch=++sessionEpoch; refreshing=null; token=null;
     refreshToken = savedRefreshToken;
     await refreshSession();
+    if(epoch!==sessionEpoch)throw sessionChanged();
     const me = await request('/auth/me');
+    if(epoch!==sessionEpoch)throw sessionChanged();
     return me.user;
   },
   get: (path, params) => requestWithRefresh(withQuery(path, params)),

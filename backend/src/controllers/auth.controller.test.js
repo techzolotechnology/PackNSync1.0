@@ -163,13 +163,22 @@ describe('auth controller', () => {
         it('rotates a valid refresh token', async () => {
             const token = signRefreshToken('u1');
             prisma.user.findUnique.mockResolvedValue({ id: 'u1', refreshToken: token, isBanned: false });
-            prisma.user.update.mockResolvedValue({});
+            prisma.user.updateMany.mockResolvedValue({count:1});
 
             await refreshAccessToken({ cookies: {}, body: { refreshToken: token } }, res);
 
             const body = res.json.mock.calls[0][0];
             expect(body.accessToken).toBeTruthy();
-            expect(prisma.user.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'u1' } }));
+            expect(body.refreshToken).not.toBe(token);
+            expect(prisma.user.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'u1', isBanned:false, refreshToken:token } }));
+        });
+
+        it('does not issue cookies or tokens when a concurrent rotation already consumed the token', async () => {
+            const token=signRefreshToken('u1');
+            prisma.user.findUnique.mockResolvedValue({id:'u1',refreshToken:token,isBanned:false});
+            prisma.user.updateMany.mockResolvedValue({count:0});
+            await expect(refreshAccessToken({cookies:{},body:{refreshToken:token}},res)).rejects.toMatchObject({statusCode:401});
+            expect(res.cookie).not.toHaveBeenCalled();expect(res.json).not.toHaveBeenCalled();
         });
 
         it('rejects a refresh token that is no longer the stored one', async () => {

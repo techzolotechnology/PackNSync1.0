@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { evictTripUser, evictTripRoom, disconnectUserSockets } from '../socket/index.js';
 import path from 'path';
 import fs from 'fs';
 import { RC_UPLOAD_DIR } from '../middleware/rcUpload.middleware.js';
@@ -284,6 +285,7 @@ adminRouter.put('/users/:id/ban', async (req, res) => {
     });
 
     if (isBanned) {
+        disconnectUserSockets(req.app?.get?.('io'), user.id);
         await notifyUser({
             userId: user.id,
             type: 'SYSTEM',
@@ -317,6 +319,7 @@ adminRouter.delete('/users/:id', async (req, res) => {
     if (target.role === 'ADMIN') throw new AppError('Cannot delete another admin.', 400);
 
     await deleteUserAccount(req.params.id);
+    disconnectUserSockets(req.app?.get?.('io'), req.params.id);
     await logAdminAction(req, {
         action: 'USER_DELETE', targetType: 'USER', targetId: target.id,
         summary: `Deleted account ${target.name} (${target.email || target.phoneNumber || 'no contact'})`,
@@ -458,6 +461,7 @@ adminRouter.put('/trips/:id/members/:userId', async (req, res) => {
         include: { user: { select: { id: true, name: true } } },
     });
 
+    if (status !== 'APPROVED') evictTripUser(req.app?.get?.('io'), trip.id, req.params.userId);
     await notifyUser({
         userId: req.params.userId,
         type: 'TRIP_UPDATE',
@@ -488,6 +492,7 @@ adminRouter.delete('/trips/:id', async (req, res) => {
         prisma.payment.updateMany({ where: { tripId: trip.id }, data: { tripId: null } }),
         prisma.trip.delete({ where: { id: req.params.id } }),
     ]);
+    evictTripRoom(req.app?.get?.('io'), trip.id);
     await logAdminAction(req, {
         action: 'TRIP_DELETE', targetType: 'TRIP', targetId: trip.id,
         summary: `Deleted trip “${trip.title}”`,

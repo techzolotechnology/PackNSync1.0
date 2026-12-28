@@ -15,8 +15,21 @@ const api = axios.create({
 // Clear the legacy localStorage copy left by older releases.
 try { localStorage.removeItem('refresh_token'); } catch { /* storage can be unavailable in privacy-restricted contexts */ }
 
+// Auth generations make late responses from old sessions unusable.
+let authGeneration = 0;
+let refreshTask = null;
+const authChanged = () => Object.assign(new Error('Your session changed. Please sign in again.'), { code: 'SESSION_CHANGED' });
+export function resetAuthSessionGeneration() {
+    authGeneration += 1;
+    refreshTask = null;
+    return authGeneration;
+}
+export const getAuthSessionGeneration = () => authGeneration;
+
 // Request interceptor: attach access token; let the browser set multipart boundaries
 api.interceptors.request.use((config) => {
+    if (config._authGeneration !== undefined && config._authGeneration !== authGeneration) throw authChanged();
+    config._authGeneration = authGeneration;
     const token = localStorage.getItem('access_token');
     if (token) config.headers.Authorization = `Bearer ${token}`;
     // Default Content-Type: application/json breaks FormData (multer never sees the file).
@@ -31,77 +44,64 @@ api.interceptors.request.use((config) => {
     return config;
 });
 
-// Response interceptor: auto-refresh on 401
-let isRefreshing = false;
-let failedQueue = [];
-
-const processQueue = (error, token = null) => {
-    failedQueue.forEach((prom) => (error ? prom.reject(error) : prom.resolve(token)));
-    failedQueue = [];
-};
+// Response interceptor: use one refresh per auth generation.
+function renewAccessToken(generation) {
+    if (refreshTask) return refreshTask;
+    const task = (async () => {
+        try {
+            const res = await api.post('/auth/refresh', {});
+            if (generation !== authGeneration) throw authChanged();
+            const accessToken = res.data?.accessToken;
+            if (!accessToken) throw new Error('No access token returned.');
+            localStorage.setItem('access_token', accessToken);
+            return accessToken;
+        } catch (error) {
+            // Do not clear a new login or discard a session because of temporary network failure.
+            if (generation === authGeneration && [401,403].includes(error.response?.status)) {
+                resetAuthSessionGeneration();
+                localStorage.removeItem('access_token');
+                try { localStorage.removeItem('auth-storage'); } catch { /* ignore */ }
+                if (typeof window !== 'undefined' && !window.location.search.includes('auth=login')) {
+                    const next = encodeURIComponent(`${window.location.pathname}${window.location.search}${window.location.hash}`);
+                    window.location.href = `/?auth=login&next=${next}`;
+                }
+            }
+            throw error;
+        }
+    })();
+    refreshTask = task;
+    void task.finally(() => { if (refreshTask === task) refreshTask = null; }).catch(() => {});
+    return task;
+}
 
 api.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        if (response.config?._authGeneration !== undefined && response.config._authGeneration !== authGeneration) throw authChanged();
+        return response;
+    },
     async (error) => {
         const originalRequest = error.config;
-        if (!originalRequest) return Promise.reject(error);
-
-        // Admin 2FA session missing/expired: tell the admin panel to ask for a code.
+        if (!originalRequest) throw error;
+        const generation = originalRequest._authGeneration;
+        if (generation !== authGeneration) throw authChanged();
         const mfaCode = error.response?.status === 403 ? error.response?.data?.code : null;
         if ((mfaCode === 'MFA_REQUIRED' || mfaCode === 'MFA_SETUP_REQUIRED') && typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('pns:admin-mfa', { detail: mfaCode }));
         }
-
         const url = originalRequest.url || '';
-        const isAuthRefresh = url.includes('/auth/refresh');
-        const isAuthPublic = isAuthRefresh
-            || url.includes('/auth/request-otp')
-            || url.includes('/auth/verify-otp');
-
-        // Never retry refresh/login endpoints — that causes an infinite 401 loop
-        // and leaves pages stuck on "Loading…"
+        const isAuthPublic = ['/auth/refresh','/auth/request-otp','/auth/verify-otp','/auth/logout'].some(path=>url.includes(path));
         if (error.response?.status === 401 && !originalRequest._retry && !isAuthPublic) {
-            if (isRefreshing) {
-                return new Promise((resolve, reject) => {
-                    failedQueue.push({ resolve, reject });
-                }).then((token) => {
-                    originalRequest.headers.Authorization = `Bearer ${token}`;
-                    return api(originalRequest);
-                });
-            }
-
             originalRequest._retry = true;
-            isRefreshing = true;
-
-            try {
-                // The refresh credential is HttpOnly; JavaScript must not read it.
-                const res = await api.post('/auth/refresh', {});
-                const { accessToken } = res.data;
-                localStorage.setItem('access_token', accessToken);
-                processQueue(null, accessToken);
-                originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-                return api(originalRequest);
-            } catch (refreshError) {
-                processQueue(refreshError, null);
-                localStorage.removeItem('access_token');
-                try {
-                    localStorage.removeItem('auth-storage');
-                } catch { /* ignore */ }
-                // Land straight on the home page with the auth modal open
-                // instead of bouncing through the legacy /login redirect.
-                if (!window.location.search.includes('auth=login')) {
-                    const next = encodeURIComponent(
-                        `${window.location.pathname}${window.location.search}${window.location.hash}`,
-                    );
-                    window.location.href = `/?auth=login&next=${next}`;
-                }
-                return Promise.reject(refreshError);
-            } finally {
-                isRefreshing = false;
-            }
+            // If another request just refreshed, use its token instead of rotating again.
+            const currentToken = localStorage.getItem('access_token');
+            const sentToken = originalRequest.headers?.Authorization;
+            const accessToken = currentToken && sentToken !== `Bearer ${currentToken}`
+                ? currentToken : await renewAccessToken(generation);
+            if (generation !== authGeneration) throw authChanged();
+            originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+            return api(originalRequest);
         }
-
-        return Promise.reject(error);
+        throw error;
     }
 );
 

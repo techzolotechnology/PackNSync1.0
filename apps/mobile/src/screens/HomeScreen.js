@@ -99,9 +99,15 @@ export default function HomeScreen({ layout, setTab, user, registerRefresh }) {
           <SafeAreaView style={{flex:1, backgroundColor:colors.white}}>
             <AppButton onPress={() => setWebTool(null)}>Back to Home</AppButton>
             <WebView source={{uri:activeWebUrl}} startInLoadingState setSupportMultipleWindows={false}
+              mixedContentMode="never" allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}
               onShouldStartLoadWithRequest={({url}) => {
-                if (url.startsWith(WEBSITE_URL + '/')) return true;
-                if (url.startsWith('https://wa.me/') || url.startsWith('https://calendar.google.com/')) openLink(url);
+                if (url === 'about:blank') return true;
+                try {
+                  const target = new URL(url), site = new URL(WEBSITE_URL);
+                  if (target.protocol !== 'https:' || target.username || target.password) return false;
+                  if (target.origin === site.origin) return true;
+                  if (['wa.me','calendar.google.com'].includes(target.hostname) && !target.port) openLink(url);
+                } catch { /* Reject malformed targets. */ }
                 return false;
               }}
               renderError={() => <AppButton onPress={() => openLink(activeWebUrl)}>Open in browser</AppButton>}

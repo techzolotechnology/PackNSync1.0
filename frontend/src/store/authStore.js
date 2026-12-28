@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { authApi } from '../api/index.js';
+import { authApi, resetAuthSessionGeneration, getAuthSessionGeneration } from '../api/index.js';
 import { isTransientNetworkError } from '../utils/apiResilience.js';
 
 const SAFE_AUTH_FIELDS = [
@@ -21,6 +21,7 @@ export const useAuthStore = create(
             isLoading: false,
 
             setUser: (user, accessToken) => {
+                resetAuthSessionGeneration();
                 if (accessToken) localStorage.setItem('access_token', accessToken);
                 set({ user: safeStoredUser(user), accessToken });
             },
@@ -57,6 +58,7 @@ export const useAuthStore = create(
                 try {
                     const res = await authApi.verifyOtp(data);
                     const { user, accessToken } = res.data;
+                    resetAuthSessionGeneration();
                     localStorage.setItem('access_token', accessToken);
                     set({ user: safeStoredUser(user), accessToken });
                     return { success: true };
@@ -68,7 +70,10 @@ export const useAuthStore = create(
             },
 
             logout: async () => {
+                const generation = resetAuthSessionGeneration();
                 try { await authApi.logout(); } catch { }
+                if (generation !== getAuthSessionGeneration()) return;
+                resetAuthSessionGeneration();
                 localStorage.removeItem('access_token');
                 set({ user: null, accessToken: null });
             },
@@ -81,12 +86,13 @@ export const useAuthStore = create(
                 }
                 try {
                     const res = await authApi.me();
-                    set({ user: safeStoredUser(res.data.user), accessToken: token });
+                    set({ user: safeStoredUser(res.data.user), accessToken: localStorage.getItem('access_token') });
                 } catch (err) {
                     // A cold start or dropped connection is not a sign-out.
                     const status = err.response?.status;
                     const authFailed = status === 401 || status === 403;
                     if (!authFailed && (isTransientNetworkError(err) || !status)) return;
+                    resetAuthSessionGeneration();
                     localStorage.removeItem('access_token');
                     set({ user: null, accessToken: null });
                 }

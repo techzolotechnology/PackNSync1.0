@@ -45,6 +45,23 @@
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
-    "concurrently": "^8.2.2"
+    "concurrently": "^8.2.2",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "qs@^6.0.0": "6.16.3",
+    "ws@^8.0.0": "8.23.4",
+    "@expo/fingerprint": {
+      "minimatch": "11.0.28"
+    },
+    "brace-expansion@^1.0.0": "1.1.22",
+    "@electron/universal": {
+      "minimatch": "11.0.28"
+    },
+    "app-builder-lib": {
+      "minimatch": "11.0.28",
+      "semver": "7.8.6"
+    },
+    "tar@^7.0.0": "8.2.3"
   }
 }

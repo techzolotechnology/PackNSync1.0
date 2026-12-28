@@ -45,7 +45,7 @@ export default function PaymentSheet({ payment, onFinish }) {
       openOutside(url);
       return false;
     }
-    return true;
+    return next.action === 'allow';
   }, [finish, openOutside]);
 
   const askToLeave = () => Alert.alert(
@@ -82,6 +82,10 @@ export default function PaymentSheet({ payment, onFinish }) {
             }}
             javaScriptEnabled
             domStorageEnabled
+            mixedContentMode="never"
+            allowFileAccess={false}
+            allowFileAccessFromFileURLs={false}
+            allowUniversalAccessFromFileURLs={false}
             setSupportMultipleWindows={false}
             startInLoadingState
             renderLoading={() => (

@@ -91,6 +91,10 @@ function createTransport() {
         host: process.env.SMTP_HOST,
         port,
         secure,
+        requireTLS: process.env.NODE_ENV === 'production' && !secure,
+        disableFileAccess: true,
+        disableUrlAccess: true,
+        tls: { minVersion: 'TLSv1.2' },
         auth: {
             user: process.env.SMTP_USER,
             pass: process.env.SMTP_PASS,

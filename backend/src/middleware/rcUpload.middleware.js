@@ -1,6 +1,7 @@
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -17,8 +18,8 @@ const storage = multer.diskStorage({
     filename: (req, file, cb) => {
         // Extension from the validated mimetype, never the client filename (no .html uploads).
         const ext = MIME_EXT[file.mimetype] || '.jpg';
-        const safePlate = String(req.body?.licensePlate || 'rc').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-        cb(null, `${req.user.id}_${safePlate}_${Date.now()}${ext}`);
+        const safePlate = String(req.body?.licensePlate || 'rc').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 20);
+        cb(null, `${req.user.id}_${safePlate}_${randomUUID()}${ext}`);
     },
 });
 
@@ -31,5 +32,5 @@ const fileFilter = (_req, file, cb) => {
 export const rcUpload = multer({
     storage,
     fileFilter,
-    limits: { fileSize: 8 * 1024 * 1024 },
+    limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 10, parts: 12, fieldSize: 32 * 1024 },
 });
