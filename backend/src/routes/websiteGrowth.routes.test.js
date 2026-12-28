@@ -37,3 +37,35 @@ describe('website growth ingestion', () => {
         expect(prisma.$executeRaw.mock.calls[0].slice(1)).toEqual(['rental_search', 'Google', 'Rentals', 'Gurugram', 'car']);
     });
 });
+
+describe('campaign action ingestion', () => {
+    const event = { event: 'trip_created', source: 'SEO', landing: 'Trip planner', campaign: 'weekend-trip' };
+    it('validates campaign key/source/event and drops personal fields', () => {
+        expect(parseGrowthEvent({ ...event, email: 'ignored@example.com', userId: 'private' })).toEqual({
+            ...event, market: '', vehicle: '',
+        });
+        expect(parseGrowthEvent({ ...event, campaign: 'someone@example.com' })).not.toHaveProperty('campaign');
+        expect(parseGrowthEvent({ ...event, campaign: 'call-9876543210' })).not.toHaveProperty('campaign');
+        expect(parseGrowthEvent({ ...event, source: 'Direct' })).not.toHaveProperty('campaign');
+        expect(parseGrowthEvent({ ...event, event: 'rental_search', market: 'Delhi', vehicle: 'car' })).not.toHaveProperty('campaign');
+    });
+    it('falls back to the legacy aggregate exactly once if campaign storage is not migrated', async () => {
+        prisma.$executeRaw.mockClear();
+        prisma.$executeRaw.mockRejectedValueOnce({ code: 'P2010', meta: { code: '42P01' } });
+        await request(app).post('/growth').send(event).expect(204);
+        expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
+        expect(prisma.$executeRaw.mock.calls[0][0].join('')).toContain('WITH overall AS');
+        expect(prisma.$executeRaw.mock.calls[1].slice(1)).toEqual(['trip_created','SEO','Trip planner','','']);
+    });
+    it('uses a single parameterized statement with workspace approval, source binding and legacy count', async () => {
+        prisma.$executeRaw.mockClear();
+        await request(app).post('/growth').set('DNT','1').send(event).expect(204);
+        expect(prisma.$executeRaw).not.toHaveBeenCalled();
+        await request(app).post('/growth').send({ ...event, email: 'ignored@example.com' }).expect(204);
+        const [sql, ...bindings] = prisma.$executeRaw.mock.calls[0];
+        expect(sql.join('')).toContain('WITH overall AS');
+        expect(sql.join('')).toContain("draft.value->>'status' = 'approved'");
+        expect(sql.join('')).toContain("draft.value->>'channel' = ");
+        expect(bindings).toEqual(['trip_created','SEO','Trip planner','','','trip_created','SEO','weekend-trip','weekend-trip','SEO']);
+    });
+});

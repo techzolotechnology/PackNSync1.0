@@ -1097,6 +1097,17 @@ model WebsiteGrowthDaily {
   @@id([day, event, source, landing, market, vehicle])
 }
 
+// Privacy-bounded daily campaign totals; never stores visitor or account IDs.
+model WebsiteCampaignDaily {
+  day      DateTime @db.Date
+  event    String
+  source   String
+  campaign String @db.VarChar(60)
+  count    Int      @default(0)
+
+  @@id([day, event, source, campaign])
+}
+
 model PromoGrant {
   id             String    @id @default(uuid())
   userId         String

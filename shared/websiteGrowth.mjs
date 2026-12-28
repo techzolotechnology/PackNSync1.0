@@ -5,6 +5,9 @@ export const GROWTH_EVENTS = {
     android_store_opened: 'Android store listing opens',
     splitter_opened: 'Splitter opened from home',
     trip_created: 'Trips created',
+    signup_otp_started: 'Registration OTP requested',
+    signup_verified: 'Registration OTP verified',
+    trip_join_requested: 'Join requests sent (pending approval)',
     trip_share_opened: 'Trip shares opened',
     invite_opened: 'Valid trip invites opened',
     invite_accepted: 'Trip invites accepted',
@@ -27,12 +30,12 @@ export const GROWTH_EVENTS = {
 
 export const GROWTH_SOURCES = [
     'Direct', 'Google', 'Search', 'AI search', 'WhatsApp', 'LinkedIn', 'Instagram', 'App',
-    'Community', 'Partner', 'Trip invite', 'Shared split', 'Other referral',
+    'Community', 'SEO', 'Referral', 'Social', 'Partner', 'Trip invite', 'Shared split', 'Other referral',
 ];
 
 export const GROWTH_LANDINGS = [
     'Home', 'Trips', 'Trip details', 'Trip planner', 'Expense splitter', 'Expense guide',
-    'Coorg guide', 'Thailand guide', 'Other guide', 'Blog', 'Rentals', 'Host app', 'Other',
+    'Coorg guide', 'Thailand guide', 'Planning checklist', 'Other guide', 'Blog', 'Rentals', 'Host app', 'Other',
 ];
 
 export const GROWTH_MARKETS = [
@@ -40,6 +43,24 @@ export const GROWTH_MARKETS = [
     'Haryana', 'Chandigarh', 'Faridabad', 'Gurugram', 'Karnal', 'Panipat', 'Safidon', 'Sonipat',
     'Jind', 'Gohana', 'Kurukshetra', 'Kaithal', 'Ambala', 'Rohtak', 'Hisar', 'Panchkula',
 ];
+
+// The draft channels are also the allowlisted campaign attribution sources.
+export const GROWTH_CAMPAIGN_SOURCES = ['SEO', 'Community', 'Referral', 'Social'];
+export const GROWTH_CAMPAIGN_TARGETS = [
+    '/', '/trips/', '/trips/create/', '/tools/trip-cost-splitter/',
+    '/guides/group-trip-planning-checklist-india/',
+    '/guides/how-to-split-trip-expenses-with-friends/',
+];
+export const GROWTH_CAMPAIGN_EVENTS = [
+    'landing', 'planner_opened', 'trip_draft_started', 'signup_otp_started',
+    'signup_verified', 'trip_created', 'trip_join_requested', 'trip_join_completed',
+    'invite_accepted', 'split_completed', 'trip_share_opened', 'android_store_opened',
+];
+export const isCampaignKey = (value) => typeof value === 'string'
+    && /^[a-z0-9][a-z0-9_-]{1,59}$/.test(value)
+    && !/(?:^|[-_])(?:91[-_]?)?[6-9](?:[-_]?\d){9}(?:$|[-_])/.test(value);
+export const campaignAttribution = (value, source) =>
+    isCampaignKey(value) && GROWTH_CAMPAIGN_SOURCES.includes(source) ? value : null;
 
 export function parseGrowthEvent(value) {
     const { event, source, landing, market, vehicle } = value ?? {};
@@ -51,5 +72,6 @@ export function parseGrowthEvent(value) {
         return { event, source, landing, market, vehicle };
     }
 
-    return { event, source, landing, market: '', vehicle: '' };
+    const campaign = GROWTH_CAMPAIGN_EVENTS.includes(event) ? campaignAttribution(value?.campaign, source) : null;
+    return { event, source, landing, market: '', vehicle: '', ...(campaign ? { campaign } : {}) };
 }

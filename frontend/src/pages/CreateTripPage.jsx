@@ -281,7 +281,8 @@ function CreateTripForm() {
 
     const handleSubmit = async () => {
         if (!user) {
-            openAuth('login');
+            // First-time trip planners can register without losing their draft.
+            openAuth('register');
             return;
         }
         if (!form.startDate || !form.endDate) {
@@ -337,7 +338,7 @@ function CreateTripForm() {
                     <p>
                         Choose a destination, set a budget, and invite friends after you publish.
                     </p>
-                    {!user && <p>Your trip form is saved on this device. Sign in when you’re ready to publish.</p>}
+                    {!user && <p>Your trip form is saved on this device. Sign up or sign in when you’re ready to publish.</p>}
                 </header>
 
                 <nav className="create-stepper" aria-label="Create trip steps">
@@ -694,7 +695,7 @@ function CreateTripForm() {
                                 onClick={handleSubmit}
                                 disabled={isLoading || !canNext}
                             >
-                                {isLoading ? 'Publishing…' : (user ? 'Publish trip' : 'Sign in to publish')}
+                                {isLoading ? 'Publishing…' : (user ? 'Publish trip' : 'Sign up or sign in to publish')}
                             </button>
                         )}
                     </div>

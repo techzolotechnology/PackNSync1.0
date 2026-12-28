@@ -41,6 +41,7 @@ import { blogRouter } from './routes/blog.routes.js';
 import { prisma } from './utils/prisma.js';
 import { healthRouter } from './routes/health.routes.js';
 import { prepareWebsiteGrowth } from './utils/prepareWebsiteGrowth.js';
+import { prepareWebsiteCampaignGrowth } from './utils/prepareWebsiteCampaignGrowth.js';
 import { prepareExploreAiChat } from './utils/prepareExploreAiChat.js';
 import { prepareTravelBlog } from './utils/prepareTravelBlog.js';
 import { prepareOfferClaims } from './utils/prepareOfferClaims.js';
@@ -302,7 +303,7 @@ if (process.env.NODE_ENV === 'production') {
   prepareTravelBlog(prisma).catch((error) => {
     console.error('[migrate] Could not prepare the travel blog:', error.code || error.name);
   });
-  prepareWebsiteGrowth(prisma).catch((error) => {
+  prepareWebsiteGrowth(prisma).then(() => prepareWebsiteCampaignGrowth(prisma)).catch((error) => {
     console.error('[website growth] Could not prepare storage:', error.code || error.name);
   });
 }
