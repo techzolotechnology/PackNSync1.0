@@ -9,6 +9,7 @@ import { canViewTrip } from '../utils/tripAccess.js';
 import { frontendBase, generateCode } from '../utils/referrals.js';
 import { appShareTripUrl, isValidTripInvite, shareTripUrl } from '../utils/tripInvites.js';
 import { tripDiscoveryDates } from '../utils/tripDiscovery.js';
+import { evictTripUser, evictTripRoom } from '../socket/index.js';
 import { assertNoPendingTripSettlements, lockTripExpenseLedger } from '../utils/tripExpenses.js';
 
 async function withVerificationFlags(trip) {
@@ -457,6 +458,7 @@ export const deleteTrip = async (req, res) => {
         await assertNoPendingTripSettlements(db, trip.id);
         await db.trip.delete({ where: { id: trip.id } });
     });
+    evictTripRoom(req.app?.get?.('io'), trip.id);
     res.json({ success: true, message: 'Trip deleted.' });
 };
 
@@ -594,6 +596,7 @@ export const leaveTrip = async (req, res) => {
         });
     });
 
+    evictTripUser(req.app?.get?.('io'), trip.id, req.user.id);
     await notifyUser({
         userId: trip.organizerId,
         type: 'TRIP_UPDATE',
@@ -651,7 +654,8 @@ export const updateMemberStatus = async (req, res) => {
         }
     }
 
-    const io = req.app.get('io');
+    const io = req.app?.get?.('io');
+    if (status !== 'APPROVED') evictTripUser(io, tripId, userId);
     io?.to(`user:${userId}`).emit('membership_update', { tripId, tripTitle: trip.title, status });
 
     if (status === 'LEFT') {

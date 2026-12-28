@@ -1,10 +1,13 @@
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
+import { publishSanitizedVehicleImage } from '../middleware/vehicleUpload.middleware.js';
+import { removeTemporaryUpload } from '../utils/sanitizeImageUpload.js';
 import { publicFileUrl } from '../utils/publicUrl.js';
 import { getUserVerificationState } from '../utils/verificationHelpers.js';
 import { deleteUserAccount } from '../utils/deleteUser.js';
 import { clearCookies } from '../utils/jwt.js';
+import { disconnectUserSockets } from '../socket/index.js';
 import { ensureReferralCode, frontendBase, referralRewardAmount } from '../utils/referrals.js';
 import { premiumAccess } from '../utils/premiumAccess.js';
 
@@ -155,6 +158,7 @@ export const updateUser = async (req, res) => {
 // POST /api/users/avatar
 export const uploadAvatar = async (req, res) => {
     if (!req.file) throw new AppError('Image file is required.', 400);
+    await publishSanitizedVehicleImage(req.file);
 
     let url = publicFileUrl(req, `/uploads/vehicles/${req.file.filename}`);
     if (isCloudinaryConfigured()) {
@@ -165,6 +169,7 @@ export const uploadAvatar = async (req, res) => {
                 transformation: [{ width: 400, height: 400, crop: 'fill', gravity: 'face' }],
             });
             url = uploaded.secure_url;
+            await removeTemporaryUpload(req.file);
         } catch (err) {
             console.warn('[Avatar upload] Cloudinary failed, using local file:', err.message);
         }
@@ -186,6 +191,7 @@ export const deleteUser = async (req, res) => {
     }
 
     await deleteUserAccount(req.params.id);
+    disconnectUserSockets(req.app?.get?.('io'), req.params.id);
     if (req.params.id === req.user.id) clearCookies(res);
     res.json({ success: true, message: 'Account deleted.' });
 };

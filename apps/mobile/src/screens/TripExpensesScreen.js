@@ -65,16 +65,16 @@ export default function TripExpensesScreen({ trip, user, layout, onBack, registe
         socket.on('connect', refresh);
         socket.on('trip_expenses_changed', changed);
         socket.on('membership_update', changed);
-        socket.on('connect_error', async (error) => {
-            if (error.message !== 'Unauthenticated' || Date.now() - lastAuthRetry < 30000) return;
+        const renewAndReconnect = async () => {
+            if (Date.now() - lastAuthRetry < 30000) return;
             lastAuthRetry = Date.now();
             try {
                 await api.get(`${path}/ledger`);
-                if (!disposed) socket.connect();
-            } catch {
-                // The existing auth flow owns session errors.
-            }
-        });
+                if (!disposed && !socket.connected) socket.connect();
+            } catch { /* Existing auth flow handles the session. */ }
+        };
+        socket.on('connect_error', error => { if (error.message === 'Unauthenticated') void renewAndReconnect(); });
+        socket.on('disconnect', reason => { if (reason === 'io server disconnect') void renewAndReconnect(); });
         socket.connect();
         const foreground = AppState.addEventListener('change', (state) => {
             if (state === 'active') {

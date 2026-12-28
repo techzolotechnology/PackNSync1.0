@@ -22,7 +22,7 @@ const storage = multer.diskStorage({
 
 export const reportEvidenceUpload = multer({
     storage,
-    limits: { fileSize: 6 * 1024 * 1024 },
+    limits: { fileSize: 6 * 1024 * 1024, files: 1, fields: 10, parts: 12, fieldSize: 32 * 1024 },
     fileFilter: (_req, file, cb) => {
         if (MIME_EXT[file.mimetype]) return cb(null, true);
         cb(Object.assign(new Error('Upload photos as JPG, PNG, or WEBP.'), { statusCode: 400 }));

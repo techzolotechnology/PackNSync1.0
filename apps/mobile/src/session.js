@@ -6,19 +6,21 @@ import * as SecureStore from 'expo-secure-store';
 const KEY = 'pickandsync.refreshToken';
 const supported = Platform.OS !== 'web';
 
-export async function saveRefreshToken(token) {
-  if (!supported) return;
-  try {
+let writeQueue = Promise.resolve();
+export function saveRefreshToken(token) {
+  if (!supported) return Promise.resolve();
+  // Serialise writes so an older refresh cannot finish after a newer logout.
+  writeQueue = writeQueue.catch(() => {}).then(async () => {
     if (token) await SecureStore.setItemAsync(KEY, token);
     else await SecureStore.deleteItemAsync(KEY);
-  } catch {
-    // Storage failures only mean the next launch asks for a sign-in again.
-  }
+  }).catch(() => {});
+  return writeQueue;
 }
 
 export async function loadRefreshToken() {
   if (!supported) return null;
   try {
+    await writeQueue;
     return await SecureStore.getItemAsync(KEY);
   } catch {
     return null;

@@ -6,6 +6,7 @@ import { AppError } from '../utils/AppError.js';
 import { authenticate } from '../middleware/auth.middleware.js';
 import { REPORT_UPLOAD_DIR, reportEvidenceUpload } from '../middleware/reportUpload.middleware.js';
 import { hasVerifiedAdminMfa } from '../middleware/adminMfa.middleware.js';
+import { sanitizeImageUpload } from '../utils/sanitizeImageUpload.js';
 import { holdEarningForBooking } from '../utils/hostEarnings.js';
 import { sendAdminAlert } from '../utils/adminAlerts.js';
 
@@ -30,8 +31,9 @@ reportRouter.use(authenticate);
 const isAdminWithMfa = (req) => hasVerifiedAdminMfa(req.user, req.auth);
 
 // POST /api/reports/evidence — upload one photo; returns its private URL
-reportRouter.post('/evidence', reportEvidenceUpload.single('image'), (req, res) => {
+reportRouter.post('/evidence', reportEvidenceUpload.single('image'), async (req, res) => {
     if (!req.file) throw new AppError('Choose a photo to upload.', 400);
+    await sanitizeImageUpload(req.file, { maxPixels: 40_000_000, maxDimension: 5000 });
     res.status(201).json({ success: true, data: { url: `/api/reports/evidence/${req.file.filename}` } });
 });
 

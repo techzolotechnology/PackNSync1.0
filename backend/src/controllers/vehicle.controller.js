@@ -6,6 +6,8 @@ import {
     assertVehicleVerified,
 } from '../utils/verificationHelpers.js';
 import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
+import { publishSanitizedVehicleImage } from '../middleware/vehicleUpload.middleware.js';
+import { removeTemporaryUpload } from '../utils/sanitizeImageUpload.js';
 import { publicFileUrl } from '../utils/publicUrl.js';
 import { normalizeVehicleType, isTwoWheelerType } from '../utils/vehicleCategories.js';
 import { aircraftInput } from '../utils/aviation.js';
@@ -138,6 +140,7 @@ export const updateVehicle = async (req, res) => {
 // POST /api/vehicles/upload-image
 export const uploadVehicleImage = async (req, res) => {
     if (!req.file) throw new AppError('Image file is required.', 400);
+    await publishSanitizedVehicleImage(req.file);
 
     let url = publicFileUrl(req, `/uploads/vehicles/${req.file.filename}`);
     if (isCloudinaryConfigured()) {
@@ -147,6 +150,7 @@ export const uploadVehicleImage = async (req, res) => {
                 resource_type: 'image',
             });
             url = uploaded.secure_url;
+            await removeTemporaryUpload(req.file);
         } catch (err) {
             console.warn('[Vehicle upload] Cloudinary failed, using local file:', err.message);
         }

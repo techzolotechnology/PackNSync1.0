@@ -12,8 +12,8 @@
   },
   "devDependencies": {
     "7zip-bin": "^5.2.0",
-    "electron": "31.7.7",
-    "electron-builder": "^24.13.3"
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "com.packandsync.desktop",
@@ -24,6 +24,7 @@
     },
     "files": [
       "main.js",
+      "security.cjs",
       "assets/icon.ico"
     ],
     "extraResources": [

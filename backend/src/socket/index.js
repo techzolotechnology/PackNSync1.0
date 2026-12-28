@@ -5,7 +5,7 @@ function readCookie(header, name) {
     if (!header) return null;
     for (const part of String(header).split(';')) {
         const [key, ...rest] = part.trim().split('=');
-        if (key === name) return decodeURIComponent(rest.join('='));
+        if (key === name) { try { return decodeURIComponent(rest.join('=')); } catch { return null; } }
     }
     return null;
 }
@@ -47,8 +47,31 @@ function removeSocketFromAllTrips(socketId, userId) {
     return changed;
 }
 
+const validTripId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 100;
+
+export function evictTripUser(io, tripId, userId) {
+    if (!io || !validTripId(tripId) || !userId) return;
+    io.in(`user:${userId}`).socketsLeave(`trip:${tripId}`);
+    const users = tripPresence.get(tripId);
+    if (users) {
+        users.delete(userId);
+        if (!users.size) tripPresence.delete(tripId);
+    }
+    io.to(`trip:${tripId}`).emit('trip_presence', { tripId, onlineUserIds: getTripPresenceUserIds(tripId) });
+}
+
+export function evictTripRoom(io, tripId) {
+    if (!io || !validTripId(tripId)) return;
+    io.in(`trip:${tripId}`).socketsLeave(`trip:${tripId}`);
+    tripPresence.delete(tripId);
+}
+
+export function disconnectUserSockets(io, userId) {
+    if (io && userId) io.in(`user:${userId}`).disconnectSockets(true);
+}
+
 async function canAccessTripChat(tripId, userId) {
-    if (!tripId || !userId) return false;
+    if (!validTripId(tripId) || !userId) return false;
     const trip = await prisma.trip.findUnique({
         where: { id: tripId },
         select: {
@@ -96,7 +119,10 @@ export const registerSocketHandlers = (io) => {
                 select: { id: true, isBanned: true },
             });
             if (!user || user.isBanned) return next(new Error('Unauthenticated'));
+            const expiry = Number(decoded.exp) * 1000;
+            if (!Number.isFinite(expiry) || expiry <= Date.now()) return next(new Error('Unauthenticated'));
             socket.userId = user.id;
+            socket.tokenExpiresAt = expiry;
             next();
         } catch {
             next(new Error('Unauthenticated'));
@@ -106,6 +132,23 @@ export const registerSocketHandlers = (io) => {
     io.on('connection', (socket) => {
         console.log(`🔌 Socket connected: ${socket.id} (user: ${socket.userId})`);
         socket.join(`user:${socket.userId}`);
+        const expires = setTimeout(() => socket.disconnect(true), Math.max(0, socket.tokenExpiresAt - Date.now()));
+        expires.unref?.();
+        // Bound high-frequency chat events per connection; enforce token lifetime on all incoming events.
+        let started = Date.now(), chatEvents = 0;
+        const limited = new Set(['join_trip_room','leave_trip_room','send_message','typing']);
+        socket.use(([event], next) => {
+            if (Date.now() >= socket.tokenExpiresAt) {
+                next(new Error('Unauthenticated'));
+                socket.disconnect(true);
+                return;
+            }
+            if (limited.has(event)) {
+                if (Date.now() - started >= 60_000) { started = Date.now(); chatEvents = 0; }
+                if (++chatEvents > 180) return next(new Error('Too many chat requests.'));
+            }
+            next();
+        });
 
         socket.on('join_trip_room', async (tripId) => {
             try {
@@ -124,6 +167,7 @@ export const registerSocketHandlers = (io) => {
         });
 
         socket.on('leave_trip_room', (tripId) => {
+            if (!validTripId(tripId)) return;
             socket.leave(`trip:${tripId}`);
             removePresence(tripId, socket.userId, socket.id);
             io.to(`trip:${tripId}`).emit('trip_presence', {
@@ -132,8 +176,9 @@ export const registerSocketHandlers = (io) => {
             });
         });
 
-        socket.on('send_message', async ({ tripId, content, clientTempId }) => {
-            if (!tripId || !content?.trim()) return;
+        socket.on('send_message', async (payload) => {
+            const { tripId, content, clientTempId } = payload && typeof payload === 'object' ? payload : {};
+            if (!validTripId(tripId) || typeof content !== 'string' || !content.trim() || (clientTempId != null && (typeof clientTempId !== 'string' || clientTempId.length > 100))) return;
 
             try {
                 const allowed = await canAccessTripChat(tripId, socket.userId);
@@ -172,12 +217,13 @@ export const registerSocketHandlers = (io) => {
             }
         });
 
-        socket.on('typing', ({ tripId, isTyping }) => {
-            if (!tripId || !socket.rooms.has(`trip:${tripId}`)) return;
-            socket.to(`trip:${tripId}`).emit('user_typing', {
-                userId: socket.userId,
-                isTyping,
-            });
+        socket.on('typing', async (payload) => {
+            const { tripId, isTyping } = payload && typeof payload === 'object' ? payload : {};
+            if (!validTripId(tripId) || typeof isTyping !== 'boolean' || !socket.rooms.has(`trip:${tripId}`)) return;
+            try {
+                if (!(await canAccessTripChat(tripId, socket.userId))) { evictTripUser(io, tripId, socket.userId); return; }
+                socket.to(`trip:${tripId}`).emit('user_typing', { userId: socket.userId, isTyping });
+            } catch { /* Fail closed if current membership cannot be checked. */ }
         });
 
         socket.on('vote', async ({ pollId, selectedOption } = {}) => {
@@ -213,6 +259,7 @@ export const registerSocketHandlers = (io) => {
         });
 
         socket.on('disconnect', () => {
+            clearTimeout(expires);
             const changedTrips = removeSocketFromAllTrips(socket.id, socket.userId);
             for (const tripId of changedTrips) {
                 io.to(`trip:${tripId}`).emit('trip_presence', {

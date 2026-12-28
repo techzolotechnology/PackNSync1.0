@@ -1,5 +1,5 @@
 # PickAndSync API — for Render / Railway / any Docker host
-FROM node:20-bookworm-slim
+FROM node:22-bookworm-slim
 
 WORKDIR /app
 
@@ -11,6 +11,7 @@ COPY package.json package-lock.json ./
 COPY backend/package.json ./backend/
 COPY frontend/package.json ./frontend/
 COPY apps/mobile/package.json ./apps/mobile/
+COPY apps/host-mobile/package.json ./apps/host-mobile/
 COPY desktop/package.json ./desktop/
 
 # Schema needed if any install script touches Prisma; we skip scripts and generate later

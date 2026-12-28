@@ -194,7 +194,11 @@ export const refreshAccessToken = async (req, res) => {
     const accessToken = signAccessToken(user.id, claims);
     const newRefreshToken = signRefreshToken(user.id, claims);
 
-    await prisma.user.update({ where: { id: user.id }, data: { [refreshField]: newRefreshToken } });
+    const rotated = await prisma.user.updateMany({
+        where: { id: user.id, isBanned: false, ...(legacyHostToken ? { hostRefreshToken: null, refreshToken: token } : { [refreshField]: token }) },
+        data: { [refreshField]: newRefreshToken },
+    });
+    if (rotated.count !== 1) throw new AppError('Invalid refresh token.', 401);
     if (!isHostApp) setCookies(res, accessToken, newRefreshToken);
 
     res.set('Cache-Control', 'no-store');

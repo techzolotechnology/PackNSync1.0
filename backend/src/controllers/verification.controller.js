@@ -12,6 +12,7 @@ import {
     verifyCashfreeDrivingLicense,
 } from '../utils/cashfreeVerification.js';
 import { evaluateRcMatch, runRcOcr } from '../utils/rcOcr.js';
+import { sanitizeImageUpload, removeTemporaryUpload } from '../utils/sanitizeImageUpload.js';
 import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
 import {
     POLICY_VERSIONS,
@@ -19,6 +20,7 @@ import {
 } from '../utils/verificationHelpers.js';
 import { notifyUser } from '../utils/notify.js';
 import { mockDigiLockerDocuments } from '../utils/digilocker.js';
+import { legacyDigiLockerMockAllowed, rcOcrAutoApprovalAllowed } from '../utils/verificationSecurity.js';
 
 const EMERGENCY_REVIEW_PURPOSE = 'cashfree-emergency-review';
 
@@ -64,13 +66,13 @@ const isValidDateOfBirth = (value) => {
         && date < new Date(new Date().toISOString().slice(0, 10));
 };
 const assertDigiLockerAvailable = () => {
-    if (process.env.DIGILOCKER_MOCK === 'false') {
+    if (!legacyDigiLockerMockAllowed()) {
         throw new AppError('DigiLocker RC verification is not available.', 503);
     }
 };
 
 /** OCR text is trivially forgeable, so auto-approval is opt-in. */
-const rcOcrAutoApproveEnabled = () => process.env.RC_OCR_AUTO_APPROVE === 'true';
+const rcOcrAutoApproveEnabled = rcOcrAutoApprovalAllowed;
 
 const upsertVerification = async ({ userId, documentType, documentNumber, documentUrl, digiLockerId, status, verifiedAt }) => {
     const where = documentType === 'RC' && documentNumber
@@ -332,14 +334,15 @@ export const submitRcViaDigiLocker = async (req, res) => {
 // POST /api/verifications/rc/upload — OCR semi-auto verification
 export const uploadRcForOcr = async (req, res) => {
     const { licensePlate } = req.body;
-    if (!licensePlate?.trim()) throw new AppError('License plate is required.', 400);
+    if (typeof licensePlate !== 'string' || !licensePlate.trim()) { await removeTemporaryUpload(req.file); throw new AppError('License plate is required.', 400); }
     if (!req.file) throw new AppError('RC image file is required.', 400);
 
     const plate = licensePlate.trim().toUpperCase();
     const vehicle = await prisma.vehicle.findFirst({
         where: { ownerId: req.user.id, licensePlate: plate },
     });
-    if (!vehicle) throw new AppError('Add this vehicle to your fleet before uploading RC.', 404);
+    if (!vehicle) { await removeTemporaryUpload(req.file); throw new AppError('Add this vehicle to your fleet before uploading RC.', 404); }
+    await sanitizeImageUpload(req.file, { maxPixels: 40_000_000, maxDimension: 6000 });
     assertRoadVehicle(vehicle);
 
     // Served only to admins (see GET /api/admin/rc-files/:filename).

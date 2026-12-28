@@ -38,47 +38,51 @@ p{margin:0 24px;font-size:16px;line-height:1.5}
 </script></body></html>`;
 }
 
-const hostOf = (url) => (/^https?:\/\/([^/?#:]+)/i.exec(url)?.[1] || '').toLowerCase().replace(/^www\./, '');
-const pathOf = (url) => (/^https?:\/\/[^/?#]+([^?#]*)/i.exec(url)?.[1] || '/').replace(/\/+$/, '') || '/';
+const UPI_SCHEMES = new Set(['upi','tez','gpay','phonepe','paytmmp','bhim','credpay','amazonpay']);
+const cleanHost = hostname => String(hostname || '').toLowerCase().replace(/^www\./, '');
+const parseUrl = value => { try { return new URL(value); } catch { return null; } };
 const orderIdOf = (url) => {
   const match = /[?&]order_id=([^&#]+)/.exec(url);
-  return match ? decodeURIComponent(match[1]) : null;
+  if (!match) return null;
+  try { return decodeURIComponent(match[1]); } catch { return null; }
+};
+const isUpiAppUrl = value => {
+  const scheme=/^([a-z][a-z0-9+.-]*):/i.exec(value)?.[1]?.toLowerCase();
+  return UPI_SCHEMES.has(scheme);
 };
 
-/**
- * What a page change inside the payment screen means:
- * - done: Cashfree sent the payer back to our site with the order id (the
- *   app return page, or the website wallet page on an older backend);
- * - close: a link back into the app;
- * - external: a UPI app or other non-web link, opened outside the app;
- * - allow: ordinary checkout pages.
- */
+/** A return link requests server-side order verification; it never proves payment. */
 export function classifyPaymentUrl(url, site = WEBSITE_URL) {
   const value = String(url || '');
-  if (/^packandsync:/i.test(value)) return { action: 'close', orderId: orderIdOf(value) };
-  if (/^(about|data|blob|javascript):/i.test(value)) return { action: 'allow' };
-  if (!/^https?:/i.test(value)) return { action: 'external' };
-  if (hostOf(value) === hostOf(site)) {
-    const orderId = orderIdOf(value);
-    const path = pathOf(value);
-    if (orderId && (path === '/pay/done' || path === '/wallet')) return { action: 'done', orderId };
+  if (!value || value.length > 8000) return { action:'block' };
+  if (/^packandsync:\/\/wallet(?:[/?#]|$)/i.test(value)) return { action:'close', orderId:orderIdOf(value) };
+  if (value === 'about:blank') return {action:'allow'};
+  if (/^intent:/i.test(value)) return parseIntentUrl(value)?.appUrl ? {action:'external'} : {action:'block'};
+  if (isUpiAppUrl(value)) return {action:'external'};
+  const parsed=parseUrl(value), siteUrl=parseUrl(site);
+  if (!parsed || parsed.protocol !== 'https:' || parsed.username || parsed.password) return {action:'block'};
+  if (siteUrl && cleanHost(parsed.hostname)===cleanHost(siteUrl.hostname) && parsed.port===siteUrl.port) {
+    const orderId=orderIdOf(value), pathname=parsed.pathname.replace(/\/+$/,'')||'/';
+    if(orderId && (pathname==='/pay/done'||pathname==='/wallet')) return {action:'done',orderId};
   }
-  return { action: 'allow' };
+  // Bank/3DS redirects use HTTPS; only approved non-web payment schemes leave the WebView.
+  return {action:'allow'};
 }
 
-/**
- * Android pages sometimes launch apps with intent://…#Intent;scheme=upi;…;end.
- * Turn that into the app's own link, plus the page to fall back to.
- */
+/** Translate only UPI application intents. Never launch an arbitrary Android scheme. */
 export function parseIntentUrl(url) {
-  const match = /^intent:\/\/([^#]*)#Intent;(.*)end;?$/i.exec(String(url || ''));
-  if (!match) return null;
-  const params = Object.fromEntries(match[2].split(';').filter(Boolean).map((part) => {
-    const i = part.indexOf('=');
-    return i < 0 ? [part, ''] : [part.slice(0, i), part.slice(i + 1)];
+  const value=String(url||'');
+  if(value.length>8000)return null;
+  const match=/^intent:\/\/([^#]*)#Intent;(.*)end;?$/i.exec(value);
+  if(!match)return null;
+  const params=Object.fromEntries(match[2].split(';').filter(Boolean).map(part=>{
+    const i=part.indexOf('=');return i<0?[part,'']:[part.slice(0,i),part.slice(i+1)];
   }));
-  return {
-    appUrl: params.scheme ? `${params.scheme}://${match[1]}` : null,
-    fallbackUrl: params['S.browser_fallback_url'] ? decodeURIComponent(params['S.browser_fallback_url']) : null,
-  };
+  const scheme=String(params.scheme||'').toLowerCase();
+  if(!UPI_SCHEMES.has(scheme))return null;
+  let fallbackUrl=null;
+  if(params['S.browser_fallback_url']) {
+    try {const candidate=decodeURIComponent(params['S.browser_fallback_url']);const parsed=parseUrl(candidate);if(parsed?.protocol==='https:'&&!parsed.username&&!parsed.password)fallbackUrl=candidate;}catch{}
+  }
+  return {appUrl:`${scheme}://${match[1]}`,fallbackUrl};
 }
