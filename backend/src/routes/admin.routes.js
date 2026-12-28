@@ -25,6 +25,7 @@ import { adminBusinessRouter } from './rentalBusiness.routes.js';
 import { adminInspectionsRouter } from './adminInspections.routes.js';
 import { requireAdminMfa } from '../middleware/adminMfa.middleware.js';
 import { readWebsiteGrowth } from './websiteGrowth.routes.js';
+import { adminGrowthPipelineRouter } from './adminGrowthPipeline.routes.js';
 import {
     listVerifications,
     approveVerification,
@@ -48,6 +49,7 @@ adminRouter.use(authenticate, authorize('ADMIN'));
 adminRouter.use('/2fa', adminSecurityRouter);
 adminRouter.use(requireAdminMfa);
 adminRouter.get('/website-growth', readWebsiteGrowth);
+adminRouter.use('/growth-pipeline', adminGrowthPipelineRouter);
 
 adminRouter.get('/waitlist', async (req, res) => {
     const page = Math.max(1, Math.min(10000, Math.floor(Number(req.query.page) || 1)));

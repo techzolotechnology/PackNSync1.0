@@ -337,6 +337,8 @@ export const adminApi = {
     refundPayment: (id) => api.post(`/admin/payments/${id}/refund`),
     getOverview: () => api.get('/admin/overview'),
     getWebsiteGrowth: () => api.get('/admin/website-growth'),
+    getGrowthPipeline: () => api.get('/admin/growth-pipeline'),
+    changeGrowthPipeline: (payload) => api.post('/admin/growth-pipeline/change', payload),
     getUserDetail: (id) => api.get(`/admin/users/${id}/detail`),
     grantPromo: (id, amount, reason, expiresAt) => api.post(`/admin/users/${id}/promo`, { amount, reason, expiresAt }),
     getWithdrawals: (status = 'PENDING') => api.get('/admin/wallet/withdrawals', { params: { status } }),

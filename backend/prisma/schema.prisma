@@ -1312,3 +1312,12 @@ model TripPollVote {
   @@unique([pollId, name])
   @@index([reminderUser])
 }
+
+model GrowthWorkspace {
+  id        String   @id
+  version   Int      @default(1)
+  state     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("growth_workspaces")
+}
