@@ -345,6 +345,7 @@ export default function CostSplitterPage() {
                     </p>
                     <div className="dst-actions">
                         <Link to="/trips/create" className="btn btn-primary">Plan a group trip</Link>
+                        <Link to="/trips/" className="btn btn-ghost">Explore the group trip planner</Link>
                         <CustomerAppLink placement="splitter" className="btn btn-ghost" />
                         <Link to="/guides/how-to-split-trip-expenses-with-friends/" className="btn btn-ghost">
                             How to split costs fairly

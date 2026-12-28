@@ -7,7 +7,7 @@ import useGoFlyMotion from '../hooks/useGoFlyMotion.js';
 import { readViewCache, viewCacheKey, writeViewCache } from '../utils/viewCache.js';
 import { TRIP_COVER_FALLBACKS, STOCK_IMG_SIZE } from '../constants/stockImages.js';
 import useSeo from '../hooks/useSeo.js';
-import { ROUTE_SEO } from '../seo/seoConfig.js';
+import { GROUP_TRIP_PLANNER, ROUTE_SEO } from '../seo/seoConfig.js';
 import './TripsPage.css';
 
 const STATUSES = ['OPEN', 'FULL', 'PAST'];
@@ -183,11 +183,11 @@ export default function TripsPage() {
                 </div>
                 <div className="container tt-hero-inner">
                     <div className="tt-hero-copy ps-reveal ps-left">
-                        <h1>{tab === 'mine' ? 'My trips' : 'Plan a Group Trip with Friends'}</h1>
+                        <h1>{tab === 'mine' ? 'My trips' : GROUP_TRIP_PLANNER.title}</h1>
                         <p>
                             {tab === 'mine'
                                 ? 'Trips you organize or have joined — open one to chat, split costs, and plan.'
-                                : 'Browse open group trips to find travel companions, or post your own. Share the itinerary, chat with your group and split trip costs.'}
+                                : GROUP_TRIP_PLANNER.intro}
                         </p>
                     </div>
                     <Link to="/trips/create" className="tt-post-btn ps-reveal ps-right">
@@ -285,6 +285,16 @@ export default function TripsPage() {
                             />
                         ))}
                     </div>
+                )}
+
+                {tab === 'all' && (
+                    <section className="tt-planner-help card" aria-labelledby="tt-planner-help-title">
+                        <h2 id="tt-planner-help-title">How to plan a shared group trip</h2>
+                        <ol>{GROUP_TRIP_PLANNER.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+                        <div className="tt-planner-links">
+                            {GROUP_TRIP_PLANNER.links.map((link) => <Link to={link.to} key={link.to}>{link.label}</Link>)}
+                        </div>
+                    </section>
                 )}
 
                 {pagination && pagination.pages > 1 && (

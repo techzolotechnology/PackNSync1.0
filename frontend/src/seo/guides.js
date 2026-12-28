@@ -121,13 +121,13 @@ export const GUIDES = [
     },
     {
         slug: 'thailand-group-trip-from-india-checklist',
-        title: 'Thailand Group Travel from India: 6-Day Plan',
-        description: 'Plan group travel to Thailand from India with a sample 6-day Bangkok and Krabi itinerary, an example budget for four friends, and practical cost-sharing tips.',
+        title: 'Thailand Group Trip from India: 6 Days / 5 Nights',
+        description: 'Plan a 6-day, 5-night Thailand group trip from India with a sample Bangkok and Krabi itinerary, nightlife options, an INR budget example, and cost-sharing tips.',
         published: '2026-10-05',
-        updated: '2026-11-18',
+        updated: '2026-12-28',
         readMinutes: 6,
         tags: ['Thailand', 'international', 'group travel', 'checklist'],
-        intro: 'Planning group travel to Thailand from India? Use this sample six-day Bangkok and Krabi plan to coordinate your itinerary, budget and shared costs with friends. Check current travel requirements and prices before booking.',
+        intro: 'Planning a Thailand group trip from India? This sample 6 days / 5 nights (6D5N) plan covers Bangkok and Krabi for friends travelling together. It is a planning guide, not a tour package or live price quote. Check current travel requirements and prices before booking.',
         sections: [
             {
                 heading: '6–8 weeks before',
@@ -148,6 +148,14 @@ export const GUIDES = [
                     'Day 5: Keep a flexible day for Railay Beach, local food or moving the island tour if needed.',
                     'Day 6: Check out and leave time for the airport transfer and any connecting flight.',
                 ],
+            },
+            {
+                heading: 'Planning a Thailand party trip with friends?',
+                paragraphs: [
+                    'Decide which evenings are for nightlife and which are for relaxed meals or beaches. Keep personal drinks and activities separate from shared transport and stay costs, and leave time for rest.',
+                    'Agree on transport back to your accommodation before going out. Make sure everyone can opt out of optional evening activities without affecting the group’s core plans.',
+                ],
+                link: { label: 'Agree on dates and budget with your group', to: '/tools/trip-pakki-hai/' },
             },
             {
                 heading: 'Example Thailand trip budget for four friends',

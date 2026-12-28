@@ -12,8 +12,23 @@ import { BLOG_INDEX, SOLO_TRAVEL_POST } from './blog.js';
 export const SITE_URL = 'https://pickandsync.com';
 export const SITE_NAME = 'PickAndSync';
 export const DEFAULT_IMAGE = `${SITE_URL}/images/stock/trip-road.jpg`;
+export const GROUP_TRIP_PLANNER = {
+    title: 'Group Trip Planner for Friends in India',
+    intro: 'Plan your destination, dates and budget together. Organise a private trip with friends, or discover open trips and request to join when a trip suits you.',
+    steps: [
+        'Start a trip draft with the destination, dates, estimated budget and group size.',
+        'Choose invite-only for your own group, or a public trip for travel companions.',
+        'Sign in to publish, invite your friends, then coordinate the itinerary and split shared expenses.',
+    ],
+    links: [
+        { label: 'Start a group trip draft', to: '/trips/create/' },
+        { label: 'Group trip planning checklist', to: '/guides/group-trip-planning-checklist-india/' },
+        { label: 'Free trip date and budget poll', to: '/tools/trip-pakki-hai/' },
+        { label: 'Free trip expense splitter', to: '/tools/trip-cost-splitter/' },
+    ],
+};
 export const TRIP_SPLITTER_HEADER = {
-    title: 'Split Trip Expenses with Friends',
+    title: 'Trip Expense Splitter & Group Cost Calculator',
     kicker: 'Free tool · no sign-up',
     intro: 'Use this trip expense splitter to add people and shared costs, see who owes whom, and share the result on WhatsApp—no account needed.',
 };
@@ -48,10 +63,10 @@ export const ROUTE_SEO = {
             'Rent self-drive cars, CNG cars, bikes and scooters by the day from verified local hosts. No driver, transparent per-day pricing, book in minutes.',
     },
     trips: {
-        updated: '2026-12-11',
+        updated: '2026-12-28',
         title: 'Group Trip Planner for Friends in India | PickAndSync',
         description:
-            'Plan a group trip with friends in India. Browse open trips, find travel companions, share an itinerary, chat with your group and split trip costs.',
+            'Plan group trips in India with dates, budget and a shared itinerary. Create an invite-only trip for friends or discover open trips, then split shared expenses.',
     },
     explore: {
         title: 'AI Trip Planner for Groups, Couples & Families | PickAndSync',
@@ -68,9 +83,9 @@ export const ROUTE_SEO = {
         description: 'Find dates that work for friends, collect private budget votes and see how cancellations affect the cost per person. Share a free WhatsApp poll without signing up.',
     },
     'tools/trip-cost-splitter': {
-        updated: '2026-12-11',
-        title: 'Free Trip Cost Splitter for Friends | PickAndSync',
-        description: 'Split travel expenses with friends using a trip split calculator. Add people and shared costs, see who owes whom, and share the settlement on WhatsApp—no account needed.',
+        updated: '2026-12-28',
+        title: 'Free Trip Expense Splitter & Group Cost Calculator | PickAndSync',
+        description: 'Calculate each friend’s share in rupees: split fuel, stays and shared trip expenses, see who owes whom, and share the result on WhatsApp. No account needed.',
     },
     'split-expenses-app': {
         title: 'Free Split Expenses App – Splitwise & Tricount Alternative (UPI) | PickAndSync',

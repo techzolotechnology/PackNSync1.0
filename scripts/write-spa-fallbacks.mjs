@@ -14,6 +14,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { fileURLToPath } from 'url';
 import {
   DEFAULT_SEO,
+  GROUP_TRIP_PLANNER,
   NOINDEX_ROUTES,
   RENTAL_CITIES,
   ROUTE_SEO,
@@ -64,7 +65,7 @@ function staticBody(route) {
       <p class="dst-lead">Plan a trip with friends, coordinate the details, split shared expenses, and find self-drive cars, bikes or scooters from local hosts across India.</p>
       <p><a href="/trips/">Browse group trips</a> · <a href="/tools/trip-cost-splitter/">Split trip costs for free</a> · <a href="/rentals/">Explore vehicle rentals</a></p>
       <section><h2>Plan a group trip with friends</h2>
-        <p>Create a shared plan, invite your group, coordinate the itinerary and keep trip details together. Start with the <a href="/guides/group-trip-planning-checklist-india/">group trip planning checklist</a>.</p>
+        <p>Create a shared plan, invite your group, coordinate the itinerary and keep trip details together. Explore the <a href="/trips/">group trip planner</a> or start with the <a href="/guides/group-trip-planning-checklist-india/">group trip planning checklist</a>.</p>
       </section>
       <section><h2>Split travel expenses clearly</h2>
         <p>Add shared costs and see who owes whom with the <a href="/tools/trip-cost-splitter/">free trip cost splitter</a>. No account is needed to try the calculator.</p>
@@ -110,15 +111,15 @@ function staticBody(route) {
       <header><h1>${escapeHtml(guide.title)}</h1><p class="dst-lead">${escapeHtml(guide.intro)}</p></header>
       ${sections}
       <p><a href="${escapeAttr(guide.cta.to)}">${escapeHtml(guide.cta.label)}</a></p>
-      <p><a href="/trips/create/">Create a group trip</a></p>
+      <p><a href="/trips/create/">Create a group trip</a> · <a href="/trips/">Explore the group trip planner</a></p>
     </article></div>`;
   }
 
   if (route === 'trips') {
-    return `<main class="container guide-article"><h1>Plan a Group Trip with Friends</h1>
-      <p class="dst-lead">Use PickAndSync as a group trip planner in India: browse open trips to find travel companions, or post a trip of your own.</p>
-      <p>Share the destination and dates, coordinate the itinerary and trip chat, and keep shared costs together with the group.</p>
-      <p><a href="/trips/create/">Start a group trip draft</a> · <a href="/guides/group-trip-planning-checklist-india/">Read the group trip planning checklist</a></p>
+    return `<main class="container guide-article"><h1>${escapeHtml(GROUP_TRIP_PLANNER.title)}</h1>
+      <p class="dst-lead">${escapeHtml(GROUP_TRIP_PLANNER.intro)}</p>
+      <section><h2>How to plan a shared group trip</h2><ol>${GROUP_TRIP_PLANNER.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol></section>
+      <p>${GROUP_TRIP_PLANNER.links.map((link) => `<a href="${escapeAttr(link.to)}">${escapeHtml(link.label)}</a>`).join(' · ')}</p>
       <section><h2>Find travel companions for an open trip</h2>
         <p>Browse trips posted by travelers, review the plan, and request to join when it suits your dates and destination.</p>
       </section>
@@ -126,6 +127,23 @@ function staticBody(route) {
         <p>Keep trip details and shared expenses with the group. Try the <a href="/tools/trip-cost-splitter/">free trip cost splitter</a> to see who owes whom.</p>
       </section>
     </main>`;
+  }
+
+  if (route === 'destinations') {
+    const regions = [...new Set(DESTINATIONS.map((d) => d.region))];
+    return `<main class="container guide-article"><h1>International Group Trips from India</h1>
+      <p class="dst-lead">Pick a destination, plan the itinerary, find travel buddies and split shared costs with friends.</p>
+      ${regions.map((region) => `<section><h2>${escapeHtml(region)}</h2><ul>${DESTINATIONS.filter((d) => d.region === region).map((d) => `<li><a href="/destinations/${escapeAttr(d.slug)}/">${escapeHtml(d.name)}</a> · ${escapeHtml(d.idealDays)}</li>`).join('')}</ul></section>`).join('')}
+      <p><a href="/trips/">Explore the group trip planner</a></p></main>`;
+  }
+  const destination = DESTINATIONS.find((item) => `destinations/${item.slug}` === route);
+  if (destination) {
+    return `<main class="container guide-article"><h1>${escapeHtml(destination.name)} Group Trips from India</h1>
+      <p class="dst-lead">${escapeHtml(destination.intro)}</p>
+      <section><h2>Plan your group trip</h2><p>Best time: ${escapeHtml(destination.bestTime)}. Ideal trip length: ${escapeHtml(destination.idealDays)}.</p><p>Check current entry rules for Indian passports before booking.</p></section>
+      <section><h2>Things to do together</h2><ul>${destination.highlights.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul><p>${escapeHtml(destination.groupTip)}</p></section>
+      ${destination.relatedGuide ? `<p><a href="${escapeAttr(destination.relatedGuide.path)}">${escapeHtml(destination.relatedGuide.title)}</a></p>` : ''}
+      <p><a href="/destinations/">International group trips</a> · <a href="/trips/">Group trip planner</a> · <a href="/tools/trip-cost-splitter/">Split travel costs</a></p></main>`;
   }
 
   if (route === 'rentals') {
@@ -202,7 +220,7 @@ function withSeo(html, route) {
       <p class="dst-kicker">${escapeAttr(kicker)}</p>
       <h1>${escapeAttr(title)}</h1>
       <p class="dst-lead">${escapeAttr(intro)}</p>
-    </header><section><h2>${escapeHtml(TRIP_SPLITTER_EXAMPLE.heading)}</h2><p>${escapeHtml(TRIP_SPLITTER_EXAMPLE.summary)}</p></section><p><a href="/guides/how-to-split-trip-expenses-with-friends/">How to split trip expenses fairly</a> · <a href="${escapeAttr(customerPlayStoreUrl('splitter'))}">Get the PickAndSync Android app</a></p></main>`;
+    </header><section><h2>${escapeHtml(TRIP_SPLITTER_EXAMPLE.heading)}</h2><p>${escapeHtml(TRIP_SPLITTER_EXAMPLE.summary)}</p></section><p><a href="/trips/">Explore the group trip planner</a> · <a href="/guides/how-to-split-trip-expenses-with-friends/">How to split trip expenses fairly</a> · <a href="${escapeAttr(customerPlayStoreUrl('splitter'))}">Get the PickAndSync Android app</a></p></main>`;
     out = replaceTag(out, /<div id="root"><\/div>/, `<div id="root">${header}</div>`, route);
   }
   if (route === SOLO_TRAVEL_POST.path.slice(1, -1)) {

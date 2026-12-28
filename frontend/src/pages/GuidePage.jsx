@@ -58,6 +58,7 @@ export default function GuidePage() {
                         <div className="dst-actions">
                             <Link to={guide.cta.to} className="btn btn-primary">{guide.cta.label}</Link>
                             <Link to="/trips/create" className="btn btn-ghost">Create a group trip</Link>
+                            <Link to="/trips/" className="btn btn-ghost">Explore the group trip planner</Link>
                         </div>
                     </div>
                 )}
