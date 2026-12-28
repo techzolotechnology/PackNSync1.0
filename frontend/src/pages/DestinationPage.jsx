@@ -59,7 +59,7 @@ export default function DestinationPage() {
                 <header className="dst-hero">
                     <div className="dst-hero-text">
                         <p className="dst-kicker">{destination.region} · {destination.country}</p>
-                        <h1>{destination.name} Group Trip: Travel Together with Friends</h1>
+                        <h1>{destination.name} Group Trips from India</h1>
                         <p className="dst-lead">{destination.intro}</p>
                         <div className="dst-actions">
                             <Link className="btn btn-primary" to={`/explore?mode=planner&destination=${q}`}>
@@ -85,6 +85,7 @@ export default function DestinationPage() {
                         {destination.highlights.map((h) => <li key={h}>{h}</li>)}
                     </ul>
                     <p className="dst-tip"><strong>Group tip:</strong> {destination.groupTip}</p>
+                    {destination.relatedGuide && <p><Link to={destination.relatedGuide.path}>{destination.relatedGuide.title}</Link></p>}
                 </section>
 
                 <section className="dst-section">
@@ -113,7 +114,7 @@ export default function DestinationPage() {
                             ))}
                         </div>
                     )}
-                    <p><Link to={`/trips?q=${q}`}>See all {destination.name} trips →</Link></p>
+                    <p><Link to={`/trips?q=${q}`}>See all {destination.name} trips →</Link> · <Link to="/trips/">Group trip planner</Link></p>
                 </section>
 
                 <section className="dst-section">

@@ -23,7 +23,9 @@ export const DESTINATIONS = [
         bestTime: 'November to February (cool and dry)',
         idealDays: '5–7 days',
         highlights: ['Bangkok street food and night markets', 'Phi Phi and Krabi island hopping', 'Phuket beaches and nightlife', 'Chiang Mai temples and old town'],
-        groupTip: 'Split a private long-tail boat for island days — it costs about the same per head as a shared tour once you are 6 or more.',
+        groupTip: 'Compare the per-person cost of a private long-tail boat with a shared island tour before booking.',
+        relatedGuide: { title: 'Thailand group trip from India: 6 days / 5 nights', path: '/guides/thailand-group-trip-from-india-checklist/' },
+        updated: '2026-12-28',
     },
     {
         slug: 'dubai',
@@ -157,8 +159,9 @@ export const findDestination = (slug) =>
     DESTINATIONS.find((d) => d.slug === String(slug || '').toLowerCase()) || null;
 
 export const destinationSeo = (d) => ({
-    title: `${d.name} Group Trip – Travel Together with Friends | PickAndSync`,
-    description: `Plan a group trip to ${d.name} from India: best time (${d.bestTime}), ${d.idealDays} itinerary ideas, join trips and split costs with friends.`.slice(0, 300),
+    updated: d.updated,
+    title: d.slug === 'thailand' ? 'Thailand Group Trips from India | Plan with Friends | PickAndSync' : `${d.name} Group Trip – Travel Together with Friends | PickAndSync`,
+    description: d.slug === 'thailand' ? 'Plan a Thailand group trip from India with a sample 6-day itinerary, shared budget and private invitations. Explore open trips or organise a trip with friends.' : `Plan a group trip to ${d.name} from India: best time (${d.bestTime}), ${d.idealDays} itinerary ideas, join trips and split costs with friends.`.slice(0, 300),
 });
 
 export const DESTINATIONS_INDEX_SEO = {
