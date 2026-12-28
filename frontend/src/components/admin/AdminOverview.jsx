@@ -125,6 +125,7 @@ export default function AdminOverview({ onNavigate }) {
             </section>
 
             <AdminWebsiteGrowth />
+            <button type="button" className="adm-queue-card" onClick={() => onNavigate('Growth')}><span className="adm-queue-label">Marketing pipeline</span><strong>Growth workspace</strong><span className="adm-queue-note">Research, draft, review and track activation</span></button>
 
             {data && (
                 <div className="adm-chart-grid">

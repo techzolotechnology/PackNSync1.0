@@ -4,6 +4,7 @@ import { adminApi } from '../api/index.js';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import AdminOverview from '../components/admin/AdminOverview.jsx';
+import AdminGrowthPipeline from '../components/admin/AdminGrowthPipeline.jsx';
 import AdminWithdrawals from '../components/admin/AdminWithdrawals.jsx';
 import AdminLedger from '../components/admin/AdminLedger.jsx';
 import AdminUserDrawer from '../components/admin/AdminUserDrawer.jsx';
@@ -30,6 +31,7 @@ import './AdminOps.css';
 
 const TABS = [
     { id: 'Overview', label: 'Overview' },
+    { id: 'Growth', label: 'Growth workspace' },
     { id: 'Reports', label: 'Reports' },
     { id: 'Inspections', label: 'Inspections' },
     { id: 'Businesses', label: 'Rental businesses' },
@@ -474,6 +476,7 @@ export default function AdminPage() {
                 </div>
 
                 {tab === 'Overview' && <AdminOverview onNavigate={navigateTo} />}
+                {tab === 'Growth' && <AdminGrowthPipeline />}
 
                 {tab === 'AI chats' && <AdminAiChats />}
 
