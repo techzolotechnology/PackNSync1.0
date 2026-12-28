@@ -1,4 +1,5 @@
 import { publicBusinessSelect } from './rentalBusiness.js';
+import { publicVehicleSelect, publicListingView } from './vehicleView.js';
 const BLOCKING_BOOKING = ['PENDING', 'CONFIRMED', 'ACTIVE', 'PAID'];
 // PENDING/CONFIRMED are primary; ACTIVE/PAID kept if used later
 
@@ -89,7 +90,7 @@ export const findSuggestedCars = async (prisma, {
             ...(excludeHostId ? { hostId: { not: excludeHostId } } : {}),
         },
         include: {
-            vehicle: true,
+            vehicle: { select: publicVehicleSelect },
             host: { select: { id: true, name: true, avatarUrl: true, businessProfile: { select: publicBusinessSelect } } },
             bookings: {
                 where: {
@@ -116,7 +117,7 @@ export const findSuggestedCars = async (prisma, {
             });
             const days = Math.max(1, Math.ceil((end - start) / 86400000));
             return {
-                ...rest,
+                ...publicListingView(rest),
                 matchScore: score,
                 matchReasons: reasons,
                 estimatedTotal: Math.round(Number(listing.pricePerDay) * days),

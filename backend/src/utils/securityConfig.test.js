@@ -31,4 +31,11 @@ describe('runtime security configuration', () => {
         expect(() => assertProductionSecrets({ NODE_ENV: 'production', JWT_SECRET: 'a'.repeat(40), JWT_REFRESH_SECRET: 'b'.repeat(40) }))
             .not.toThrow();
     });
+
+    it('refuses unsafe financial simulation and disabled admin MFA configuration in production', () => {
+        const env={NODE_ENV:'production',JWT_SECRET:'a'.repeat(40),JWT_REFRESH_SECRET:'b'.repeat(40)};
+        expect(()=>assertProductionSecrets({...env,CASHFREE_MOCK:'true'})).toThrow(/simulation/);
+        expect(()=>assertProductionSecrets({...env,ADMIN_MFA_REQUIRED:'false'})).toThrow(/MFA/);
+        expect(()=>assertProductionSecrets({...env,CASHFREE_MOCK:'false',ADMIN_MFA_REQUIRED:'true'})).not.toThrow();
+    });
 });

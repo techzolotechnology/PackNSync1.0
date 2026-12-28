@@ -11,7 +11,7 @@ import {
     confirmInspection, disputeInspection, getInspectionImage, exportInspection, inspectionEnabled,
 } from '../controllers/damageInspection.controller.js';
 import { inspectionWriteLimiter } from '../middleware/inspectionLimiter.js';
-import { requireAdminMfa } from '../middleware/adminMfa.middleware.js';
+import { requireAdminMfa, requireAdminMfaForAdmin } from '../middleware/adminMfa.middleware.js';
 import { createDriverReview, getDriverReviews } from '../controllers/driverReview.controller.js';
 import { authenticate, optionalAuth } from '../middleware/auth.middleware.js';
 import { getHostListings, updateHostListing } from '../controllers/hostListing.controller.js';
@@ -29,7 +29,7 @@ rentalRouter.get('/bookings/my', authenticate, getMyBookings);
 rentalRouter.get('/bookings/host', authenticate, getHostBookings);
 rentalRouter.get('/earnings/my', authenticate, getMyEarnings);
 rentalRouter.patch('/bookings/:id/cancel', authenticate, cancelBooking);
-rentalRouter.patch('/bookings/:id/respond', authenticate, respondToBooking);
+rentalRouter.patch('/bookings/:id/respond', authenticate, requireAdminMfaForAdmin, respondToBooking);
 rentalRouter.get('/bookings/:id/quote', authenticate, quoteBooking);
 rentalRouter.post('/bookings/:id/pay', authenticate, payBooking);
 rentalRouter.post('/bookings/:id/driver-review', authenticate, createDriverReview);

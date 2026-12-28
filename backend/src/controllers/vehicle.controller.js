@@ -9,6 +9,8 @@ import { cloudinary, isCloudinaryConfigured } from '../utils/cloudinary.js';
 import { publicFileUrl } from '../utils/publicUrl.js';
 import { normalizeVehicleType, isTwoWheelerType } from '../utils/vehicleCategories.js';
 import { aircraftInput } from '../utils/aviation.js';
+import { publicVehicleView } from '../utils/vehicleView.js';
+import { hasVerifiedAdminMfa } from '../middleware/adminMfa.middleware.js';
 
 export { normalizeVehicleType, isTwoWheelerType };
 
@@ -88,7 +90,10 @@ export const getVehicleById = async (req, res) => {
         include: { owner: { select: { id: true, name: true, avatarUrl: true } } },
     });
     if (!vehicle) throw new AppError('Vehicle not found.', 404);
-    res.json({ success: true, data: vehicle });
+    const privateAccess = vehicle.ownerId === req.user.id || hasVerifiedAdminMfa(req.user, req.auth);
+    const publicOwner = vehicle.owner ? { id: vehicle.owner.id, name: vehicle.owner.name, avatarUrl: vehicle.owner.avatarUrl } : null;
+    const data = privateAccess ? vehicle : { ...publicVehicleView(vehicle), owner: publicOwner };
+    res.json({ success: true, data });
 };
 
 // PUT /api/vehicles/:id

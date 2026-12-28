@@ -1,11 +1,19 @@
 import { AppError } from '../utils/AppError.js';
 
-export const adminMfaRequired = () => process.env.ADMIN_MFA_REQUIRED !== 'false';
+export const adminMfaRequired = () => process.env.NODE_ENV === 'production' || process.env.ADMIN_MFA_REQUIRED !== 'false';
 
 /** How long a passed 2FA check lasts before the admin must enter a new code. */
 export const adminMfaSessionMs = () => {
     const hours = Number(process.env.ADMIN_MFA_SESSION_HOURS || 12);
     return (Number.isFinite(hours) && hours > 0 ? hours : 12) * 3600 * 1000;
+};
+
+export const hasVerifiedAdminMfa = (user, auth, now = Date.now()) => {
+    if (user?.role !== 'ADMIN') return false;
+    if (!adminMfaRequired()) return true;
+    const mfaAt = Number(auth?.mfaAt);
+    const age = now - mfaAt;
+    return Boolean(user.totpEnabled && Number.isFinite(mfaAt) && mfaAt > 0 && age >= 0 && age <= adminMfaSessionMs());
 };
 
 /**
@@ -17,8 +25,7 @@ export const requireAdminMfa = (req, _res, next) => {
     if (!req.user?.totpEnabled) {
         return next(new AppError('Set up Google Authenticator to use the admin panel.', 403, 'MFA_SETUP_REQUIRED'));
     }
-    const mfaAt = Number(req.auth?.mfaAt) || 0;
-    if (!mfaAt || Date.now() - mfaAt > adminMfaSessionMs()) {
+    if (!hasVerifiedAdminMfa(req.user, req.auth)) {
         return next(new AppError('Enter your authenticator code to continue.', 403, 'MFA_REQUIRED'));
     }
     next();

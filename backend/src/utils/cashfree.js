@@ -39,6 +39,7 @@ export function cashfreeConfigured() {
 }
 
 export function cashfreeMockEnabled() {
+    if (process.env.NODE_ENV === 'production') return false;
     if (process.env.CASHFREE_MOCK === 'true') return true;
     if (process.env.CASHFREE_MOCK === 'false') return false;
     // Dev convenience: allow mock top-ups / withdrawals when keys are missing

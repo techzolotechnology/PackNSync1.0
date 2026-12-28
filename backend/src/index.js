@@ -6,6 +6,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
+import { createCookieWriteProtection } from './middleware/cookieWriteProtection.middleware.js';
 import rateLimit from 'express-rate-limit';
 import { Server } from 'socket.io';
 import dotenv from 'dotenv';
@@ -148,6 +149,7 @@ const limiter = rateLimit({
 });
 app.use('/api', limiter);
 app.use(cookieParser());
+app.use(createCookieWriteProtection(allowedOrigins, { production: process.env.NODE_ENV === 'production' }));
 app.use('/api/blog', blogRouter);
 
 // Body parsing

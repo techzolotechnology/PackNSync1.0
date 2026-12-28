@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { prisma } from '../utils/prisma.js';
+import { hasVerifiedAdminMfa } from './adminMfa.middleware.js';
 
 export const authenticate = async (req, res, next) => {
     let token;
@@ -58,7 +59,11 @@ export const optionalAuth = async (req, res, next) => {
     try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         const user = await prisma.user.findUnique({ where: { id: decoded.sub } });
-        if (user) req.user = user;
+        if (user && !user.isBanned) {
+            // Public/optional-auth routes must not grant an unverified admin extra access.
+            req.user = user.role === 'ADMIN' && !hasVerifiedAdminMfa(user, decoded) ? { ...user, role: 'USER' } : user;
+            req.auth = decoded;
+        }
     } catch {
         // ignore invalid token for optional auth
     }

@@ -22,6 +22,7 @@ import { bestDiscountFor, describeDiscount } from '../utils/offers.js';
 import { createEarningForBooking } from '../utils/hostEarnings.js';
 import { listingChanges } from './hostListing.controller.js';
 import { assertRoadVehicle, ROAD_TYPES } from '../utils/vehicleCategories.js';
+import { publicVehicleSelect, publicListingView, renterBookingView } from '../utils/vehicleView.js';
 
 // GET /api/rentals/suggestions — cars matched to trip dates / destination / seats
 export const getCarSuggestions = async (req, res) => {
@@ -144,7 +145,7 @@ export const getListings = async (req, res) => {
     const listings = await prisma.rentalListing.findMany({
         where,
         include: {
-            vehicle: true,
+            vehicle: { select: publicVehicleSelect },
             host: { select: { id: true, name: true, avatarUrl: true, businessProfile: { select: publicBusinessSelect } } },
         },
         orderBy: { pricePerDay: 'asc' },
@@ -167,7 +168,7 @@ export const getListings = async (req, res) => {
     const data = listings.map((listing) => {
         const hostReviews = byHost.get(listing.hostId) || [];
         return {
-            ...listing,
+            ...publicListingView(listing),
             host: {
                 ...listing.host,
                 averageRating: averageRating(hostReviews),
@@ -184,13 +185,13 @@ export const getListingById = async (req, res) => {
     const listing = await prisma.rentalListing.findUnique({
         where: { id: req.params.id },
         include: {
-            vehicle: true,
+            vehicle: { select: publicVehicleSelect },
             host: { select: { id: true, name: true, avatarUrl: true, bio: true, businessProfile: { select: publicBusinessSelect } } },
         },
     });
-    if (!listing) throw new AppError('Listing not found.', 404);
+    if (!listing || listing.isActive === false) throw new AppError('Listing not found.', 404);
     assertRoadVehicle(listing.vehicle);
-    res.json({ success: true, data: listing });
+    res.json({ success: true, data: publicListingView(listing) });
 };
 
 // POST /api/rentals/bookings
@@ -334,7 +335,7 @@ export const bookRental = async (req, res) => {
 
     res.status(201).json({
         success: true,
-        data: booking,
+        data: renterBookingView(booking),
         pricing: { hostAmount, platformFee, totalPrice, platformFeePercent: platformFeePercent() },
     });
 };
@@ -382,7 +383,7 @@ export const cancelBooking = async (req, res) => {
         data: { bookingId: booking.id },
     });
 
-    res.json({ success: true, data: updated });
+    res.json({ success: true, data: renterBookingView(updated) });
 };
 
 // PATCH /api/rentals/bookings/:id/respond — host confirm/reject
@@ -567,7 +568,7 @@ export const payBooking = async (req, res) => {
         data: { bookingId: booking.id },
     });
 
-    res.json({ success: true, data: updated, paid: true, method, amount, discount: applied?.discount || 0 });
+    res.json({ success: true, data: renterBookingView(updated), paid: true, method, amount, discount: applied?.discount || 0 });
 };
 
 // GET /api/rentals/bookings/:id/quote — what the renter will pay now, after any offer
@@ -601,13 +602,13 @@ export const getMyBookings = async (req, res) => {
         where: { renterId: req.user.id },
         include: {
             listing: {
-                include: { vehicle: true, host: { select: { id: true, name: true } } },
+                include: { vehicle: { select: publicVehicleSelect }, host: { select: { id: true, name: true } } },
             },
             driverReview: true,
         },
         orderBy: { createdAt: 'desc' },
     });
-    res.json({ success: true, data: bookings });
+    res.json({ success: true, data: bookings.map(renterBookingView) });
 };
 
 // GET /api/rentals/bookings/host
