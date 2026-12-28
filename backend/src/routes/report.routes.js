@@ -5,7 +5,7 @@ import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { authenticate } from '../middleware/auth.middleware.js';
 import { REPORT_UPLOAD_DIR, reportEvidenceUpload } from '../middleware/reportUpload.middleware.js';
-import { adminMfaRequired, adminMfaSessionMs } from '../middleware/adminMfa.middleware.js';
+import { hasVerifiedAdminMfa } from '../middleware/adminMfa.middleware.js';
 import { holdEarningForBooking } from '../utils/hostEarnings.js';
 import { sendAdminAlert } from '../utils/adminAlerts.js';
 
@@ -27,12 +27,7 @@ const MAX_REPORTS_PER_DAY = 10;
 
 reportRouter.use(authenticate);
 
-const isAdminWithMfa = (req) => {
-    if (req.user.role !== 'ADMIN') return false;
-    if (!adminMfaRequired()) return true;
-    const mfaAt = Number(req.auth?.mfaAt) || 0;
-    return Boolean(req.user.totpEnabled && mfaAt && Date.now() - mfaAt <= adminMfaSessionMs());
-};
+const isAdminWithMfa = (req) => hasVerifiedAdminMfa(req.user, req.auth);
 
 // POST /api/reports/evidence — upload one photo; returns its private URL
 reportRouter.post('/evidence', reportEvidenceUpload.single('image'), (req, res) => {

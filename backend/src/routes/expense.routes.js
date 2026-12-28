@@ -3,6 +3,7 @@ import { ExpenseCategory } from '@prisma/client';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { authenticate } from '../middleware/auth.middleware.js';
+import { requireAdminMfaForAdmin } from '../middleware/adminMfa.middleware.js';
 import { notifyUser } from '../utils/notify.js';
 import { assertTripParticipant } from '../utils/tripAccess.js';
 import {
@@ -47,7 +48,7 @@ async function changeTripExpenses(req, update) {
     return result;
 }
 
-expenseRouter.get('/:id/expenses', authenticate, async (req, res) => {
+expenseRouter.get('/:id/expenses', authenticate, requireAdminMfaForAdmin, async (req, res) => {
     await assertTripParticipant(req.params.id, req.user);
     res.json({ success: true, data: await expenseRows(prisma, req.params.id) });
 });
@@ -86,12 +87,12 @@ async function getLedger(tripId, user) {
     }, { isolationLevel: 'RepeatableRead' });
 }
 
-expenseRouter.get('/:id/expenses/ledger', authenticate, async (req, res) => {
+expenseRouter.get('/:id/expenses/ledger', authenticate, requireAdminMfaForAdmin, async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     res.json({ success: true, data: await getLedger(req.params.id, req.user) });
 });
 
-expenseRouter.get('/:id/expenses/balances', authenticate, async (req, res) => {
+expenseRouter.get('/:id/expenses/balances', authenticate, requireAdminMfaForAdmin, async (req, res) => {
     // Preserve the original INR balance response for earlier releases.
     const { balances } = await getLedger(req.params.id, req.user);
     const data = Object.fromEntries(balances.filter(({ currency }) => currency === 'INR')
@@ -99,7 +100,7 @@ expenseRouter.get('/:id/expenses/balances', authenticate, async (req, res) => {
     res.json({ success: true, data });
 });
 
-expenseRouter.post('/:id/expenses', authenticate, async (req, res) => {
+expenseRouter.post('/:id/expenses', authenticate, requireAdminMfaForAdmin, async (req, res) => {
     const { title, amount, currency = 'INR', category = 'OTHER', date, participantIds, splitWith, requestId } = req.body;
     const total = expenseMinor(amount);
     const expenseDate = date ? new Date(date) : new Date();
@@ -142,7 +143,7 @@ expenseRouter.post('/:id/expenses', authenticate, async (req, res) => {
         })));
 });
 
-expenseRouter.delete('/:id/expenses/:expenseId', authenticate, async (req, res) => {
+expenseRouter.delete('/:id/expenses/:expenseId', authenticate, requireAdminMfaForAdmin, async (req, res) => {
     await changeTripExpenses(req, async (db, trip) => {
         const expense = await db.expense.findFirst({ where: { id: req.params.expenseId, tripId: trip.id } });
         if (!expense) throw new AppError('Expense not found.', 404);
@@ -155,7 +156,7 @@ expenseRouter.delete('/:id/expenses/:expenseId', authenticate, async (req, res) 
     res.json({ success: true, message: 'Expense deleted.' });
 });
 
-expenseRouter.put('/:id/expenses/upi', authenticate, async (req, res) => {
+expenseRouter.put('/:id/expenses/upi', authenticate, requireAdminMfaForAdmin, async (req, res) => {
     const upiId = typeof req.body.upiId === 'string' ? req.body.upiId.trim().toLowerCase() : null;
     if (upiId === null || (upiId && !/^[a-z0-9._-]{2,80}@[a-z0-9][a-z0-9.-]{1,39}$/.test(upiId))) {
         throw new AppError('Enter your UPI ID, such as name@bank.', 400);
@@ -176,7 +177,7 @@ expenseRouter.put('/:id/expenses/upi', authenticate, async (req, res) => {
     res.json({ success: true });
 });
 
-expenseRouter.post('/:id/expenses/settlements', authenticate, async (req, res) => {
+expenseRouter.post('/:id/expenses/settlements', authenticate, requireAdminMfaForAdmin, async (req, res) => {
     const { recipientId, amount } = req.body;
     const senderId = req.user.id;
     const requestedAmount = amount === undefined ? undefined : expenseMinor(amount);
@@ -223,7 +224,7 @@ const transitions = {
     decline: { actor: 'recipientId', before: 'SUBMITTED', after: 'CANCELLED' },
 };
 
-expenseRouter.patch('/:id/expenses/settlements/:settlementId', authenticate, async (req, res) => {
+expenseRouter.patch('/:id/expenses/settlements/:settlementId', authenticate, requireAdminMfaForAdmin, async (req, res) => {
     const { action } = req.body;
     if (!Object.hasOwn(transitions, action)) throw new AppError('Invalid settlement action.', 400);
     const { actor, before, after } = transitions[action];

@@ -6,6 +6,7 @@ import { AppError } from '../utils/AppError.js';
 import { normalizeContact, deliverOtp } from '../utils/otpDelivery.js';
 import { findReferrerId } from '../utils/referrals.js';
 import { premiumAccess } from '../utils/premiumAccess.js';
+import { accountView } from '../utils/accountView.js';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
@@ -138,11 +139,12 @@ export const verifyOtp = async (req, res) => {
     });
     if (!isHostApp) setCookies(res, accessToken, refreshToken);
 
-    const { refreshToken: _, hostRefreshToken: _____, otpCode: __, otpExpiresAt: ___, otpAttempts: ____, ...safeUser } = user;
+    const safeUser = accountView(user);
     const subscription = await prisma.premiumSubscription?.findUnique?.({
         where: { userId: user.id },
         select: { status: true, currentPeriodEndsAt: true },
     });
+    res.set('Cache-Control', 'no-store');
     res.json({ success: true, user: { ...safeUser, ...premiumAccess(subscription) }, accessToken, refreshToken });
 };
 
@@ -195,15 +197,17 @@ export const refreshAccessToken = async (req, res) => {
     await prisma.user.update({ where: { id: user.id }, data: { [refreshField]: newRefreshToken } });
     if (!isHostApp) setCookies(res, accessToken, newRefreshToken);
 
+    res.set('Cache-Control', 'no-store');
     res.json({ success: true, accessToken, refreshToken: newRefreshToken });
 };
 
 // GET /api/auth/me
 export const getMe = async (req, res) => {
-    const { refreshToken: _, hostRefreshToken: _____, otpCode: __, otpExpiresAt: ___, otpAttempts: ____, ...safeUser } = req.user;
+    const safeUser = accountView(req.user);
     const subscription = await prisma.premiumSubscription?.findUnique?.({
         where: { userId: req.user.id },
         select: { status: true, currentPeriodEndsAt: true },
     });
+    res.set('Cache-Control', 'no-store');
     res.json({ success: true, user: { ...safeUser, ...premiumAccess(subscription) } });
 };

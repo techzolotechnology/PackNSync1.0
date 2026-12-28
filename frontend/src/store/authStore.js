@@ -3,6 +3,16 @@ import { persist } from 'zustand/middleware';
 import { authApi } from '../api/index.js';
 import { isTransientNetworkError } from '../utils/apiResilience.js';
 
+const SAFE_AUTH_FIELDS = [
+    'id', 'name', 'email', 'phoneNumber', 'avatarUrl', 'bio', 'city', 'languages',
+    'interests', 'emergencyContact', 'drivingYears', 'travelStyle', 'role',
+    'referralCode', 'referredById', 'totpEnabled', 'isBanned', 'createdAt', 'updatedAt',
+    'isPremium', 'premiumFeatures',
+];
+const safeStoredUser = (user) => user && typeof user === 'object'
+    ? Object.fromEntries(SAFE_AUTH_FIELDS.filter(key => Object.hasOwn(user, key)).map(key => [key, user[key]]))
+    : null;
+
 export const useAuthStore = create(
     persist(
         (set, get) => ({
@@ -12,7 +22,7 @@ export const useAuthStore = create(
 
             setUser: (user, accessToken) => {
                 if (accessToken) localStorage.setItem('access_token', accessToken);
-                set({ user, accessToken });
+                set({ user: safeStoredUser(user), accessToken });
             },
 
             requestOtp: async (data) => {
@@ -48,7 +58,7 @@ export const useAuthStore = create(
                     const res = await authApi.verifyOtp(data);
                     const { user, accessToken } = res.data;
                     localStorage.setItem('access_token', accessToken);
-                    set({ user, accessToken });
+                    set({ user: safeStoredUser(user), accessToken });
                     return { success: true };
                 } catch (err) {
                     return { success: false, message: err.response?.data?.message || 'Invalid OTP.' };
@@ -71,7 +81,7 @@ export const useAuthStore = create(
                 }
                 try {
                     const res = await authApi.me();
-                    set({ user: res.data.user, accessToken: token });
+                    set({ user: safeStoredUser(res.data.user), accessToken: token });
                 } catch (err) {
                     // A cold start or dropped connection is not a sign-out.
                     const status = err.response?.status;
@@ -86,7 +96,9 @@ export const useAuthStore = create(
         }),
         {
             name: 'auth-storage',
-            partialize: (state) => ({ user: state.user, accessToken: state.accessToken }),
+            version: 1,
+            migrate: (saved) => ({ user: safeStoredUser(saved?.user), accessToken: saved?.accessToken ?? null }),
+            partialize: (state) => ({ user: safeStoredUser(state.user), accessToken: state.accessToken }),
         }
     )
 );

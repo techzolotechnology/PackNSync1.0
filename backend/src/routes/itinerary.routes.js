@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { authenticate, optionalAuth } from '../middleware/auth.middleware.js';
+import { requireAdminMfaForAdmin } from '../middleware/adminMfa.middleware.js';
 import { canViewTrip } from '../utils/tripAccess.js';
 import { paidApiLimiter, tripMediaImportLimiter } from '../middleware/rateLimit.middleware.js';
 import {
@@ -74,15 +75,15 @@ itineraryRouter.get('/:id/itinerary', optionalAuth, async (req, res) => {
 });
 
 itineraryRouter.get('/:id/place-ideas', optionalAuth, listTripPlaceIdeas);
-itineraryRouter.post('/:id/place-ideas', authenticate, paidApiLimiter, createTripPlaceIdea);
-itineraryRouter.delete('/:id/place-ideas/:ideaId', authenticate, deleteTripPlaceIdea);
-itineraryRouter.put('/:id/place-ideas/:ideaId/vote', authenticate, voteForTripPlaceIdea);
-itineraryRouter.post('/:id/place-ideas/:ideaId/comments', authenticate, paidApiLimiter, commentOnTripPlaceIdea);
-itineraryRouter.get('/:id/saved-media', authenticate, listTripSavedMedia);
-itineraryRouter.post('/:id/saved-media/import', authenticate, paidApiLimiter, tripMediaImportLimiter, tripMediaUpload.single('image'), importTripSavedMedia);
+itineraryRouter.post('/:id/place-ideas', authenticate, requireAdminMfaForAdmin, paidApiLimiter, createTripPlaceIdea);
+itineraryRouter.delete('/:id/place-ideas/:ideaId', authenticate, requireAdminMfaForAdmin, deleteTripPlaceIdea);
+itineraryRouter.put('/:id/place-ideas/:ideaId/vote', authenticate, requireAdminMfaForAdmin, voteForTripPlaceIdea);
+itineraryRouter.post('/:id/place-ideas/:ideaId/comments', authenticate, requireAdminMfaForAdmin, paidApiLimiter, commentOnTripPlaceIdea);
+itineraryRouter.get('/:id/saved-media', authenticate, requireAdminMfaForAdmin, listTripSavedMedia);
+itineraryRouter.post('/:id/saved-media/import', authenticate, requireAdminMfaForAdmin, paidApiLimiter, tripMediaImportLimiter, tripMediaUpload.single('image'), importTripSavedMedia);
 
 // POST /api/trips/:id/itinerary
-itineraryRouter.post('/:id/itinerary', authenticate, async (req, res) => {
+itineraryRouter.post('/:id/itinerary', authenticate, requireAdminMfaForAdmin, async (req, res) => {
     await assertOrganizer(req.params.id, req.user);
 
     const item = await prisma.itineraryItem.create({
@@ -92,7 +93,7 @@ itineraryRouter.post('/:id/itinerary', authenticate, async (req, res) => {
 });
 
 // PUT /api/trips/:id/itinerary/:itemId
-itineraryRouter.put('/:id/itinerary/:itemId', authenticate, async (req, res) => {
+itineraryRouter.put('/:id/itinerary/:itemId', authenticate, requireAdminMfaForAdmin, async (req, res) => {
     await assertOrganizer(req.params.id, req.user);
     await assertItemInTrip(req.params.itemId, req.params.id);
 
@@ -104,7 +105,7 @@ itineraryRouter.put('/:id/itinerary/:itemId', authenticate, async (req, res) => 
 });
 
 // DELETE /api/trips/:id/itinerary/:itemId
-itineraryRouter.delete('/:id/itinerary/:itemId', authenticate, async (req, res) => {
+itineraryRouter.delete('/:id/itinerary/:itemId', authenticate, requireAdminMfaForAdmin, async (req, res) => {
     await assertOrganizer(req.params.id, req.user);
     await assertItemInTrip(req.params.itemId, req.params.id);
 

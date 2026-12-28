@@ -6,26 +6,27 @@ import {
     createAnnouncement, deleteAnnouncement, getTripMessages, getChatUnread, markTripChatRead,
 } from '../controllers/trip.controller.js';
 import { authenticate, optionalAuth } from '../middleware/auth.middleware.js';
+import { requireAdminMfaForAdmin } from '../middleware/adminMfa.middleware.js';
 import { getTripBudgetReadiness, saveTripBudgetReadiness } from '../controllers/tripReadiness.controller.js';
 
 export const tripRouter = Router();
 
 tripRouter.get('/', optionalAuth, getTrips);
-tripRouter.get('/mine', authenticate, getMyOrganizedTrips);
-tripRouter.get('/cover-suggestions', authenticate, getCoverSuggestions);
-tripRouter.get('/chat-unread', authenticate, getChatUnread);
+tripRouter.get('/mine', authenticate, requireAdminMfaForAdmin, getMyOrganizedTrips);
+tripRouter.get('/cover-suggestions', authenticate, requireAdminMfaForAdmin, getCoverSuggestions);
+tripRouter.get('/chat-unread', authenticate, requireAdminMfaForAdmin, getChatUnread);
 tripRouter.get('/:id/car-suggestions', optionalAuth, getTripCarSuggestions);
-tripRouter.get('/:id/messages', authenticate, getTripMessages);
-tripRouter.post('/:id/messages/read', authenticate, markTripChatRead);
+tripRouter.get('/:id/messages', authenticate, requireAdminMfaForAdmin, getTripMessages);
+tripRouter.post('/:id/messages/read', authenticate, requireAdminMfaForAdmin, markTripChatRead);
 tripRouter.get('/:id', optionalAuth, getTripById);
-tripRouter.post('/', authenticate, createTrip);
-tripRouter.put('/:id', authenticate, updateTrip);
-tripRouter.delete('/:id', authenticate, deleteTrip);
-tripRouter.post('/:id/join', authenticate, requestToJoin);
-tripRouter.get('/:id/budget-readiness', authenticate, getTripBudgetReadiness);
-tripRouter.put('/:id/budget-readiness', authenticate, saveTripBudgetReadiness);
-tripRouter.post('/:id/invite', authenticate, createTripInvite);
-tripRouter.post('/:id/leave', authenticate, leaveTrip);
-tripRouter.put('/:id/members/:userId', authenticate, updateMemberStatus);
-tripRouter.post('/:id/announcements', authenticate, createAnnouncement);
-tripRouter.delete('/:id/announcements/:announcementId', authenticate, deleteAnnouncement);
+tripRouter.post('/', authenticate, requireAdminMfaForAdmin, createTrip);
+tripRouter.put('/:id', authenticate, requireAdminMfaForAdmin, updateTrip);
+tripRouter.delete('/:id', authenticate, requireAdminMfaForAdmin, deleteTrip);
+tripRouter.post('/:id/join', authenticate, requireAdminMfaForAdmin, requestToJoin);
+tripRouter.get('/:id/budget-readiness', authenticate, requireAdminMfaForAdmin, getTripBudgetReadiness);
+tripRouter.put('/:id/budget-readiness', authenticate, requireAdminMfaForAdmin, saveTripBudgetReadiness);
+tripRouter.post('/:id/invite', authenticate, requireAdminMfaForAdmin, createTripInvite);
+tripRouter.post('/:id/leave', authenticate, requireAdminMfaForAdmin, leaveTrip);
+tripRouter.put('/:id/members/:userId', authenticate, requireAdminMfaForAdmin, updateMemberStatus);
+tripRouter.post('/:id/announcements', authenticate, requireAdminMfaForAdmin, createAnnouncement);
+tripRouter.delete('/:id/announcements/:announcementId', authenticate, requireAdminMfaForAdmin, deleteAnnouncement);

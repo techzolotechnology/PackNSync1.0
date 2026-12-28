@@ -29,6 +29,7 @@ const mockRes = () => ({
     json: vi.fn().mockReturnThis(),
     cookie: vi.fn().mockReturnThis(),
     clearCookie: vi.fn().mockReturnThis(),
+    set: vi.fn().mockReturnThis(),
 });
 
 describe('auth controller', () => {
@@ -100,7 +101,7 @@ describe('auth controller', () => {
         });
 
         it('issues tokens for the right code and consumes it', async () => {
-            prisma.user.findUnique.mockResolvedValue(pendingUser());
+            prisma.user.findUnique.mockResolvedValue(pendingUser({totpEnabled:true,totpSecret:'synthetic-ciphertext',totpBackupCodes:['synthetic-hash'],totpLastStep:1}));
             prisma.user.updateMany.mockResolvedValue({ count: 1 });
             prisma.user.update.mockResolvedValue({});
 
@@ -114,6 +115,10 @@ describe('auth controller', () => {
             expect(body.accessToken).toBeTruthy();
             expect(body.user.otpCode).toBeUndefined();
             expect(body.user.refreshToken).toBeUndefined();
+            expect(body.user.totpSecret).toBeUndefined();
+            expect(body.user.totpBackupCodes).toBeUndefined();
+            expect(body.user.totpLastStep).toBeUndefined();
+            expect(body.user.totpEnabled).toBe(true);
         });
 
         it('counts a wrong code as a failed attempt', async () => {
