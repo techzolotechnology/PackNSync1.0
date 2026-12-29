@@ -1,6 +1,7 @@
 export const GROWTH_EVENTS = {
     landing: 'Landing visits',
     planner_opened: 'Planner opened from home',
+    planner_viewed: 'Group-trip planner screen views',
     trip_draft_started: 'Trip drafts started',
     android_store_opened: 'Android store listing opens',
     splitter_opened: 'Splitter opened from home',
@@ -35,7 +36,7 @@ export const GROWTH_SOURCES = [
 
 export const GROWTH_LANDINGS = [
     'Home', 'Trips', 'Trip details', 'Trip planner', 'Expense splitter', 'Expense guide',
-    'Coorg guide', 'Thailand guide', 'Planning checklist', 'Other guide', 'Blog', 'Rentals', 'Host app', 'Other',
+    'Coorg guide', 'Thailand guide', 'Planning checklist', 'Other guide', 'Destinations', 'Trip date poll', 'Blog', 'Rentals', 'Host app', 'Other',
 ];
 
 export const GROWTH_MARKETS = [
@@ -52,7 +53,7 @@ export const GROWTH_CAMPAIGN_TARGETS = [
     '/guides/how-to-split-trip-expenses-with-friends/',
 ];
 export const GROWTH_CAMPAIGN_EVENTS = [
-    'landing', 'planner_opened', 'trip_draft_started', 'signup_otp_started',
+    'landing', 'planner_opened', 'planner_viewed', 'trip_draft_started', 'signup_otp_started',
     'signup_verified', 'trip_created', 'trip_join_requested', 'trip_join_completed',
     'invite_accepted', 'split_completed', 'trip_share_opened', 'android_store_opened',
 ];

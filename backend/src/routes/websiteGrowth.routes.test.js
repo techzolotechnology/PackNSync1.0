@@ -49,6 +49,18 @@ describe('campaign action ingestion', () => {
         expect(parseGrowthEvent({ ...event, source: 'Direct' })).not.toHaveProperty('campaign');
         expect(parseGrowthEvent({ ...event, event: 'rental_search', market: 'Delhi', vehicle: 'car' })).not.toHaveProperty('campaign');
     });
+    it('records planner screen views with bounded new public landing labels only', async () => {
+        prisma.$executeRaw.mockClear();
+        const view = { event:'planner_viewed', source:'SEO', landing:'Destinations', campaign:'weekend-trip' };
+        await request(app).post('/growth').set('Sec-GPC', '1').send(view).expect(204);
+        await request(app).post('/growth').send({...view, landing:'/destinations/private-token'}).expect(400);
+        expect(prisma.$executeRaw).not.toHaveBeenCalled();
+        await request(app).post('/growth').send({...view, invite:'private-token', email:'ignored@example.com'}).expect(204);
+        expect(prisma.$executeRaw).toHaveBeenCalledOnce();
+        const [sql,...bindings] = prisma.$executeRaw.mock.calls[0];
+        expect(sql.join('')).toContain("draft.value->>'status' = 'approved'");
+        expect(bindings).toEqual(['planner_viewed','SEO','Destinations','','','planner_viewed','SEO','weekend-trip','weekend-trip','SEO']);
+    });
     it('falls back to the legacy aggregate exactly once if campaign storage is not migrated', async () => {
         prisma.$executeRaw.mockClear();
         prisma.$executeRaw.mockRejectedValueOnce({ code: 'P2010', meta: { code: '42P01' } });

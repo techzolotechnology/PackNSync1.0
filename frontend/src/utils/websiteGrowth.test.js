@@ -45,6 +45,14 @@ describe('website campaign entry and attribution', () => {
         expect(JSON.stringify([...storage.values()])).not.toContain('synthetic-private-token');
         expect(JSON.stringify([...storage.values()])).not.toContain('someone');
     });
+    it.each([['/destinations/thailand/', 'Destinations'], ['/destinations/', 'Destinations'], ['/tools/trip-pakki-hai/', 'Trip date poll']])('classifies public entry %s without storing path details', (path, landing)=> {
+        setUrl('https://pickandsync.com'+path+'?utm_source=seo&utm_campaign=weekend-trip&private=ignored');
+        initializeWebsiteGrowth();
+        trackWebsiteEvent('planner_viewed', { destination:'private-example', invite:'secret-example' });
+        expect(sent[1].body).toEqual({event:'planner_viewed',source:'SEO',landing,market:'',vehicle:'',campaign:'weekend-trip'});
+        expect(JSON.stringify([...storage.values()])).not.toContain('private-example');
+        expect(JSON.stringify(sent)).not.toContain('secret-example');
+    });
     it('honors privacy controls on initialization and subsequent actions', ()=>{
         setUrl('https://pickandsync.com/?utm_source=seo&utm_campaign=weekend-trip');
         navigator.globalPrivacyControl=true;
