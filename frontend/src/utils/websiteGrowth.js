@@ -37,6 +37,8 @@ function landingPage(pathname) {
     if (path === '/trips/create') return 'Trip planner';
     if (path.startsWith('/trips/')) return 'Trip details';
     if (path === '/tools/trip-cost-splitter') return 'Expense splitter';
+    if (path === '/tools/trip-pakki-hai') return 'Trip date poll';
+    if (path === '/destinations' || path.startsWith('/destinations/')) return 'Destinations';
     if (path === '/guides/how-to-split-trip-expenses-with-friends') return 'Expense guide';
     if (path === '/guides/group-trip-planning-checklist-india') return 'Planning checklist';
     if (path === '/guides/coorg-trip-from-bangalore-with-friends') return 'Coorg guide';

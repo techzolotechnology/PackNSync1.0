@@ -213,6 +213,15 @@ function CreateTripForm() {
     });
     const [restored] = useState(() => Boolean(initial));
     const startedDraft = useRef((initial?.step ?? 0) > 0);
+    const plannerViewed = useRef(false);
+
+    // Measure the rendered planner, including direct campaign links and
+    // guide/tool referrals. Count once per mounted view (including StrictMode).
+    useEffect(() => {
+        if (plannerViewed.current) return;
+        plannerViewed.current = true;
+        trackWebsiteEvent('planner_viewed');
+    }, []);
 
     useEffect(() => {
         if (!restored) return;
