@@ -27,6 +27,7 @@ import { adminInspectionsRouter } from './adminInspections.routes.js';
 import { requireAdminMfa } from '../middleware/adminMfa.middleware.js';
 import { readWebsiteGrowth } from './websiteGrowth.routes.js';
 import { adminGrowthPipelineRouter } from './adminGrowthPipeline.routes.js';
+import { readNewYearSignupPromo, setNewYearSignupPromo } from '../utils/newYearSignupPromo.js';
 import {
     listVerifications,
     approveVerification,
@@ -50,6 +51,16 @@ adminRouter.use(authenticate, authorize('ADMIN'));
 adminRouter.use('/2fa', adminSecurityRouter);
 adminRouter.use(requireAdminMfa);
 adminRouter.get('/website-growth', readWebsiteGrowth);
+adminRouter.get('/signup-promo/new-year-2027', async (_req, res) => {
+    const data = await prisma.$transaction(tx => readNewYearSignupPromo(tx), { isolationLevel: 'RepeatableRead' });
+    res.set('Cache-Control', 'no-store').json({ success: true, data });
+});
+adminRouter.post('/signup-promo/new-year-2027/control', async (req, res) => {
+    const { action, expectedVersion, acknowledgement } = req.body || {};
+    await prisma.$transaction(tx => setNewYearSignupPromo(tx, { action, expectedVersion, acknowledgement, adminId: req.user.id }));
+    const data = await prisma.$transaction(tx => readNewYearSignupPromo(tx), { isolationLevel: 'RepeatableRead' });
+    res.set('Cache-Control', 'no-store').json({ success: true, data });
+});
 adminRouter.use('/growth-pipeline', adminGrowthPipelineRouter);
 
 adminRouter.get('/waitlist', async (req, res) => {

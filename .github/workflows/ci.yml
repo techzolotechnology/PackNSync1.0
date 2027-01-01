@@ -57,6 +57,9 @@ jobs:
       - name: Backend tests
         run: npm test --workspace=backend
 
+      - name: New Year signup promo unit tests
+        run: node --test qa/newYearSignupPromo.node.mjs
+
       - name: Growth workspace unit tests
         run: node --test backend/tests/growthPipeline.unit.node-test.mjs
 
@@ -103,6 +106,27 @@ jobs:
         run: npx prisma db push --schema=backend/prisma/schema.prisma
       - name: Validate trip expense settlement migration
         run: node backend/scripts/test-trip-expense-migration.mjs
+      - name: Validate capped signup promo with disposable PostgreSQL
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/pas_promo_qa_ci
+          DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/pas_promo_qa_ci
+        run: |
+          npx prisma migrate deploy --schema=backend/prisma/schema.prisma
+          npx prisma generate --schema=backend/prisma/schema.prisma
+          node qa/newYearSignupPromo.postgres.mjs
+      - name: Verify actual signup promo HTTP during the one-off campaign window
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/pas_promo_qa_http_ci
+          DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/pas_promo_qa_http_ci
+        run: |
+          if node -e "process.exit(Date.now() >= Date.parse('2027-01-01T00:00:00Z') && Date.now() < Date.parse('2027-01-07T18:30:00Z') ? 0 : 1)"; then
+            npx prisma migrate deploy --schema=backend/prisma/schema.prisma
+            node qa/newYearSignupPromo.http.mjs
+          else
+            echo "One-off real-clock HTTP QA is outside January 2027 promotion; deterministic PostgreSQL and unit tests still run."
+          fi
       - name: Validate website campaign migration and rollback
         run: node backend/scripts/test-website-campaign-growth.mjs
       - name: Inspect decoding and workflow rules

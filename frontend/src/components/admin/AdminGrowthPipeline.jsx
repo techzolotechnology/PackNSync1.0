@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../../api/index.js';
 import { GROWTH_CAMPAIGN_SOURCES, GROWTH_CAMPAIGN_TARGETS } from '../../../../shared/websiteGrowth.mjs';
 import './AdminGrowthPipeline.css';
+import AdminNewYearSignupPromo from './AdminNewYearSignupPromo.jsx';
 
 const initialDraft={title:'',copy:'',channel:'Community',target:'/trips/create/',campaign:''};
 const emptySignal={title:'',url:'',note:''};
@@ -42,6 +43,7 @@ export default function AdminGrowthPipeline(){
     return <div className="growth-workbench">
         <div className="growth-title"><div><small>PICKANDSYNC / ACQUISITION</small><h2>Growth workspace</h2><p>Actual group-trip users, not installs. Research, prepare and review marketing; publishing remains manual.</p></div><button type="button" disabled={busy} onClick={load}>Refresh</button></div>
         {error&&<p role="alert" className="growth-error">{error}</p>}{notice&&<p role="status" className="growth-notice">{notice}</p>}
+        <AdminNewYearSignupPromo/>
         {!data?<p>{busy?'Loading growth workspace…':'Workspace unavailable. Verify migration and refresh.'}</p>:<>
             <div className="growth-metrics">
                 <article><small>Activated people · last 30 days</small><strong>{fmt(data.activation?.distinct)}</strong><span>Goal: 100 distinct users</span></article>

@@ -96,6 +96,11 @@ model User {
   otpCode           String?
   otpExpiresAt      DateTime?
   otpAttempts       Int       @default(0)
+  /// First successful delivered-email OTP observed after this migration. Never overwritten.
+  firstEmailVerifiedAt DateTime?
+  /// Only set at account creation while the limited signup promotion is active.
+  signupPromoRegistrationAt DateTime?
+  otpDeliveredByEmail Boolean @default(false)
   avatarUrl         String?
   bio               String?
   city              String?
@@ -1331,4 +1336,34 @@ model GrowthWorkspace {
   updatedAt DateTime @updatedAt
 
   @@map("growth_workspaces")
+}
+
+/// Single row lock for the capped New Year signup credit.
+model SignupPromoCampaign {
+  id String @id
+  identityKeyFingerprint String?
+  active Boolean @default(false)
+  version Int @default(0)
+  activatedAt DateTime?
+  lastChangeAt DateTime?
+  claims SignupPromoClaim[]
+  @@map("signup_promo_campaigns")
+}
+
+/// Immutable allocation record, retained after account deletion to prevent cap resets.
+model SignupPromoClaim {
+  id String @id @default(uuid())
+  campaignId String
+  userId String
+  identityHash String
+  slot Int
+  amount Int
+  grantId String @unique
+  referenceId String @unique
+  createdAt DateTime @default(now())
+  campaign SignupPromoCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  @@unique([campaignId, userId])
+  @@unique([campaignId, identityHash])
+  @@unique([campaignId, slot])
+  @@map("signup_promo_claims")
 }
