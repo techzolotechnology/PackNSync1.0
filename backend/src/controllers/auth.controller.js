@@ -7,6 +7,8 @@ import { normalizeContact, deliverOtp } from '../utils/otpDelivery.js';
 import { findReferrerId } from '../utils/referrals.js';
 import { premiumAccess } from '../utils/premiumAccess.js';
 import { accountView } from '../utils/accountView.js';
+import { creditPromo } from '../utils/wallet.js';
+import { registrationPromoTimestamp, awardNewYearSignupPromo } from '../utils/newYearSignupPromo.js';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
@@ -57,16 +59,23 @@ export const requestOtp = async (req, res) => {
     const otpExpiresAt = new Date(Date.now() + OTP_TTL_MS);
     const otpFields = { otpCode: hashOtp(email, otpCode), otpExpiresAt, otpAttempts: 0 };
     const channel = await deliverOtp({ contact: email, otpCode });
+    otpFields.otpDeliveredByEmail = channel === 'email';
 
     if (isRegister && !user) {
         const referredById = referralCode ? await findReferrerId(referralCode) : null;
-        user = await prisma.user.create({
-            data: {
-                email,
-                name: name.trim().slice(0, 60),
-                ...otpFields,
-                ...(referredById ? { referredById } : {}),
-            },
+        // Lock campaign state through new-account creation when configured, so Start/Pause
+        // cannot split an eligible registration across two different campaign states.
+        user = await prisma.$transaction(async (tx) => {
+            const signupPromoRegistrationAt = await registrationPromoTimestamp(tx, { isRegister, channel, email, now: new Date() });
+            return tx.user.create({
+                data: {
+                    email,
+                    name: name.trim().slice(0, 60),
+                    ...otpFields,
+                    signupPromoRegistrationAt,
+                    ...(referredById ? { referredById } : {}),
+                },
+            });
         });
     } else {
         user = await prisma.user.update({
@@ -115,27 +124,40 @@ export const verifyOtp = async (req, res) => {
         if (updated.otpAttempts >= OTP_MAX_ATTEMPTS) {
             await prisma.user.update({
                 where: { id: user.id },
-                data: { otpCode: null, otpExpiresAt: null, otpAttempts: 0 },
+                data: { otpCode: null, otpExpiresAt: null, otpAttempts: 0, otpDeliveredByEmail: false },
             });
             throw new AppError('Too many incorrect attempts. Request a new code.', 429);
         }
         throw new AppError('Invalid or expired OTP.', 401);
     }
 
-    // Consume the code exactly once, even if two verify requests race.
-    const consumed = await prisma.user.updateMany({
-        where: { id: user.id, otpCode: user.otpCode },
-        data: { otpCode: null, otpExpiresAt: null, otpAttempts: 0 },
-    });
-    if (consumed.count === 0) throw new AppError('Invalid or expired OTP.', 401);
-
     const accessToken = signAccessToken(user.id);
     const refreshToken = signRefreshToken(user.id);
     const isHostApp = req.body?.client === 'host';
 
-    await prisma.user.update({
-        where: { id: user.id },
-        data: { [isHostApp ? 'hostRefreshToken' : 'refreshToken']: refreshToken },
+    // Verify once, update the session and (if eligible) allocate a capped promo slot atomically.
+    const verifiedAt = new Date();
+    const signupPromo = await prisma.$transaction(async (tx) => {
+        const consumed = await tx.user.updateMany({
+            where: { id: user.id, otpCode: user.otpCode, otpExpiresAt: { gt: verifiedAt }, isBanned: false },
+            data: { otpCode: null, otpExpiresAt: null, otpAttempts: 0, otpDeliveredByEmail: false },
+        });
+        if (consumed.count === 0) throw new AppError('Invalid or expired OTP.', 401);
+        const firstVerified = user.otpDeliveredByEmail && !user.firstEmailVerifiedAt;
+        if (firstVerified) {
+            const first = await tx.user.updateMany({
+                where: { id: user.id, firstEmailVerifiedAt: null },
+                data: { firstEmailVerifiedAt: verifiedAt },
+            });
+            if (first.count !== 1) throw new AppError('Please retry verification.', 409);
+        }
+        const award = firstVerified
+            ? await awardNewYearSignupPromo(tx, { user, verifiedAt, creditPromo }) : null;
+        await tx.user.update({
+            where: { id: user.id },
+            data: { [isHostApp ? 'hostRefreshToken' : 'refreshToken']: refreshToken },
+        });
+        return award;
     });
     if (!isHostApp) setCookies(res, accessToken, refreshToken);
 
@@ -145,7 +167,7 @@ export const verifyOtp = async (req, res) => {
         select: { status: true, currentPeriodEndsAt: true },
     });
     res.set('Cache-Control', 'no-store');
-    res.json({ success: true, user: { ...safeUser, ...premiumAccess(subscription) }, accessToken, refreshToken });
+    res.json({ success: true, user: { ...safeUser, ...premiumAccess(subscription) }, accessToken, refreshToken, ...(signupPromo ? { signupPromo: { amount: signupPromo.amount, rentalOnly: true } } : {}) });
 };
 
 // POST /api/auth/logout

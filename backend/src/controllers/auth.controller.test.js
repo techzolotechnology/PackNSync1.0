@@ -5,16 +5,18 @@ import { prisma } from '../utils/prisma.js';
 import { deliverOtp } from '../utils/otpDelivery.js';
 import { signRefreshToken } from '../utils/jwt.js';
 
-vi.mock('../utils/prisma.js', () => ({
-    prisma: {
+vi.mock('../utils/prisma.js', () => {
+    const client = {
+        $transaction: vi.fn(async callback => callback(client)),
         user: {
             findUnique: vi.fn(),
             create: vi.fn(),
             update: vi.fn(),
             updateMany: vi.fn(),
         },
-    },
-}));
+    };
+    return { prisma: client };
+});
 
 vi.mock('../utils/otpDelivery.js', () => ({
     normalizeContact: (contact) => ({ isEmail: true, value: contact.trim().toLowerCase() }),
@@ -40,6 +42,7 @@ describe('auth controller', () => {
         res = mockRes();
         process.env.JWT_SECRET = 'test_secret';
         process.env.JWT_REFRESH_SECRET = 'test_refresh_secret';
+        process.env.NEW_YEAR_SIGNUP_PROMO_ENABLED = 'false';
     });
 
     describe('requestOtp', () => {
@@ -80,6 +83,15 @@ describe('auth controller', () => {
             expect(deliverOtp).toHaveBeenCalled();
         });
 
+        it('registers normally with the promo disabled, preserving delivery status', async () => {
+            prisma.user.findUnique.mockResolvedValue(null);
+            prisma.user.create.mockResolvedValue({ id:'u-new' });
+            await requestOtp({ body:{ contact:EMAIL, name:'New traveler', isRegister:true } }, res);
+            expect(prisma.user.create).toHaveBeenCalledWith({ data: expect.objectContaining({
+                email:EMAIL, otpDeliveredByEmail:true, signupPromoRegistrationAt:null,
+            }) });
+        });
+
         it('refuses to register an existing account', async () => {
             prisma.user.findUnique.mockResolvedValue({ id: 'u1', email: EMAIL });
             await expect(requestOtp({ body: { contact: EMAIL, name: 'A', isRegister: true } }, res))
@@ -108,7 +120,7 @@ describe('auth controller', () => {
             await verifyOtp({ body: { contact: EMAIL, otpCode: '123456' } }, res);
 
             expect(prisma.user.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-                data: { otpCode: null, otpExpiresAt: null, otpAttempts: 0 },
+                data: { otpCode: null, otpExpiresAt: null, otpAttempts: 0, otpDeliveredByEmail: false },
             }));
             const body = res.json.mock.calls[0][0];
             expect(body.success).toBe(true);
@@ -119,6 +131,17 @@ describe('auth controller', () => {
             expect(body.user.totpBackupCodes).toBeUndefined();
             expect(body.user.totpLastStep).toBeUndefined();
             expect(body.user.totpEnabled).toBe(true);
+        });
+
+        it('records first delivered-email verification even when promo is disabled, without granting credit', async () => {
+            prisma.user.findUnique.mockResolvedValue(pendingUser({otpDeliveredByEmail:true,firstEmailVerifiedAt:null}));
+            prisma.user.updateMany.mockResolvedValue({count:1});
+            prisma.user.update.mockResolvedValue({});
+            await verifyOtp({body:{contact:EMAIL,otpCode:'123456'}},res);
+            expect(prisma.user.updateMany).toHaveBeenCalledWith({
+              where:{id:'u1',firstEmailVerifiedAt:null}, data:{firstEmailVerifiedAt:expect.any(Date)}
+            });
+            expect(res.json.mock.calls[0][0].signupPromo).toBeUndefined();
         });
 
         it('counts a wrong code as a failed attempt', async () => {
@@ -141,7 +164,7 @@ describe('auth controller', () => {
             await expect(verifyOtp({ body: { contact: EMAIL, otpCode: '000000' } }, res))
                 .rejects.toMatchObject({ statusCode: 429 });
             expect(prisma.user.update).toHaveBeenLastCalledWith(expect.objectContaining({
-                data: { otpCode: null, otpExpiresAt: null, otpAttempts: 0 },
+                data: { otpCode: null, otpExpiresAt: null, otpAttempts: 0, otpDeliveredByEmail: false },
             }));
         });
 
