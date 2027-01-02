@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import AnimatedSplash from './components/AnimatedSplash';
 import AppHeader from './src/components/AppHeader';
 import BottomNav from './src/components/BottomNav';
+import OptionalAppUpdate from './src/components/OptionalAppUpdate';
 import { api } from './src/api';
 import { loadRefreshToken, saveRefreshToken } from './src/session';
 import { addNotificationResponseListener, registerForPush } from './src/push';
@@ -165,6 +166,7 @@ export default function App() {
       <SafeAreaView style={styles.safeArea}>
         <StatusBar style="dark" />
         <AppHeader activeTab={navigationTab} setTab={setTab} layout={layout} user={user} />
+          <OptionalAppUpdate app="customer" />
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView
             ref={scrollRef}

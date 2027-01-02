@@ -2,11 +2,15 @@ import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, StyleS
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { hasIconArt, IconArt } from '../../mobile/src/components/iconArt';
 
 export const c = { navy: '#10283f', blue: '#007bff', bg: '#f4f7fb', white: '#ffffff', text: '#172e43', muted: '#677b8e', line: '#e3eaf1', pale: '#eaf3ff', green: '#14765b', greenBg: '#e9f6ee', yellow: '#ffc84b', amber: '#916311', amberBg: '#fff6db', red: '#b74043', redBg: '#fff0ef' };
-export const Icon = ({ name, size = 22, color = c.text }) => ['motorbike', 'scooter', 'helicopter'].includes(name)
-  ? <MaterialCommunityIcons name={name} size={size} color={color} />
-  : <Ionicons name={name} size={size} color={color} />;
+export function Icon({ name, size = 22, color = c.text }) {
+  if (hasIconArt(name)) return <IconArt name={name} size={size} />;
+  return ['motorbike', 'scooter', 'helicopter'].includes(name)
+    ? <MaterialCommunityIcons name={name} size={size} color={color} />
+    : <Ionicons name={name} size={size} color={color} />;
+}
 export const Label = ({ children, style }) => <Text style={[s.label, style]}>{children}</Text>;
 export const Body = ({ children, style }) => <Text style={[s.body, style]}>{children}</Text>;
 export const Title = ({ children, style }) => <Text accessibilityRole="header" style={[s.title, style]}>{children}</Text>;
@@ -36,10 +40,10 @@ export function Field({ label, value, onChangeText, error, ...props }) {
 }
 export function Chips({ options, selected, onChange }) {
   return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4, paddingRight: 8 }} style={{ flexGrow: 0, marginBottom: 14 }}>
-    {options.map((o) => <Pressable key={o.key} accessibilityRole="button" accessibilityState={{ selected: selected === o.key }} onPress={() => onChange(o.key)} style={[s.chip, selected === o.key && { backgroundColor: c.navy, borderColor: c.navy }]}><Text style={{ color: selected === o.key ? c.white : c.muted, fontSize: 13, fontWeight: '600' }}>{o.label}</Text></Pressable>)}
+    {options.map((o) => <Pressable key={o.key} accessibilityRole="button" accessibilityState={{ selected: selected === o.key }} onPress={() => onChange(o.key)} style={[s.chip, selected === o.key && { backgroundColor: c.navy, borderColor: c.navy }]}><Row>{o.icon && <Icon name={o.icon} size={22} />}<Text style={{ color: selected === o.key ? c.white : c.muted, fontSize: 13, fontWeight: '600' }}>{o.label}</Text></Row></Pressable>)}
   </ScrollView>;
 }
-export function Empty({ icon = 'car-sport-outline', title, text, action, onAction }) {
+export function Empty({ icon = '3d-car', title, text, action, onAction }) {
   return <Card style={{ alignItems: 'center', paddingVertical: 32, gap: 12 }}><View style={s.iconWell}><Icon name={icon} size={32} color={c.blue} /></View><Title style={{ fontSize: 20, textAlign: 'center' }}>{title}</Title><Body style={{ textAlign: 'center', maxWidth: 340 }}>{text}</Body>{action && <Button icon="add" onPress={onAction}>{action}</Button>}</Card>;
 }
 export function Sheet({ visible, title, onClose, children }) {
@@ -51,8 +55,8 @@ export function Sheet({ visible, title, onClose, children }) {
     </View></View>
   </Modal>;
 }
-export function Section({ title, action, onAction }) {
-  return <Row style={{ justifyContent: 'space-between', marginTop: 10, marginBottom: 14 }}><Title style={{ fontSize: 19, flex: 1 }}>{title}</Title>{action && <Pressable onPress={onAction} accessibilityRole="button" style={{ padding: 8 }}><Text style={s.link}>{action}</Text></Pressable>}</Row>;
+export function Section({ title, action, onAction, icon }) {
+  return <Row style={{ justifyContent: 'space-between', marginTop: 10, marginBottom: 14 }}>{icon && <Icon name={icon} size={32} />}<Title style={{ fontSize: 19, flex: 1 }}>{title}</Title>{action && <Pressable onPress={onAction} accessibilityRole="button" style={{ padding: 8 }}><Text style={s.link}>{action}</Text></Pressable>}</Row>;
 }
 export const Logo = ({ size = 42 }) => <Image source={require('../assets/icon.png')} accessibilityLabel="PickAndSync" style={{ width: size, height: size, borderRadius: size * 0.25 }} />;
 export function WebsiteButton({ path, children, icon = 'open-outline' }) {
