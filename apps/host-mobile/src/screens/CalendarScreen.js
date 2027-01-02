@@ -15,7 +15,7 @@ export default function CalendarScreen({ navigate }) {
   const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const move = (amount) => setMonth(new Date(month.getFullYear(), month.getMonth() + amount, 1));
   return <View>
-    <Section title="Your schedule" /><Body style={{ marginBottom: 20 }}>Paid reservations, with pickups and returns at a glance.</Body>
+    <Section title="Your schedule" icon="3d-bookings" /><Body style={{ marginBottom: 20 }}>Paid reservations, with pickups and returns at a glance.</Body>
     <Card>
       <Row style={{ justifyContent: 'space-between', marginBottom: 15 }}><IconButton name="chevron-back" label="Previous month" onPress={() => move(-1)} /><Title style={{ fontSize: 19 }}>{month.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</Title><IconButton name="chevron-forward" label="Next month" onPress={() => move(1)} /></Row>
       <View style={{ flexDirection: 'row' }}>{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, index) => <Text key={index} style={{ width: `${100 / 7}%`, textAlign: 'center', color: c.muted, fontSize: 12, marginBottom: 12 }}>{day}</Text>)}</View>
@@ -32,7 +32,7 @@ export default function CalendarScreen({ navigate }) {
     <Section title={shortDate(`${selected}T12:00:00`)} />
     <Chips selected={kind} onChange={setKind} options={[{ key: 'all', label: 'All activity' }, { key: 'Pickup', label: 'Pickups' }, { key: 'Return', label: 'Returns' }]} />
     {displayed.map((event) => <Card key={`${event.booking.id}-${event.kind}`}><Row style={{ justifyContent: 'space-between' }}><Badge tone={event.kind === 'Pickup' ? 'blue' : 'green'}>{event.kind}</Badge><Body>#{event.booking.id.slice(0, 8)}</Body></Row><Title style={{ fontSize: 22, marginTop: 12 }}>{vehicleName(event.booking.listing.vehicle)}</Title><Label style={{ marginTop: 5 }}>{event.booking.renter?.name || 'Guest'}</Label><Body style={{ marginTop: 6 }}>{event.booking.listing.location}</Body><Button secondary style={{ marginTop: 15 }} onPress={() => navigate('Bookings')}>Open bookings</Button></Card>)}
-    {!displayed.length && <Empty icon="calendar-clear-outline" title="Nothing scheduled" text="No paid pickup or return is scheduled for this date." />}
+    {!displayed.length && <Empty icon="3d-bookings" title="Nothing scheduled" text="No paid pickup or return is scheduled for this date." />}
     <Notice>These are scheduled dates, not recorded handovers. Coordinate the exact pickup time and condition checks with the guest.</Notice>
   </View>;
 }

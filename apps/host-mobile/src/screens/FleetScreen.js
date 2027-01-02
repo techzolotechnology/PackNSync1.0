@@ -24,13 +24,13 @@ export default function FleetScreen({ navigate }) {
   const isVerified = resources.verification?.data?.isFullyVerified;
   const visible = vehicles.filter((v) => (category === 'all' || category === v.type) && `${vehicleName(v)} ${v.licensePlate}`.toLowerCase().includes(search.toLowerCase()) && (filter === 'all' || (filter === 'review' ? v.type === 'HELICOPTER' ? !aircraftVisibility(v.aircraftHosting).ready : !v.isVerified : v.type === 'HELICOPTER' ? aircraftVisibility(v.aircraftHosting).visible : listings.some((l) => l.vehicleId === v.id && l.isActive))));
   return <View>
-    <Section title="Your fleet" action="Add vehicle" onAction={() => setEditor({})} />
+    <Section icon="3d-car" title="Your fleet" action="Add vehicle" onAction={() => setEditor({})} />
     <Body style={{ marginBottom: 18 }}>Host cars, bikes, scooters and operator-led helicopter charters.</Body>
     {!isVerified && <Notice action="View verification" onAction={() => navigate('Account')}>Complete your identity verification before adding a vehicle or publishing a listing.</Notice>}
     {notice ? <Notice>{notice}</Notice> : null}
     {resources.listings?.error && <Notice error>Listing controls could not load: {resources.listings.error}</Notice>}
     <Field label="Search fleet" placeholder="Make, model or registration" value={search} onChangeText={setSearch} />
-    <Chips selected={category} onChange={setCategory} options={[{ key: 'all', label: `All (${vehicles.length})` }, ...HOSTING_CATEGORIES.map((item) => ({ key: item.key, label: `${item.plural} (${vehicles.filter((v) => v.type === item.key).length})` }))]} />
+    <Chips selected={category} onChange={setCategory} options={[{ key: 'all', label: `All (${vehicles.length})` }, ...HOSTING_CATEGORIES.map((item) => ({ key: item.key, icon: item.icon, label: `${item.plural} (${vehicles.filter((v) => v.type === item.key).length})` }))]} />
     <Chips selected={filter} onChange={setFilter} options={[{ key: 'all', label: 'All statuses' }, { key: 'live', label: 'Live listings' }, { key: 'review', label: 'Needs verification' }]} />
     {visible.map((v) => <Card key={v.id} style={{ padding: 0, overflow: 'hidden' }}>
       {imageUrl(v.images?.[0]) ? <Image source={{ uri: imageUrl(v.images[0]) }} style={{ width: '100%', height: 184, backgroundColor: c.bg }} resizeMode="cover" accessibilityLabel={vehicleName(v)} /> : <View style={{ height: 120, backgroundColor: c.pale, alignItems: 'center', justifyContent: 'center' }}><Icon name={categoryFor(v.type).icon} size={60} color={c.blue} /></View>}

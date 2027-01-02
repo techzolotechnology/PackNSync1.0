@@ -71,6 +71,11 @@ jobs:
           npm run lint --workspace=apps/host-mobile
           npm test --workspace=apps/host-mobile
 
+      - name: Mobile icon and update regression guards
+        run: |
+          node --test shared/mobileIconInventory.node.mjs
+          npx vitest run shared/mobileUpdate.test.mjs
+
       - name: Host Android bundle
         run: npm run build:android:bundle --workspace=apps/host-mobile
 

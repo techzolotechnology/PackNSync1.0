@@ -32,8 +32,8 @@ export default function BookingsScreen({ initialMode = 'rentals' }) {
     setInspectionOpenId((current) => current === booking.id ? null : booking.id);
   };
   return <View>
-    <Section title="Bookings & requests" /><Body style={{ marginBottom: 20 }}>Review every journey before handing over your keys.</Body>
-    <Chips selected={mode} onChange={setMode} options={[{ key: 'rentals', label: 'Road rentals' }, { key: 'charters', label: 'Helicopter enquiries' }]} />
+    <Section title="Bookings & requests" icon="3d-trips" /><Body style={{ marginBottom: 20 }}>Review every journey before handing over your keys.</Body>
+    <Chips selected={mode} onChange={setMode} options={[{ key: 'rentals', label: 'Road rentals', icon: '3d-car' }, { key: 'charters', label: 'Helicopter enquiries', icon: '3d-helicopter' }]} />
     {mode === 'charters' ? <CharterInquiries /> : <>
     {message ? <Notice>{message}</Notice> : null}
     <Field label="Find a booking" placeholder="Guest, car or booking ID" value={search} onChangeText={setSearch} />
@@ -53,7 +53,7 @@ export default function BookingsScreen({ initialMode = 'rentals' }) {
         {inspectionOpenId === booking.id && <View style={{ marginTop: 12 }}><BookingInspectionPanel booking={booking} /></View>}
       </View>}
     </Card>)}
-    {!visible.length && !resources.bookings?.error && <Empty icon="file-tray-outline" title="You’re all caught up" text="Bookings matching this view will appear here. Pull down to refresh whenever you need." />}
+    {!visible.length && !resources.bookings?.error && <Empty icon="3d-trips" title="You’re all caught up" text="Bookings matching this view will appear here. Pull down to refresh whenever you need." />}
     {decision && <Sheet visible title={decision.status === 'CONFIRMED' ? 'Accept this request?' : 'Decline this request?'} onClose={() => { if (!busy) setDecision(null); }}>
       {error ? <Notice error>{error}</Notice> : null}
       <Title style={{ fontSize: 23 }}>{vehicleName(decision.booking.listing.vehicle)}</Title><Body>{decision.booking.renter?.name} · {shortDate(decision.booking.startDate)} – {shortDate(decision.booking.endDate)}</Body>

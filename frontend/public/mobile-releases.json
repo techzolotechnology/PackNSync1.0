@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "android": {
+    "customer": { "packageName": "com.packandsync.app", "versionCode": 19 },
+    "host": { "packageName": "com.pickandsync.host", "versionCode": 19 }
+  }
+}
